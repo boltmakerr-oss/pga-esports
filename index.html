@@ -3734,8 +3734,7 @@ var currentAdmin=null; /* {id,name,role:owner|admin,uid} */
    Owner password badle to naya hash is device par save hota hai;
    admin session update/refresh ke baad bhi logout tak rehta hai. */
 var OWNER_ADMIN_UID="PGA-OWNER-01";
-var OWNER_ADMIN_SALT="pga-owner-v4-91c2e7a4b6d84f05";
-var OWNER_ADMIN_HASH="b08f4233644c9551c2efae65a17f404185c58e3bcfbcc53575cf15a430c94b63";
+/* Owner password verifier client par NAHI hai - login sirf server check karta hai. */
 function normAdminUid(v){return String(v||"").trim().toUpperCase().replace(/\s+/g,"-")}
 function adminUidOf(a){
   if(!a)return "";
@@ -3752,13 +3751,7 @@ function ensureSubAdminUids(){
   if(changed)save("pga_admins",subs);
   return subs;
 }
-function ownerPasswordMatches(pw){
-  var override=load("pga_adminpin_hash",null);
-  if(override&&override.salt&&override.hash)
-    return passMatches(pw,override.salt,override.hash);
-  return hashPass(pw,OWNER_ADMIN_SALT).then(function(h){
-    return h===OWNER_ADMIN_HASH});
-}
+function ownerPasswordMatches(pw){return Promise.resolve(false)} /* server-side verify hota hai */
 function openAdmin(){
   window.__adminOpenedAt=Date.now();
   var sess=load("pga_admin_session",null);
@@ -7596,6 +7589,7 @@ window.__pgaAdminSync=function(){
     if(window.renderAdminComplaints)try{renderAdminComplaints()}catch(e){}
     if(window.renderServerAdminProfile)try{renderServerAdminProfile()}catch(e){}
     if(window.renderSupportBoard)try{renderSupportBoard()}catch(e){}
+    if(window.renderAdminSupport)try{renderAdminSupport()}catch(e){}
   }).catch(function(){});
 };
 var __lastNotif=parseInt(localStorage.getItem("pga_last_notif")||"0",10)||0;
@@ -7612,8 +7606,11 @@ window.__pgaNotifSync=function(){
       try{renderAdminNotifs()}catch(e){}}
   }).catch(function(){});
 };
-function cap(id,fn){var el=document.getElementById(id);if(!el)return;
-  el.addEventListener("submit",function(e){e.preventDefault();e.stopPropagation();fn(e)},true)}
+function cap(id,fn){
+  document.addEventListener("submit",function(e){
+    if(!e.target||e.target.id!==id)return;
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();fn(e);
+  },true)}
 cap("signupForm",function(){
   var err=$("#suErr");err.textContent="";
   var uid=$("#suUid").value.replace(/\D/g,""),gmail=$("#suGmail").value.trim().toLowerCase();
@@ -7626,7 +7623,12 @@ cap("signupForm",function(){
     localStorage.setItem("pga_api_token",r.token);var u=setMe(r.account);
     toast("🦅 Welcome to PGA Esports, "+u.ign+"!");enterApp();window.__pgaSync();
     if(r.recoveryCode&&typeof showRecoveryCode==="function")showRecoveryCode(r.recoveryCode);
-  }).catch(function(e){err.textContent="⚠️ "+e.message});
+  }).catch(function(e){
+    err.textContent="🚫 "+e.message;
+    if(e.data&&e.data.banned&&e.data.account){
+      var bu=mapUser(e.data.account);
+      if(window.showBanScreen)showBanScreen(bu);
+    }});
 });
 cap("loginForm",function(){
   var err=$("#liErr");err.textContent="";var idf=$("#liUid").value.trim();
@@ -7636,9 +7638,10 @@ cap("loginForm",function(){
     toast("🔥 Welcome back, "+u.ign+"!");enterApp();window.__pgaSync();
   }).catch(function(e){
     err.textContent="🚫 "+e.message;
-    if(e.data&&e.data.account&&e.data.account.ban){
+    if(e.data&&e.data.banned&&e.data.account){
       var bu=mapUser(e.data.account);
       if(window.showBanScreen)showBanScreen(bu);
+      var li=$("#liErr");if(li)li.textContent="🚫 "+e.message;
     }});
 });
 cap("forgotForm",function(){
@@ -8110,9 +8113,10 @@ window.roomHTML=function(m){
       var changed=false;
       (r.tickets||[]).slice().reverse().forEach(function(t){
         if(t.adminReply&&seen[t.id]!==t.adminReply){
-          var first=Object.keys(seen).length===0&&!localStorage.getItem(seenKey);
+          var fresh=!t.repliedAt||(Date.now()-t.repliedAt<10*60*1000);
+          var firstEver=!localStorage.getItem(seenKey);
           seen[t.id]=t.adminReply;changed=true;
-          if(!first){
+          if(fresh||!firstEver){
             if(typeof addMsg==="function")
               addMsg("👑 Admin reply (UID "+t.uid+"):\n"+t.adminReply,"bot");
             toast("💬 Admin ka reply aaya — AI chat kholo");
@@ -8126,6 +8130,23 @@ window.roomHTML=function(m){
   setInterval(pollReplies,8000);setTimeout(pollReplies,2500);
   window.__pgaSupportPoll=pollReplies;
 })();
+/* Player ka Talk-to-Admin message server par bhi jaye (dusre phone par
+   admin ko dikhe), sirf isi phone ke local thread me na atke. */
+if(typeof addSupportMessage==="function"&&!window.__supportWrapped){
+  window.__supportWrapped=true;
+  var __origAddSupport=addSupportMessage;
+  window.addSupportMessage=function(uid,from,text,proof){
+    var msg=__origAddSupport(uid,from,text,proof);
+    if(from==="user"&&String(text||"").indexOf("Proof bheja")<0){
+      api("/api/support","POST",{message:String(text||""),uid:String(uid||"")})
+        .then(function(){if(window.__pgaAdminSync)window.__pgaAdminSync()})
+        .catch(function(er){
+          if(typeof addMsg==="function")
+            addMsg("⚠️ Message admin tak nahi gaya: "+er.message,"bot");});
+    }
+    return msg;
+  };
+}
 /* Admin board: support tickets UID ke saath + reply */
 window.renderSupportBoard=function(){
   var panel=document.querySelector('[data-panel="accounts"]');if(!panel)return;
@@ -8147,6 +8168,45 @@ window.renderSupportBoard=function(){
        '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div></div>';
    }).join(""):'<p style="color:var(--muted);font-weight:700">Abhi koi support message nahi aaya.</p>');
 };
+function adminMessageToUid(uid,text,okEl,errEl){
+  return api("/api/admin/message","POST",{uid:String(uid||"").replace(/\D/g,""),message:text},true)
+  .then(function(r){
+    var msg="✅ Message sent to "+(r.ign||"player")+" (UID "+r.uid+") — player ke AI chat me dikhega.";
+    if(okEl)okEl.textContent=msg;toast("📩 "+msg);
+    return window.__pgaAdminSync();
+  }).catch(function(er){
+    if(errEl)errEl.textContent="⚠️ "+er.message;toast("⚠️ "+er.message);throw er;});
+}
+document.addEventListener("click",function(e){
+  if(!adminUnlocked)return;
+  if(e.target&&e.target.id==="supportSendBtn"){
+    e.stopPropagation();e.preventDefault();e.stopImmediatePropagation();
+    var uid=String(($("#supportUid")||{}).value||"").replace(/\D/g,"");
+    var text=($("#supportText")||{}).value?$("#supportText").value.trim():"";
+    var err=$("#supportErr"),ok=$("#supportOk");
+    if(err)err.textContent="";if(ok)ok.textContent="";
+    if(!/^\d{4,20}$/.test(uid)){if(err)err.textContent="⚠️ Enter a valid player UID.";return}
+    if(!text){if(err)err.textContent="⚠️ Write a message first.";return}
+    adminMessageToUid(uid,text,ok,err).then(function(){
+      if($("#supportText"))$("#supportText").value="";
+      if(window.renderAdminSupport)renderAdminSupport();
+    }).catch(function(){});
+    return;
+  }
+  var threadReply=e.target&&e.target.closest?e.target.closest("[data-support-reply]"):null;
+  if(threadReply){
+    e.stopPropagation();e.preventDefault();e.stopImmediatePropagation();
+    var ruid=threadReply.dataset.supportReply;
+    var input=document.querySelector('[data-support-input="'+ruid+'"]');
+    var rtext=input?input.value.trim():"";
+    if(!rtext){toast("⚠️ Reply likho pehle");if(input)input.focus();return}
+    adminMessageToUid(ruid,rtext,null,null).then(function(){
+      if(input)input.value="";
+      if(window.renderAdminSupport)renderAdminSupport();
+    }).catch(function(){});
+    return;
+  }
+},true);
 document.addEventListener("click",function(e){
   var btn=e.target&&e.target.closest?e.target.closest("[data-support-send]"):null;
   if(!btn||!adminUnlocked)return;
@@ -8161,6 +8221,43 @@ document.addEventListener("click",function(e){
     return window.__pgaAdminSync();
   }).catch(function(er){toast("⚠️ "+er.message)});
 },true);
+window.renderAdminSupport=function(){
+  var box=$("#adSupport");if(!box||!adminUnlocked)return;
+  var tickets=window.__serverTickets||[];
+  var byUid={};
+  tickets.forEach(function(t){
+    var k=String(t.uid||"");if(!k)return;
+    (byUid[k]=byUid[k]||{uid:k,ign:t.ign||"",items:[]}).items.push(t);});
+  var list=Object.keys(byUid).map(function(k){return byUid[k]})
+    .sort(function(a,b){return (b.items[0].id||0)-(a.items[0].id||0)});
+  var badge=$("#supportBadge");
+  var waiting=tickets.filter(function(t){return !t.adminReply}).length;
+  if(badge)badge.innerHTML=waiting?'<span style="color:#ff8296">🔴 '+waiting+' waiting</span>':"";
+  if(!list.length){
+    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle">'+
+      '<p>Abhi koi support message nahi aaya.<br>Player AI chat se Talk to Admin karega to message UID ke saath yahan aayega.</p></div>';
+    return;
+  }
+  box.innerHTML=list.map(function(th){
+    var msgs=th.items.slice().reverse().map(function(t){
+      var out="";
+      if(t.message&&t.message!=="Admin message")
+        out+='<div class="support-msg user"><b>👤 Player</b> · '+esc(t.createdAt?fmtTime(t.createdAt):"")+'\n'+esc(t.message)+'</div>';
+      if(t.adminReply)
+        out+='<div class="support-msg admin"><b>👑 Admin</b> · '+esc(t.repliedAt?fmtTime(t.repliedAt):"")+'\n'+esc(t.adminReply)+'</div>';
+      return out;
+    }).join("");
+    return '<div class="support-thread">'+
+      '<b style="font-size:17px">👤 '+esc(th.ign||"Player")+'</b>'+
+      '<div style="color:var(--muted);font-weight:800;font-size:14px;margin-top:3px">UID '+esc(th.uid)+'</div>'+
+      '<details class="admin-slot-details" open><summary>💬 MESSAGES + REPLY</summary>'+
+      '<div class="support-msgs">'+msgs+'</div>'+
+      '<div class="field"><label>Reply to UID '+esc(th.uid)+'</label>'+
+      '<input data-support-input="'+esc(th.uid)+'" placeholder="Admin reply likho…" autocomplete="off"></div>'+
+      '<button class="btn btn-gold btn-sm" data-support-reply="'+esc(th.uid)+'" type="button">📩 Reply Bhejo</button>'+
+      '</details></div>';
+  }).join("");
+};
 /* page khulte hi admin token validate (device login persist) */
 if(atok()){
   api("/api/admin/me","GET",null,true).then(function(r){

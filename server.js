@@ -282,7 +282,7 @@ const server=http.createServer(async(req,res)=>{
   if(!['/api/signup','/api/login','/api/logout','/api/me','/api/matches','/api/match','/api/forgot'].includes(p)&&!p.startsWith('/api/admin/')){
     const ba=auth(req);if(ba&&ba.status!=='active')return send(res,403,{error:banMessage(ba),banned:true,account:pub(ba)});}
   if(p==='/api/signup'&&req.method==='POST'){
-   const name=b.name,realName=b.realName,password=b.password,age16=b.age16;
+   const name=b.name,realName=b.realName,password=String(b.password||'').trim(),age16=b.age16;
    const uid=normUid(b.uid),gmail=normGmail(b.gmail);
    if(!uid||!gmail||!name||!password)return send(res,400,{error:'UID, Gmail, name and password are required'});
    if(age16===false)return send(res,400,{error:'Please confirm you are 16+'});
@@ -305,7 +305,8 @@ const server=http.createServer(async(req,res)=>{
    const idf=raw.includes('@')?normGmail(raw):normUid(raw);
    let a=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=?').get(idf,idf));
    if(a&&a.status!=='active')return send(res,403,{error:banMessage(a),banned:true,account:pub(a)});
-   if(!a||!verify(b.password||'',a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong UID/Gmail or password. If you already registered, log in with the same UID/Gmail — do not sign up again.'})}
+   if(!a)return send(res,404,{error:'No account found for this UID/Gmail. Please sign up first with this UID + Gmail, then log in.'});
+   if(!verify(String(b.password||'').trim(),a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong password for this UID/Gmail. Tap the eye button, check the password and try again. Do not sign up again.'})}
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,a.id,now());
    return send(res,200,{token:t,account:pub(a)});
@@ -364,11 +365,12 @@ const server=http.createServer(async(req,res)=>{
   }
   if(p==='/api/support'&&req.method==='POST'){
    const a=auth(req);const msg=String(b.message||'').trim().slice(0,2000);
-   if(!msg)return send(res,400,{error:'Message likho'});
+   if(!msg)return send(res,400,{error:'Write a message first.'});
    if(/hacker|refund|cheat|hack/i.test(msg)&&!b.proof)return send(res,400,{error:'No. Proof required — send a video proof link with details.'});
    const uid=a?String(a.uid):String(b.uid||'').replace(/\D/g,'');
-   if(!uid)return send(res,400,{error:'Support ke liye pehle login karo, taaki UID se connect ho.'});
+   if(!uid)return send(res,400,{error:'Please log in first, so your message connects to your UID.'});
    const acc=a||db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
+   if(!acc)return send(res,404,{error:'This UID is not registered. Sign up first with this UID, then message admin.'});
    const r=db.prepare('INSERT INTO tickets(account_id,msg,proof,created,uid,ign) VALUES(?,?,?,?,?,?)')
      .run(acc?acc.id:null,msg,b.proof||'',now(),uid,acc?acc.name:String(b.ign||'Guest'));
    db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('💬 Support message — UID '+uid+': '+msg.slice(0,120),now());
@@ -444,12 +446,14 @@ const server=http.createServer(async(req,res)=>{
      let proof=null;
      if(b.proof&&typeof b.proof==='object'){proof={};for(const k of['proofType','proofData','proofName','proofClipId'])if(b.proof[k]!=null)proof[k]=b.proof[k];
        if(proof.proofData&&String(proof.proofData).length>14000000)return send(res,413,{error:'Ban proof file is too large.'});}
-     if(map[b.status]==='active')db.prepare('UPDATE accounts SET status=?,ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_proof=NULL,ban_at=NULL WHERE id=?').run(map[b.status],b.accountId);
+     const targetAcc=db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId);
+   if(!targetAcc)return send(res,404,{error:'Account not found on server. Refresh the admin panel and try again.'});
+   if(map[b.status]==='active')db.prepare('UPDATE accounts SET status=?,ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_proof=NULL,ban_at=NULL WHERE id=?').run(map[b.status],b.accountId);
      else db.prepare('UPDATE accounts SET status=?,ban_type=?,ban_until=?,ban_reason=?,ban_proof=?,ban_at=? WHERE id=?')
        .run(map[b.status],type,until,String(b.reason||'You broke the tournament rules.').slice(0,160),proof?JSON.stringify(proof):null,now(),b.accountId);
      /* session rakho: client 3s poll me turant ban screen+logout dekhega; server guard banned actions block karta hai */
-     db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('Admin action: account #'+b.accountId+' -> '+(type||'unbanned'),now());
-     return send(res,200,{ok:true,status:map[b.status],banType:type,until});
+     db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('Admin action: '+targetAcc.name+' (UID '+targetAcc.uid+') -> '+(type==='temp'?'banned '+(parseInt(b.days)||7)+' days':type||'unbanned')+(b.reason?' · '+String(b.reason).slice(0,80):''),now());
+     return send(res,200,{ok:true,status:map[b.status],banType:type,until,account:pub(expireBan(db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId)))});
    }
    if(p==='/api/admin/warning'&&req.method==='POST'){
      const acc=db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId);if(!acc)return send(res,404,{error:'Account not found'});
@@ -534,11 +538,22 @@ const server=http.createServer(async(req,res)=>{
      if(!/^[A-Za-z0-9_-]{3,32}$/.test(newId))return send(res,400,{error:'Admin ID 3-32 letter/number/_/- me rakho'});
      if(newPass.length<6)return send(res,400,{error:'Admin password kam se kam 6 character ka rakho'});
      if(db.prepare('SELECT id FROM admins WHERE admin_id=?').get(newId))return send(res,409,{error:'This Admin ID already exists'});
+     if(db.prepare('SELECT pass FROM admins').all().some(a=>verify(newPass,a.pass)))return send(res,400,{error:'Ye password pehle se kisi admin ka hai - alag password rakho'});
      const r=db.prepare('INSERT INTO admins(admin_id,pass,main,created,name) VALUES(?,?,0,?,?)')
        .run(newId,hash(newPass),now(),String(b.name||newId).trim().slice(0,40));
      const created=db.prepare('SELECT * FROM admins WHERE id=?').get(r.lastInsertRowid);
      return send(res,200,{ok:true,admin:pubAdmin(created),count:c+1,max:MAX_ADMINS});
    }
+   if(p==='/api/admin/message'&&req.method==='POST'){
+     const uid=normUid(b.uid),message=String(b.message||'').trim().slice(0,2000);
+     if(!uid)return send(res,400,{error:'Enter the player UID.'});
+     if(!message)return send(res,400,{error:'Write a message first.'});
+     const acc=db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
+     if(!acc)return send(res,404,{error:'This UID is not registered on the server. Only a registered UID can receive admin messages.'});
+     const r=db.prepare("INSERT INTO tickets(account_id,msg,proof,created,uid,ign,admin_reply,replied_at,reply_by,status) VALUES(?,?,?,?,?,?,?,?,?,'replied')")
+       .run(acc.id,'Admin message', '',now(),String(acc.uid),acc.name,message,now(),adm.admin_id);
+     db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('👑 Admin message sent to '+acc.name+' (UID '+acc.uid+'): '+message.slice(0,100),now());
+     return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid:String(acc.uid),ign:acc.name,adminReply:message});}
    if(p==='/api/admin/tickets'){
      const rows=db.prepare('SELECT t.*,a.uid acc_uid,a.name acc_name FROM tickets t LEFT JOIN accounts a ON a.id=t.account_id ORDER BY t.id DESC LIMIT 80').all();
      return send(res,200,{tickets:rows.map(t=>({id:t.id,accountId:t.account_id,uid:t.uid||t.acc_uid||'',ign:t.ign||t.acc_name||'',message:t.msg,msg:t.msg,proof:t.proof,status:t.status,created:t.created,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||''})),
