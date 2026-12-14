@@ -14,7 +14,22 @@ CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY,slot INTEGER UNIQUE,t
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);
 CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,account_id INTEGER,msg TEXT,proof TEXT,status TEXT DEFAULT 'open',created TEXT);
 CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY,title TEXT,detail TEXT,created TEXT);
-CREATE TABLE IF NOT EXISTS reset_requests(id INTEGER PRIMARY KEY,uid TEXT,gmail TEXT,note TEXT,status TEXT DEFAULT 'pending',created TEXT);`);
+CREATE TABLE IF NOT EXISTS reset_requests(id INTEGER PRIMARY KEY,uid TEXT,gmail TEXT,note TEXT,status TEXT DEFAULT 'pending',created TEXT);
+CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,folder TEXT,title TEXT,url TEXT,note TEXT,created TEXT);
+CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot INTEGER,team TEXT,created TEXT);
+CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);`);
+try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
+for(const q of ['ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT'])try{db.exec(q)}catch(e){}
+try{db.exec('ALTER TABLE bookings ADD COLUMN match_id TEXT')}catch(e){}
+// migrate old single-match bookings: slot/captain were globally UNIQUE -> per-match unique
+try{const sql=(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='bookings'").get()||{}).sql||'';
+ if(/slot INTEGER UNIQUE/.test(sql)){db.exec(`CREATE TABLE bookings_new(id INTEGER PRIMARY KEY,slot INTEGER,team TEXT,captain_id INTEGER,players TEXT,created TEXT,rank TEXT,mode TEXT,match_id TEXT);
+ INSERT INTO bookings_new SELECT id,slot,team,captain_id,players,created,rank,mode,COALESCE(match_id,'m-default') FROM bookings;
+ DROP TABLE bookings;ALTER TABLE bookings_new RENAME TO bookings;`)}}catch(e){console.error('booking migration',e)}
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot);CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id);');
+const MODES={solo:{slots:48,perSlot:1,label:'SOLO'},duo:{slots:24,perSlot:2,label:'DUO'},squad:{slots:12,perSlot:4,label:'SQUAD'}};
+const getMode=()=>MODES[getSet('mode')]||MODES.squad;
+const getModeKey=()=>MODES[getSet('mode')]?getSet('mode'):'squad';
 const hash=p=>{const s=crypto.randomBytes(16).toString('hex');return s+':'+crypto.scryptSync(p,s,64).toString('hex')};
 const verify=(p,h)=>{if(!h||!h.includes(':'))return false;const[s,x]=h.split(':');return crypto.timingSafeEqual(Buffer.from(x,'hex'),crypto.scryptSync(p,s,64))};
 const tok=()=>crypto.randomBytes(32).toString('hex');
@@ -28,10 +43,47 @@ function send(res,code,obj){res.writeHead(code,{'Content-Type':'application/json
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({})}})})}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;const s=db.prepare('SELECT account_id FROM sessions WHERE token=?').get(t);return s?db.prepare('SELECT * FROM accounts WHERE id=?').get(s.account_id):null}
 function adminAuth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;const s=db.prepare('SELECT admin_id FROM admin_sessions WHERE token=?').get(t);return s?db.prepare('SELECT * FROM admins WHERE id=?').get(s.admin_id):null}
-const pub=a=>a?{id:a.id,uid:a.uid,gmail:a.gmail,name:a.name,realName:a.real_name,status:a.status,xp:a.xp,matches:a.matches,tag:'#'+String(100000+a.id)}:null;
-function roomVisible(){const mt=getSet('match_time');if(!mt||!getSet('room_id'))return false;const t=new Date(mt).getTime();return Date.now()>=t-10*60*1000}
-function bookingOpen(){return getSet('booking_open')==='1'&&!!getSet('match_time')}
-const MIME={'.html':'text/html','.jpg':'image/jpeg','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png'};
+const pub=a=>a?{id:a.id,uid:a.uid,gmail:a.gmail,name:a.real_name||a.name,ign:a.name,realName:a.real_name,status:a.status,ban:a.ban_type?{type:a.ban_type,until:a.ban_until?new Date(a.ban_until).getTime():null}:null,xp:a.xp,matches:a.matches,tag:'#'+String(100000+a.id),level:1+Math.floor((a.xp||0)/200),createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null,editedAt:a.edited_at||null}:null;
+function seedMatch(){if(db.prepare('SELECT COUNT(*) c FROM matches').get().c)return;
+ const opts={minRank:getSet('min_rank','Diamond'),perspective:getSet('perspective','TPP'),charSkill:getSet('char_skill','On'),gunAttr:getSet('gun_attr','Off'),headshotOnly:getSet('headshot_only','Off'),airdrop:getSet('airdrop','On'),roomType:getSet('room_type','Custom Room'),extraRules:JSON.parse(getSet('extra_rules','[]')||'[]')};
+ db.prepare('INSERT INTO matches(id,name,type,mode,map,match_time,room_id,room_pass,entry_price,prize_pool,opts,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+ .run('m-default','FREE MATCH','free',MODES[getSet('mode')]?getSet('mode'):'squad',getSet('map','Bermuda'),getSet('booking_open')==='1'?getSet('match_time')||null:null,getSet('room_id'),getSet('room_password'),parseInt(getSet('entry_price','0'))||0,parseInt(getSet('prize_pool','0'))||0,JSON.stringify(opts),now());
+ db.prepare("UPDATE bookings SET match_id='m-default' WHERE match_id IS NULL OR match_id=''").run();}
+seedMatch();
+const getMatch=id=>id?db.prepare('SELECT * FROM matches WHERE id=?').get(String(id)):db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_time IS NULL THEN 1 ELSE 0 END,match_time,created').get();
+const allMatches=()=>db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_time IS NULL THEN 1 ELSE 0 END,match_time,created').all();
+function isBooked(m,a){if(!m||!a)return null;let bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);
+ if(!bk)bk=db.prepare('SELECT * FROM bookings WHERE match_id=?').all(m.id).find(x=>{try{return JSON.parse(x.players).some(pl=>String(pl.uid)===String(a.uid))}catch{return false}});
+ return bk||null}
+function roomVisible(m){return !!(m&&m.match_time&&m.room_id&&Date.now()>=new Date(m.match_time).getTime()-10*60*1000)}
+function bookingOpen(m){m=m||getMatch();return !!(m&&m.match_time&&new Date(m.match_time).getTime()>Date.now())}
+function pubMatch(m,a,admin){const md=MODES[m.mode]||MODES.squad;let o={};try{o=JSON.parse(m.opts||'{}')}catch{}
+ const booked=db.prepare('SELECT slot,team FROM bookings WHERE match_id=? ORDER BY slot').all(m.id);
+ const mine=a?isBooked(m,a):null,vis=roomVisible(m)&&(admin||!!mine);
+ return{id:m.id,title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,bookingOpen:bookingOpen(m),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
+ myBooking:mine?{slot:mine.slot,team:mine.team,players:JSON.parse(mine.players),rank:mine.rank||''}:null,
+ room:vis?{roomId:m.room_id,password:m.room_pass}:null,roomLocked:!vis,
+ ...(admin?{roomId:m.room_id||'',roomPass:m.room_pass||''}:{})}}
+function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&existing.name)||'').trim().slice(0,60);
+ if(!name)return{error:'Match name is required'};
+ const type=['free','custom','paid'].includes(b.type)?b.type:(existing?existing.type:'free');
+ const mode=MODES[b.mode]?b.mode:(existing?existing.mode:'squad');
+ let mt=b.matchTime!==undefined?(b.matchTime?new Date(b.matchTime):null):(existing&&existing.match_time?new Date(existing.match_time):null);
+ if(mt&&isNaN(mt))return{error:'Set a valid match date and time'};
+ let o={};try{o=JSON.parse((existing&&existing.opts)||'{}')}catch{}
+ for(const[k,src]of[['minRank','minRank'],['perspective','perspective'],['charSkill','charSkill'],['gunAttr','gunAttr'],['headshotOnly','headshotOnly'],['airdrop','airdrop'],['roomType','roomType']])if(b[src]!=null)o[k]=b[src];
+ if(Array.isArray(b.extraRules))o.extraRules=b.extraRules.slice(0,20);
+ const vals=[name,type,mode,b.map||(existing&&existing.map)||'Bermuda',mt?mt.toISOString():null,
+  b.roomId!=null?String(b.roomId):(existing?existing.room_id||'':''),b.roomPass!=null?String(b.roomPass):(existing?existing.room_pass||'':''),
+  type==='free'?0:Math.max(0,parseInt(b.entryPrice??(existing?existing.entry_price:0))||0),
+  Math.max(0,parseInt(b.prizePool??(existing?existing.prize_pool:0))||0),JSON.stringify(o)];
+ if(existing){if(existing.mode!==mode)db.prepare('DELETE FROM bookings WHERE match_id=?').run(existing.id);
+  db.prepare('UPDATE matches SET name=?,type=?,mode=?,map=?,match_time=?,room_id=?,room_pass=?,entry_price=?,prize_pool=?,opts=? WHERE id=?').run(...vals,existing.id);
+  return{match:getMatch(existing.id)}}
+ const id='m-'+crypto.randomBytes(6).toString('hex');
+ db.prepare('INSERT INTO matches(id,name,type,mode,map,match_time,room_id,room_pass,entry_price,prize_pool,opts,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(id,...vals,now());
+ return{match:getMatch(id)}}
+const MIME={'.html':'text/html','.jpg':'image/jpeg','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
 const server=http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://x'),p=u.pathname;
  try{
@@ -40,50 +92,68 @@ const server=http.createServer(async(req,res)=>{
   if(p==='/api/signup'&&req.method==='POST'){
    const{uid,gmail,name,realName,password,age16}=b;
    if(!uid||!gmail||!name||!password)return send(res,400,{error:'UID, Gmail, name and password are required'});
-   if(!age16)return send(res,400,{error:'Please confirm you are 16+'});
+   if(age16===false)return send(res,400,{error:'Please confirm you are 16+'});
    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(gmail)))return send(res,400,{error:'Enter a valid Gmail address'});
    if(db.prepare('SELECT id FROM accounts WHERE uid=?').get(String(uid)))return send(res,409,{error:'This UID is already registered. Please log in.'});
    if(db.prepare('SELECT id FROM accounts WHERE gmail=?').get(String(gmail).toLowerCase()))return send(res,409,{error:'This Gmail is already registered. Please log in.'});
    const recovery='PGA-'+crypto.randomBytes(4).toString('hex').toUpperCase();
    const r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created) VALUES(?,?,?,?,?,?,?)').run(String(uid),String(gmail).toLowerCase(),name,realName||'',hash(password),hash(recovery),now());
-   const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,r.lastInsertRowid,now());
+   const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('New player registered: '+name+' (UID '+uid+')',now());
    return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid)),recoveryCode:recovery});
   }
   if(p==='/api/login'&&req.method==='POST'){
    if(rate('login:'+b.uid))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
-   const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(b.uid||''));
-   if(!a||!verify(b.password||'',a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong UID or password'})}
-   if(a.status!=='active')return send(res,403,{error:'Account is '+a.status+'. Please contact support.'});
+   const idf=String(b.uid||b.gmail||'').trim();
+   let a=db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=?').get(idf,idf.toLowerCase());
+   if(!a||!verify(b.password||'',a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong UID/Gmail or password'})}
+   if(a.ban_type==='temp'&&a.ban_until&&new Date(a.ban_until)<new Date()){db.prepare("UPDATE accounts SET status='active',ban_type=NULL,ban_until=NULL WHERE id=?").run(a.id);a=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id)}
+   if(a.status!=='active')return send(res,403,{error:a.ban_type==='perm'?'This account is PERMANENTLY BANNED.':a.ban_type==='freeze'?'This account is FROZEN by admin.':'Account is banned until '+(a.ban_until||'')});
+   db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,a.id,now());
    return send(res,200,{token:t,account:pub(a)});
   }
   if(p==='/api/logout'){const t=(req.headers.authorization||'').replace('Bearer ','');db.prepare('DELETE FROM sessions WHERE token=?').run(t);return send(res,200,{ok:true})}
   if(p==='/api/me'){const a=auth(req);return a?send(res,200,{account:pub(a)}):send(res,401,{error:'Please log in'})}
-  if(p==='/api/match'){
-   const booked=db.prepare('SELECT slot,team FROM bookings ORDER BY slot').all();
-   return send(res,200,{title:'FREE MATCH',map:'BR Bermuda',note:'No Prize Pool · Only Practice',slots:12,perSlot:4,booked,matchTime:getSet('match_time'),bookingOpen:bookingOpen()});
+  if(p==='/api/profile/edit'&&req.method==='POST'){
+   const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
+   if(a.edited_at&&Date.now()-new Date(a.edited_at).getTime()<7*86400000)return send(res,403,{error:'Profile can be edited once in 7 days'});
+   const name=String(b.name||a.name).trim();if(!name)return send(res,400,{error:'Name is required'});
+   db.prepare('UPDATE accounts SET name=?,real_name=?,edited_at=? WHERE id=?').run(name,String(b.realName??a.real_name??''),now(),a.id);
+   return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))});
   }
+  if(p==='/api/matches'){const a=auth(req);return send(res,200,{matches:allMatches().map(m=>pubMatch(m,a))})}
+  if(p==='/api/match'){const m=getMatch(u.searchParams.get('id'));if(!m)return send(res,404,{error:'Match not found'});return send(res,200,pubMatch(m,auth(req)))}
   if(p==='/api/book'&&req.method==='POST'){
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
-   if(!bookingOpen())return send(res,403,{error:'Slot booking is not open yet. Wait for the match announcement.'});
-   const slot=parseInt(b.slot),players=b.players||[];
-   if(!(slot>=1&&slot<=12))return send(res,400,{error:'Choose a slot from 1 to 12'});
-   if(!b.team||players.length!==4||players.some(x=>!x.uid||!x.name))return send(res,400,{error:'Team name and all 4 player UIDs/names are required'});
-   if(new Set(players.map(x=>String(x.uid))).size!==4)return send(res,400,{error:'All 4 player UIDs must be different'});
-   if(db.prepare('SELECT id FROM bookings WHERE slot=?').get(slot))return send(res,409,{error:'This slot is already booked'});
-   if(db.prepare('SELECT id FROM bookings WHERE captain_id=?').get(a.id))return send(res,409,{error:'Your team is already booked'});
-   db.prepare('INSERT INTO bookings(slot,team,captain_id,players,created) VALUES(?,?,?,?,?)').run(slot,b.team,a.id,JSON.stringify(players),now());
+   const m=getMatch(b.matchId);if(!m)return send(res,404,{error:'Match not found'});
+   if(!bookingOpen(m))return send(res,403,{error:'Slot booking is not open yet for '+m.name+'. Wait for the match announcement.'});
+   const slot=parseInt(b.slot),players=b.players||[],md=MODES[m.mode]||MODES.squad;
+   if(!(slot>=1&&slot<=md.slots))return send(res,400,{error:'Choose a slot from 1 to '+md.slots});
+   if(!b.team||players.length!==md.perSlot||players.some(x=>!(x.name||x.ign)))return send(res,400,{error:'Team name and all '+md.perSlot+' player UID(s)/name(s) are required'});
+   const norm=players.map(x=>({name:x.name||x.ign,uid:String(x.uid).replace(/\D/g,'')}));
+   if(norm.some(x=>!/^\d{4,20}$/.test(x.uid)))return send(res,400,{error:'Enter valid numeric UID for every player'});
+   if(new Set(norm.map(x=>x.uid)).size!==md.perSlot)return send(res,400,{error:'All player UIDs must be different'});
+   if(db.prepare('SELECT id FROM bookings WHERE match_id=? AND slot=?').get(m.id,slot))return send(res,409,{error:'This slot is already booked in '+m.name});
+   if(isBooked(m,a))return send(res,409,{error:'Your team is already booked in '+m.name});
+   db.prepare('INSERT INTO bookings(slot,team,captain_id,players,created,rank,mode,match_id) VALUES(?,?,?,?,?,?,?,?)').run(slot,b.team,a.id,JSON.stringify(norm),now(),b.rank||'',m.mode,m.id);
    db.prepare('UPDATE accounts SET xp=xp+50,matches=matches+1 WHERE id=?').run(a.id);
-   db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('FREE MATCH booking','Slot '+slot+' '+b.team,now());
-   return send(res,200,{ok:true,slot,team:b.team});
+   db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run(m.name+' booking',(MODES[m.mode].label)+' Slot '+slot+' '+b.team,now());
+   db.prepare('INSERT INTO notifications(text,slot,team,created) VALUES(?,?,?,?)').run('🎟️ '+m.name+' — Slot '+slot+' booked by '+b.team+' ('+MODES[m.mode].label+', Captain '+a.name+', UID '+a.uid+(b.rank?', Rank '+b.rank:'')+')',slot,b.team,now());
+   return send(res,200,{ok:true,matchId:m.id,slot,team:b.team});
   }
-  if(p==='/api/my-booking'){
+  if(p==='/api/my-bookings'||p==='/api/my-booking'){
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
-   let bk=db.prepare('SELECT * FROM bookings WHERE captain_id=?').get(a.id);if(!bk){bk=db.prepare('SELECT * FROM bookings').all().find(x=>{try{return JSON.parse(x.players).some(pl=>String(pl.uid)===String(a.uid))}catch{return false}})}
-   if(!bk)return send(res,200,{booking:null});
-   const vis=roomVisible();
-   return send(res,200,{booking:{slot:bk.slot,team:bk.team,players:JSON.parse(bk.players)},matchTime:getSet('match_time'),room:vis?{roomId:getSet('room_id'),password:getSet('room_password')}:null,roomLocked:!vis});
+   const list=allMatches().map(m=>{const bk=isBooked(m,a);if(!bk)return null;const vis=roomVisible(m);
+     return{matchId:m.id,matchName:m.name,booking:{slot:bk.slot,team:bk.team,players:JSON.parse(bk.players)},matchTime:m.match_time,room:vis?{roomId:m.room_id,password:m.room_pass}:null,roomLocked:!vis}}).filter(Boolean);
+   if(p==='/api/my-bookings')return send(res,200,{bookings:list});
+   const one=b.matchId||u.searchParams.get('matchId')?list.find(x=>x.matchId===(b.matchId||u.searchParams.get('matchId'))):list[0];
+   return send(res,200,one||{booking:null});
   }
+  if(p==='/api/cancel-booking'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
+   const m=getMatch(b.matchId);if(!m)return send(res,404,{error:'Match not found'});
+   const r=db.prepare('DELETE FROM bookings WHERE match_id=? AND captain_id=?').run(m.id,a.id);
+   if(r.changes)db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('❌ '+m.name+' — booking cancelled by '+a.name+' (UID '+a.uid+')',now());
+   return send(res,200,{ok:true,matchId:m.id,removed:r.changes})}
   if(p==='/api/support'&&req.method==='POST'){
    const a=auth(req);const msg=String(b.message||'');
    if(/hacker|refund|cheat|hack/i.test(msg)&&!b.proof)return send(res,400,{error:'No. Proof required — send a video proof link with details.'});
@@ -91,8 +161,8 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{ok:true,reply:'Ticket sent to admin ✅'});
   }
   if(p==='/api/forgot'&&req.method==='POST'){
-   const a=db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(String(b.uid||''),String(b.gmail||'').toLowerCase());
-   if(!a)return send(res,404,{error:'UID and Gmail do not match'});
+   const a=b.gmail?db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(String(b.uid||''),String(b.gmail).toLowerCase()):db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(b.uid||''));
+   if(!a)return send(res,404,{error:'Account not found. Check UID/Gmail.'});
    if(b.recoveryCode&&verify(b.recoveryCode,a.recovery)&&b.newPassword){
      db.prepare('UPDATE accounts SET pass=? WHERE id=?').run(hash(b.newPassword),a.id);
      db.prepare('DELETE FROM sessions WHERE account_id=?').run(a.id);
@@ -127,23 +197,45 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{accounts:rows.map(pub),total:rows.length});
    }
    if(p==='/api/admin/action'&&req.method==='POST'){
-     if(!['banned','frozen','active'].includes(b.status))return send(res,400,{error:'Invalid status'});
-     db.prepare('UPDATE accounts SET status=? WHERE id=?').run(b.status,b.accountId);
-     if(b.status!=='active')db.prepare('DELETE FROM sessions WHERE account_id=?').run(b.accountId);
-     return send(res,200,{ok:true});
+     const map={perm:'banned',banned:'banned',freeze:'frozen',frozen:'frozen',temp:'banned',active:'active'};
+     if(!map[b.status])return send(res,400,{error:'Invalid ban type'});
+     const type=b.status==='active'?null:(b.status==='banned'?'perm':b.status==='frozen'?'freeze':b.status);
+     const until=type==='temp'?new Date(Date.now()+(parseInt(b.days)||7)*86400000).toISOString():null;
+     db.prepare('UPDATE accounts SET status=?,ban_type=?,ban_until=? WHERE id=?').run(map[b.status],type,until,b.accountId);
+     if(map[b.status]!=='active')db.prepare('DELETE FROM sessions WHERE account_id=?').run(b.accountId);
+     db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('Admin action: account #'+b.accountId+' -> '+(type||'unbanned'),now());
+     return send(res,200,{ok:true,status:map[b.status],banType:type,until});
    }
-   if(p==='/api/admin/squads'){const rows=db.prepare('SELECT b.*,a.name captain,a.uid captain_uid FROM bookings b JOIN accounts a ON a.id=b.captain_id ORDER BY slot').all();return send(res,200,{squads:rows.map(r=>({slot:r.slot,team:r.team,captain:r.captain,captainUid:r.captain_uid,players:JSON.parse(r.players)}))})}
-   if(p==='/api/admin/match'&&req.method==='POST'){
-     if(!b.matchTime||isNaN(new Date(b.matchTime)))return send(res,400,{error:'Set a valid match date and time'});
-     if(b.fresh){db.prepare('DELETE FROM bookings').run();setSet('room_id','');setSet('room_password','')}
-     setSet('match_time',new Date(b.matchTime).toISOString());setSet('booking_open','1');
-     db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match announced','FREE MATCH at '+getSet('match_time')+', booking open',now());
-     return send(res,200,{ok:true,matchTime:getSet('match_time'),bookingOpen:true})}
-   if(p==='/api/admin/reset-match'&&req.method==='POST'){
-     db.prepare('DELETE FROM bookings').run();setSet('match_time','');setSet('room_id','');setSet('room_password','');setSet('booking_open','0');
-     db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match reset','All match data cleared',now());
-     return send(res,200,{ok:true,bookingOpen:false})}
-   if(p==='/api/admin/room'&&req.method==='POST'){setSet('room_id',b.roomId||'');setSet('room_password',b.password||'');if(b.matchTime)setSet('match_time',b.matchTime);db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Room set','Match '+getSet('match_time'),now());return send(res,200,{ok:true,matchTime:getSet('match_time')})}
+   if(p==='/api/admin/squads'){const mid=u.searchParams.get('matchId');
+     const rows=(mid?db.prepare('SELECT b.*,a.name captain,a.uid captain_uid,m.name match_name FROM bookings b JOIN accounts a ON a.id=b.captain_id LEFT JOIN matches m ON m.id=b.match_id WHERE b.match_id=? ORDER BY b.slot').all(mid)
+       :db.prepare('SELECT b.*,a.name captain,a.uid captain_uid,m.name match_name FROM bookings b JOIN accounts a ON a.id=b.captain_id LEFT JOIN matches m ON m.id=b.match_id ORDER BY m.match_time,b.slot').all());
+     return send(res,200,{squads:rows.map(r=>({matchId:r.match_id,matchName:r.match_name,slot:r.slot,team:r.team,captain:r.captain,captainUid:r.captain_uid,players:JSON.parse(r.players),rank:r.rank||'Diamond',mode:r.mode,at:r.created?new Date(r.created).getTime():Date.now()}))})}
+   if(p==='/api/admin/matches'&&req.method==='GET')return send(res,200,{matches:allMatches().map(m=>pubMatch(m,null,true))});
+   if(p==='/api/admin/matches'&&req.method==='POST'){const r=saveMatch(b,null);if(r.error)return send(res,400,{error:r.error});
+     db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match created',r.match.name+' at '+(r.match.match_time||'time not set'),now());
+     db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('🏆 New match created: '+r.match.name,now());
+     return send(res,200,{ok:true,match:pubMatch(r.match,null,true)})}
+   if((p==='/api/admin/matches/update'||p==='/api/admin/match')&&req.method==='POST'){
+     const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
+     if(b.fresh){db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);b.roomId='';b.roomPass='';b.matchTime=null}
+     const r=saveMatch(b,ex);if(r.error)return send(res,400,{error:r.error});
+     db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match updated',r.match.name+' at '+(r.match.match_time||'time not set')+', booking '+(bookingOpen(r.match)?'open':'closed'),now());
+     const pm=pubMatch(r.match,null,true);
+     return send(res,200,{ok:true,match:pm,matchTime:pm.matchTime,bookingOpen:pm.bookingOpen,mode:pm.mode,slots:pm.slots,perSlot:pm.perSlot})}
+   if(p==='/api/admin/matches/delete'&&req.method==='POST'){
+     const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
+     if(db.prepare('SELECT COUNT(*) c FROM matches').get().c<=1)return send(res,403,{error:'At least one match must remain'});
+     db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);db.prepare('DELETE FROM matches WHERE id=?').run(ex.id);
+     db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match deleted',ex.name,now());
+     return send(res,200,{ok:true,deleted:ex.id})}
+   if(p==='/api/admin/reset-match'&&req.method==='POST'){const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
+     db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);
+     db.prepare("UPDATE matches SET match_time=NULL,room_id='',room_pass='' WHERE id=?").run(ex.id);
+     db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match reset',ex.name+' cleared',now());
+     return send(res,200,{ok:true,matchId:ex.id,bookingOpen:false})}
+   if(p==='/api/admin/room'&&req.method==='POST'){const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
+     const r=saveMatch({roomId:b.roomId||'',roomPass:b.password||'',...(b.matchTime?{matchTime:b.matchTime}:{})},ex);
+     return send(res,200,{ok:true,matchId:ex.id,matchTime:r.match.match_time})}
    if(p==='/api/admin/create'&&req.method==='POST'){
      if(!adm.main)return send(res,403,{error:'Only the main admin can create a new admin'});
      const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;
@@ -154,8 +246,12 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{ok:true,count:c+1});
    }
    if(p==='/api/admin/tickets')return send(res,200,{tickets:db.prepare('SELECT * FROM tickets ORDER BY id DESC').all(),resets:db.prepare('SELECT * FROM reset_requests ORDER BY id DESC').all()});
-   if(p==='/api/admin/records')return send(res,200,{records:db.prepare('SELECT * FROM records ORDER BY id DESC').all()});
-   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matchTime:getSet('match_time'),bookingOpen:bookingOpen()});
+   if(p==='/api/admin/records'){const q='%'+(u.searchParams.get('q')||'')+'%';return send(res,200,{records:db.prepare('SELECT * FROM records WHERE title LIKE ? OR detail LIKE ? OR created LIKE ? ORDER BY id DESC').all(q,q,q)})}
+   if(p==='/api/admin/clips'&&req.method==='GET')return send(res,200,{clips:db.prepare('SELECT * FROM clips ORDER BY id DESC').all()});
+   if(p==='/api/admin/clips'&&req.method==='POST'){if(!['edit','drop'].includes(b.folder)||!b.title)return send(res,400,{error:'Choose folder and title'});db.prepare('INSERT INTO clips(folder,title,url,note,created) VALUES(?,?,?,?,?)').run(b.folder,b.title,b.url||'',b.note||'',now());return send(res,200,{ok:true})}
+   if(p==='/api/admin/clips/delete'&&req.method==='POST'){db.prepare('DELETE FROM clips WHERE id=?').run(b.id);return send(res,200,{ok:true})}
+   if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id').all(since)})}
+   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c});
   }
   return send(res,404,{error:'Not found'});
  }
@@ -165,7 +261,7 @@ const server=http.createServer(async(req,res)=>{
  let fp=path.join(pubDir,rel);
  if(!fp.startsWith(pubDir)||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){
    const rootFp=path.join(__dirname,rel);
-   const allowed=['index.html','eagle.jpg','bermuda.mp3'].includes(rel);
+   const allowed=['index.html','eagle.jpg','bermuda.mp3','welcome.mp3','robots.txt','sitemap.xml'].includes(rel);
    if(allowed&&fs.existsSync(rootFp)&&!fs.statSync(rootFp).isDirectory())fp=rootFp;
    else fp=fs.existsSync(path.join(pubDir,'index.html'))?path.join(pubDir,'index.html'):path.join(__dirname,'index.html');
  }

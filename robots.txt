@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pga-esports.onrender.com/sitemap.xml
