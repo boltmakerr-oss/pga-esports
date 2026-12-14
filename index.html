@@ -13061,7 +13061,10 @@ setInterval(function(){
    Broadcast (PGA ESPORTS) + Admin message + FREE MATCH + Room IDP + Done —
    sab isi ek box me. Panel ek baar banta hai, list sirf badalne par repaint
    hoti hai (1s poll par flicker/scroll-jump nahi). */
-var seen=+(localStorage.getItem('pga_notif_seen2')||0),last=[],lastSig='',panelOpen=false;
+var seen=0,seenUid=null,last=[],lastSig='',panelOpen=false,announcedSrv={};
+function curUid(){try{var u=(typeof me==='function')?me():null;return u?String(u.uid):''}catch(e){return ''}}
+function loadSeen(){var uid=curUid();if(uid===seenUid)return;seenUid=uid;
+ seen=+(localStorage.getItem('pga_notif_seen2_'+(uid||'guest'))||0)}
 var style=document.createElement('style');
 style.textContent=
 '#pgaNotifWrap{position:fixed;inset:0;z-index:100002;background:rgba(2,4,10,.62);opacity:0;pointer-events:none;transition:opacity .25s}'+
@@ -13079,11 +13082,15 @@ style.textContent=
 '.pga-ncard .nx{color:#ff8296;font-weight:800;white-space:pre-line;margin:5px 0;line-height:1.45;word-break:break-word}'+
 '.pga-ncard .nx.plain{color:#e8efff}'+
 '.pga-ncard small{color:#93a4c8;font-weight:800}'+
-'.pga-ncard .nnew{float:right;background:#ff1638;color:#fff;font-family:Orbitron;font-size:10px;font-weight:900;letter-spacing:1px;padding:4px 9px;border-radius:99px}';
+'.pga-ncard .nnew{float:right;background:#ff1638;color:#fff;font-family:Orbitron;font-size:10px;font-weight:900;letter-spacing:1px;padding:4px 9px;border-radius:99px}'+
+'#bellBtn{overflow:visible!important}'+
+'#bellBadge{position:absolute!important;top:-5px!important;right:-5px!important;z-index:6!important;min-width:22px!important;height:22px!important;padding:0 6px!important;border-radius:99px!important;background:#ff1638!important;color:#fff!important;font-size:12px!important;font-weight:900!important;line-height:22px!important;text-align:center!important;border:2px solid #fff!important;box-shadow:0 0 14px rgba(255,20,50,.95)!important}'+
+'#bellBadge.hidden{display:none!important}';
 document.head.appendChild(style);
 function fmt(d){try{return new Date(d).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return d||''}}
 function titleOf(n){if(n.kind==='admin')return 'Admin message';if(n.kind==='broadcast'||n.kind==='bot'||n.kind==='client')return 'PGA ESPORTS';return n.title||'PGA ESPORTS'}
 function merged(serverRows){
+ loadSeen();
  var out=[],keys={};
  function push(it){
   var tg=/admin/i.test(it.title||'')?'admin':/pga esports/i.test(it.title||'')?'pga':String(it.title||'').toLowerCase();
@@ -13113,9 +13120,16 @@ function merged(serverRows){
 function paintBadge(rows){
  var bd=document.getElementById('bellBadge');if(!bd)return;
  var n=(rows||merged(last)).filter(function(x){return x.unread}).length;
- if(bd.textContent!=String(n))bd.textContent=n;
+ var label=n>9?'10+':String(n);
+ if(bd.textContent!==label)bd.textContent=label;
  bd.classList.toggle('hidden',n<=0);
+ var btn=document.getElementById('bellBtn');
+ if(btn)btn.setAttribute('aria-label',n?('Notifications, '+n+' unread'):'Notifications');
 }
+/* purane teen painter lad rahe the (live-match ginti / sirf-local / merged)
+   isliye count gayab ho jata tha — ab sab isi ek painter ko bulate hain */
+window.paintClientNotifBadge=function(){paintBadge()};
+window.__pgaBellUnread=function(){return merged(last).filter(function(x){return x.unread}).length};
 function ensurePanel(){
  var w=document.getElementById('pgaNotifWrap');
  if(w)return w;
@@ -13161,7 +13175,7 @@ function renderPanel(force){
 }
 function markSeen(){
  if(last[0]&&last[0].id>seen){seen=last[0].id;
-  localStorage.setItem('pga_notif_seen2',seen);localStorage.setItem('pga_notif_seen',seen);}
+  localStorage.setItem('pga_notif_seen2_'+(curUid()||'guest'),seen);seenUid=curUid();}
  try{ /* local wale bhi seen — badge saaf */
   var u=(typeof me==='function')?me():null;
   if(u&&typeof clientNotifications==='function'){
@@ -13179,12 +13193,12 @@ function openPanel(){
  requestAnimationFrame(function(){w.classList.add('open')});
  /* server se fresh lao, panel khula hi rahega — band/reopen nahi hoga */
  if(tok())api('/api/notifications').then(function(j){last=j.notifications||[];renderPanel(true)}).catch(function(){});
- setTimeout(function(){markSeen();paintBadge()},600);
+ /* count panel khulne par nahi, back/close karne par hatega */ paintBadge();
 }
 function closePanel(){
  panelOpen=false;
  var w=document.getElementById('pgaNotifWrap');if(w)w.classList.remove('open');
- markSeen();paintBadge();
+ markSeen();lastSig='';paintBadge(); /* back karte hi red count gayab */
 }
 window.__pgaOpenNotifs=openPanel;
 window.openClientNotifs=openPanel; /* purana modal wala rasta bhi isi panel par */
@@ -13194,8 +13208,9 @@ function poll(){
   var rows=j.notifications||[];
   var fresh=rows.filter(function(x){return x.id>seen});
   last=rows;
-  if(seen&&fresh.length&&!panelOpen){
-   fresh.slice(0,3).forEach(function(n){toast('🔔 '+titleOf(n)+': '+n.text)});
+  var taaza=fresh.filter(function(n){return !announcedSrv[n.id]&&(seen>0||(Date.now()-(new Date(n.created).getTime()||0)<180000))});
+  if(taaza.length&&!panelOpen){
+   taaza.slice(0,3).forEach(function(n){announcedSrv[n.id]=1;toast('🔔 '+titleOf(n)+': '+n.text)});
   }
   if(panelOpen)renderPanel(false);else paintBadge();
  }).catch(function(){});
