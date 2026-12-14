@@ -1415,12 +1415,9 @@ header.top .sub::after{background:linear-gradient(90deg,#ff2445,transparent)}
   background:linear-gradient(90deg,#ff8a00,#ffc531);border:1.5px solid #fff3c4;
   border-radius:8px;padding:2.5px 8px;box-shadow:0 0 14px rgba(255,170,0,.65)}
 .hp-info{min-width:0;flex:1;padding-top:2px}
-.hp-name{display:flex;align-items:center;gap:7px;font-family:Orbitron;font-weight:900;
+.hp-name{display:block;font-family:Orbitron;font-weight:900;
   font-size:clamp(20px,5.8vw,27px);letter-spacing:.4px;color:#fff;line-height:1.15;
-  word-break:break-word;text-shadow:0 2px 14px #000}
-.hp-tick{flex:none;width:21px;height:21px;border-radius:50%;background:#1d9bf0;color:#fff;
-  display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;
-  box-shadow:0 0 12px rgba(29,155,240,.8)}
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;text-shadow:0 2px 14px #000}
 .hp-uid{display:flex;align-items:center;gap:7px;margin-top:5px;color:#dbe2f2;
   font-weight:700;font-size:15px;letter-spacing:0;white-space:nowrap;text-shadow:0 1px 8px #000}
 .hp-copy{flex:none;width:31px;height:31px;min-height:31px;border-radius:10px;
@@ -1587,7 +1584,7 @@ header.top .sub::after{background:linear-gradient(90deg,#ff2445,transparent)}
 .rank-ava{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;
   border:2px solid rgba(255,45,80,.8);box-shadow:0 0 14px rgba(255,20,50,.5)}
 .rank-info{flex:1;min-width:0}
-.rank-name{font-family:Orbitron;font-weight:900;letter-spacing:.4px;word-break:break-word}
+.rank-name{font-family:Orbitron;font-weight:900;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal}
 .rank-name .you{color:#ff3355;font-size:12px;letter-spacing:1px;margin-left:7px}
 .rank-meta{color:var(--muted);font-weight:700;font-size:14px;margin-top:2px}
 .rank-xp{flex:none;text-align:right}
@@ -1978,11 +1975,10 @@ body.day .pfp-box{background:linear-gradient(165deg,#fff7e0,#ffffff)}
   background:rgba(255,255,255,.35);transition:all .3s}
 .home-dots button.on{background:#ff2445;box-shadow:0 0 12px rgba(255,20,50,.95);width:26px}
 .ava-badge-wrap{position:relative;display:inline-block;flex:none;line-height:0}
-.pga-badge-corner{position:absolute;right:-5px;bottom:-5px;width:26px;height:26px;border-radius:7px;
+.pga-badge-corner{position:absolute;right:-5px;top:-5px;width:26px;height:26px;border-radius:7px;
   object-fit:cover;border:2px solid var(--gold);box-shadow:0 0 14px rgba(255,197,49,.95);background:#000;z-index:3}
 .rank-ava-wrap{position:relative;flex:none;line-height:0}
-.rank-ava-wrap .pga-badge-corner{width:21px;height:21px;right:-4px;bottom:-4px}
-.rank-tick-corner{position:absolute;left:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:#1d9bf0;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;border:2px solid #0a0a12;box-shadow:0 0 10px rgba(29,155,240,.9);z-index:3;line-height:1}
+.rank-ava-wrap .pga-badge-corner{width:21px;height:21px;right:-4px;top:-4px}
 .pga-badge-chip{display:inline-flex;align-items:center;gap:5px;font-family:Orbitron;font-size:10.5px;
   font-weight:900;letter-spacing:1px;color:#1a1000;background:linear-gradient(90deg,#ff8a00,#ffc531);
   border:1px solid #fff3c4;border-radius:8px;padding:3px 8px;box-shadow:0 0 14px rgba(255,180,0,.7);
@@ -2316,7 +2312,7 @@ body{top:0!important}
       <div class="profile-head">
         <span class="ava-badge-wrap"><img class="avatar" id="accAvatar" src="eagle.jpg" alt="Profile PFP"><img class="pga-badge-corner hidden" id="accBadgeCorner" src="eagle.jpg" alt="PGA Badge" title="PGA Badge"></span>
         <div style="min-width:0">
-          <h3 id="accName" style="font-size:20px;letter-spacing:1px;word-break:break-word">—</h3>
+          <h3 id="accName" style="font-size:20px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;max-width:100%">—</h3>
           <div id="accIgn" style="color:var(--gold);font-weight:800">—</div>
           <div id="accMeta" style="color:var(--muted);font-weight:700;font-size:14.5px">—</div>
         </div>
@@ -4216,10 +4212,8 @@ function renderHomeProfile(){
       (u.pgaBadge?'<img class="pga-badge-corner" src="eagle.jpg" alt="PGA Badge" title="PGA Badge">':"")+
       '<span class="hp-lv">★ Lv.'+lvl+'</span></div>'+
       '<div class="hp-info">'+
-        '<div class="hp-name">'+esc(u.ign||u.name)+
-          (u.verified?'<span class="hp-tick" title="Verified">✓</span>':"")+
-          (u.pgaBadge?'<span class="pga-badge-chip">🦅 PGA BADGE</span>':"")+'</div>'+
-        '<div class="hp-pgaid">'+pgaIdChip(u)+(u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+'</div>'+
+        '<div class="hp-name">'+esc(u.ign||u.name)+'</div>'+
+        '<div class="hp-pgaid">'+pgaIdChip(u)+'</div>'+
         '<div class="hp-uid"><span>UID: '+esc(u.uid)+'</span>'+
           '<button class="hp-copy" type="button" data-action="copy-uid" aria-label="Copy UID" title="Copy UID">'+
           '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>'+
@@ -4301,11 +4295,8 @@ function renderRankings(){
     return '<div class="rank-row'+(isMe?" me":"")+'">'+
       '<span class="rank-num'+(i<3?" r"+(i+1):"")+'">'+(i+1)+'</span>'+
       '<span class="rank-ava-wrap"><img class="rank-ava" src="'+esc(x.pfp||"eagle.jpg")+'" alt="">'+
-      (x.verified?'<span class="rank-tick-corner" title="PGA Badge Verified">✓</span>':"")+
       (x.pgaBadge?'<img class="pga-badge-corner" src="eagle.jpg" alt="PGA Badge" title="PGA Badge">':"")+'</span>'+
       '<div class="rank-info"><div class="rank-name">'+esc(x.ign||x.name)+
-        (x.verified?' <span class="hp-tick" title="Verified">✓</span>':"")+
-        (x.pgaBadge?'<span class="pga-badge-chip">🦅 PGA BADGE</span>':"")+
         (isMe?'<span class="you">YOU</span>':"")+'</div>'+
       '<div class="rank-meta">'+esc(pgaIdText(x))+' · Level '+levelOf(x.xp)+' · 🎯 '+(x.kills||0)+' kills · 🏆 '+(x.wins||0)+' Booyah · '+(x.matches||0)+' matches</div></div>'+
       '<div class="rank-xp"><b>'+(x.xp||0)+'</b><span>XP</span></div>'+
@@ -4442,7 +4433,7 @@ function editLockLeft(u){
 }
 function renderAccount(){
   var u=me();if(!u)return;ensureUser(u);
-  $("#accName").innerHTML=esc(u.name)+(u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+(u.pgaBadge?'<span class="pga-badge-chip">🦅 PGA BADGE</span>':"");
+  $("#accName").textContent=u.name;
   var abc=$("#accBadgeCorner");if(abc)abc.classList.toggle("hidden",!u.pgaBadge);
   var sk=$("#stKills");if(sk)sk.textContent=u.kills||0;
   var sw=$("#stWinsLine");if(sw)sw.innerHTML='🏆 <b style="color:var(--gold)">'+(u.wins||0)+' Booyah</b> wins.';
@@ -5967,8 +5958,8 @@ window.renderAdminPlayers=function(){
     return '<div class="player-row'+(ban?" banned":"")+'">'+
       '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">'+
       '<span class="ava-badge-wrap"><img class="player-pfp" src="'+esc(u.pfp||"eagle.jpg")+'" alt="">'+
-      (u.pgaBadge?'<img class="pga-badge-corner" style="width:20px;height:20px;right:-4px;bottom:-4px" src="eagle.jpg" alt="PGA Badge" title="PGA Badge">':"")+'</span>'+
-      '<b style="font-size:19px;flex:1;min-width:0">'+esc(u.name)+(u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+(u.pgaBadge?'<span class="pga-badge-chip">🦅 PGA BADGE</span>':"")+'</b>'+
+      (u.pgaBadge?'<img class="pga-badge-corner" style="width:20px;height:20px;right:-4px;top:-4px" src="eagle.jpg" alt="PGA Badge" title="PGA Badge">':"")+'</span>'+
+      '<b style="font-size:19px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.name)+'</b>'+
       '<button class="pgaid-chip" data-history-id="'+esc(u.uid)+'" type="button" style="border:1.5px solid #c9f6ff;cursor:pointer">🦅 '+esc(pgaIdText(u))+'</button></div>'+
       '<div class="kv"><span>PGAID</span><b style="color:var(--cyan)">'+esc(pgaIdText(u))+'</b></div>'+
       '<div class="kv"><span>PGA Badge</span><b>'+(u.pgaBadge?'🦅 ACTIVE — eagle badge profile corner par live hai':(u.tickRequest?'⏳ Request pending — neeche se Give PGA Badge karo':'— badge nahi hai'))+'</b></div>'+
@@ -8552,7 +8543,7 @@ window.renderAdminSupport=function(){
     }).join("");
     return '<div class="support-thread'+((th.unreadAdmin||0)?" unread":"")+'">'+
       '<b style="font-size:17px">👤 '+esc(th.ign||th.name||"Player")+
-      (u&&u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+'</b>'+
+      +'</b>'+
       (u&&u.verified?' <span class="badge cyan">🔵 PRIORITY SUPPORT</span>':"")+
       ((th.unreadAdmin||0)?' <span class="badge live">🔴 '+th.unreadAdmin+' NEW</span>':"")+
       '<div style="color:var(--muted);font-weight:800;font-size:14px;margin-top:3px">'+
@@ -10550,7 +10541,7 @@ window.renderAdminSupport=function(){
     return '<div class="support-thread'+((th.unreadAdmin||0)?" unread":"")+'">'+
       '<div class="support-head"><img src="'+esc(pfpOf(u))+'" alt="">'+
       '<div style="min-width:0"><b style="font-size:17px">👤 '+esc(th.ign||th.name||"Player")+
-      (u&&u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+'</b>'+
+      +'</b>'+
       (u&&u.verified?' <span class="badge cyan">🔵 PRIORITY SUPPORT</span>':"")+
       ((th.unreadAdmin||0)?' <span class="badge live">🔴 '+th.unreadAdmin+' NEW</span>':"")+
       (th.fromLogin?' <span class="badge cyan">👑 LOGIN PAGE SUPPORT</span>':"")+
@@ -11735,8 +11726,8 @@ window.renderAdminBadge=function(){
   var hs=users.filter(function(u){return u.pgaBadge});
   if(holders)holders.innerHTML=hs.length?hs.map(function(u){
     return '<div class="kv"><span><span class="ava-badge-wrap"><img class="player-pfp" style="width:34px;height:34px" src="'+esc(u.pfp||"eagle.jpg")+'" alt="">'+
-      '<img class="pga-badge-corner" style="width:17px;height:17px;right:-3px;bottom:-3px" src="eagle.jpg" alt="PGA Badge"></span> '+
-      esc(u.ign)+' · '+esc(pgaIdText(u))+'<span class="pga-badge-chip">🦅 PGA BADGE</span></span><b>Lv.'+
+      '<img class="pga-badge-corner" style="width:17px;height:17px;right:-3px;top:-3px" src="eagle.jpg" alt="PGA Badge"></span> '+
+      esc(u.ign)+' · '+esc(pgaIdText(u))+'</span><b>Lv.'+
       levelOf(u.xp)+' · 🎯 '+(u.kills||0)+' kills</b></div>';
   }).join(""):'<div class="empty">Abhi kisi ko PGA Badge nahi mila — bahut kam warriors ko milega.</div>';
 };
