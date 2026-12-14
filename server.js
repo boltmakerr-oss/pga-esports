@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid 
 CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT);
 CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);`);
 try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
-for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT','ALTER TABLE tickets ADD COLUMN reply_proof TEXT'])try{db.exec(q)}catch(e){}
+for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT','ALTER TABLE tickets ADD COLUMN reply_proof TEXT','ALTER TABLE accounts ADD COLUMN pgaid TEXT','ALTER TABLE accounts ADD COLUMN device_id TEXT','ALTER TABLE accounts ADD COLUMN pfp TEXT','ALTER TABLE accounts ADD COLUMN pfp_at TEXT','ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge_status TEXT','ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0','ALTER TABLE notifications ADD COLUMN account_id INTEGER','ALTER TABLE notifications ADD COLUMN kind TEXT','ALTER TABLE notifications ADD COLUMN title TEXT'])try{db.exec(q)}catch(e){}
 try{db.exec('ALTER TABLE bookings ADD COLUMN match_id TEXT')}catch(e){}
 // migrate old single-match bookings: slot/captain were globally UNIQUE -> per-match unique
 try{const sql=(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='bookings'").get()||{}).sql||'';
@@ -55,7 +55,7 @@ const TURSO_SCHEMA=[
 `CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
 `CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT,room_qr TEXT)`,
-`ALTER TABLE admins ADD COLUMN name TEXT`,`ALTER TABLE admins ADD COLUMN last_login TEXT`,`ALTER TABLE matches ADD COLUMN room_qr TEXT`,`ALTER TABLE tickets ADD COLUMN uid TEXT`,`ALTER TABLE tickets ADD COLUMN ign TEXT`,`ALTER TABLE tickets ADD COLUMN admin_reply TEXT`,`ALTER TABLE tickets ADD COLUMN replied_at TEXT`,`ALTER TABLE tickets ADD COLUMN reply_by TEXT`,
+`ALTER TABLE admins ADD COLUMN name TEXT`,`ALTER TABLE admins ADD COLUMN last_login TEXT`,`ALTER TABLE matches ADD COLUMN room_qr TEXT`,`ALTER TABLE tickets ADD COLUMN uid TEXT`,`ALTER TABLE tickets ADD COLUMN ign TEXT`,`ALTER TABLE tickets ADD COLUMN admin_reply TEXT`,`ALTER TABLE tickets ADD COLUMN replied_at TEXT`,`ALTER TABLE tickets ADD COLUMN reply_by TEXT`,`ALTER TABLE accounts ADD COLUMN pgaid TEXT`,`ALTER TABLE accounts ADD COLUMN device_id TEXT`,`ALTER TABLE accounts ADD COLUMN pfp TEXT`,`ALTER TABLE accounts ADD COLUMN pfp_at TEXT`,`ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge_status TEXT`,`ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0`,`ALTER TABLE notifications ADD COLUMN account_id INTEGER`,`ALTER TABLE notifications ADD COLUMN kind TEXT`,`ALTER TABLE notifications ADD COLUMN title TEXT`,`ALTER TABLE tickets ADD COLUMN reply_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_type TEXT`,`ALTER TABLE accounts ADD COLUMN ban_until TEXT`,`ALTER TABLE accounts ADD COLUMN last_login TEXT`,`ALTER TABLE accounts ADD COLUMN ban_reason TEXT`,`ALTER TABLE accounts ADD COLUMN ban_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_text TEXT`,`ALTER TABLE accounts ADD COLUMN warning_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_until TEXT`,`ALTER TABLE accounts ADD COLUMN edited_at TEXT`,`ALTER TABLE bookings ADD COLUMN rank TEXT`,`ALTER TABLE bookings ADD COLUMN mode TEXT`,`ALTER TABLE bookings ADD COLUMN match_id TEXT`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_uid ON accounts(uid)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_gmail ON accounts(gmail)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id)`];
 const encVal=v=>v==null?{type:'null'}:typeof v==='number'?(Number.isInteger(v)?{type:'integer',value:String(v)}:{type:'float',value:v}):typeof v==='bigint'?{type:'integer',value:String(v)}:{type:'text',value:String(v)};
@@ -136,6 +136,7 @@ async function initDb(){
  }else console.log('TURSO env nahi hai: local SQLite mode (redeploy par data ud sakta hai)');
  journalOn=true;
  dedupeAccounts();
+ try{db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE pgaid IS NULL OR pgaid=''").run()}catch(e){}
  seedOwnerAdmin();
  factoryReset(false);
  seedMatch();
@@ -153,12 +154,13 @@ const normUid=x=>String(x||'').replace(/\D/g,'');
 const normGmail=x=>{let g=String(x||'').trim().toLowerCase();const m=g.match(/^([^@]+)@(gmail\.com|googlemail\.com)$/);
  if(m)g=m[1].split('+')[0].replace(/\./g,'')+'@gmail.com';return g};
 function banMessage(a){
+ const who=a?(' PGAID '+(a.pgaid||('#'+(10000+a.id)))+' · UID '+a.uid+' · Name '+(a.name||'')+'.'):'';
  const reason=(a&&a.ban_reason)||'You broke the tournament rules.';
- if(a&&a.ban_type==='perm')return 'Your account is banned permanently. Reason: '+reason+' You cannot log in or create a new account with this UID or Gmail.';
- if(a&&a.ban_type==='freeze')return 'Your account is banned (frozen by admin). Reason: '+reason+' You cannot log in or create a new account with this UID or Gmail until the admin removes the ban.';
+ if(a&&a.ban_type==='perm')return 'Your account is banned permanently.'+who+' Reason: '+reason+' You cannot log in or create a new account with this UID or Gmail.';
+ if(a&&a.ban_type==='freeze')return 'Your account is banned (frozen by admin).'+who+' Reason: '+reason+' You cannot log in or create a new account with this UID or Gmail until the admin removes the ban.';
  const ms=a&&a.ban_until?Math.max(0,new Date(a.ban_until).getTime()-Date.now()):0;
  const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),mn=Math.floor(ms%3600000/60000);
- return 'Your account is banned. Reason: '+reason+' Ban timer: '+d+' days '+h+' hours '+mn+' minutes left'+(a&&a.ban_until?' (until '+new Date(a.ban_until).toLocaleString('en-IN')+')':'')+'. You cannot log in or create a new account with this UID or Gmail until the ban ends.'}
+ return 'Your account is banned.'+who+' Reason: '+reason+' Ban timer: '+d+' days '+h+' hours '+mn+' minutes left'+(a&&a.ban_until?' (until '+new Date(a.ban_until).toLocaleString('en-IN')+')':'')+'. You cannot log in or create a new account with this UID or Gmail until the ban ends.'}
 /* Purane duplicate accounts merge: banned wala record jeetega, baki delete.
    Fir unique index database level par duplicate rokega. */
 function dedupeAccounts(){
@@ -230,7 +232,7 @@ const parseJ=x=>{try{return x?JSON.parse(x):null}catch{return null}};
 const pub=a=>{if(!a)return null;let ban=null;
  if(a.ban_type){ban={type:a.ban_type,until:a.ban_until?new Date(a.ban_until).getTime():null,at:a.ban_at?new Date(a.ban_at).getTime():Date.now(),reason:a.ban_reason||''};Object.assign(ban,parseJ(a.ban_proof)||{})}
  const warning=(a.warning_text&&a.warning_until&&new Date(a.warning_until)>new Date())?{text:a.warning_text,at:a.warning_at?new Date(a.warning_at).getTime():Date.now(),until:new Date(a.warning_until).getTime()}:null;
- return{id:a.id,uid:a.uid,gmail:a.gmail,name:a.real_name||a.name,ign:a.name,realName:a.real_name,status:a.status,ban,warning,xp:a.xp,matches:a.matches,tag:'#'+String(100000+a.id),level:1+Math.floor((a.xp||0)/200),createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null,editedAt:a.edited_at||null}};
+ return{id:a.id,uid:a.uid,gmail:a.gmail,name:a.real_name||a.name,ign:a.name,realName:a.real_name,status:a.status,ban,warning,xp:a.xp,matches:a.matches,tag:a.pgaid||('#'+String(10000+a.id)),pgaid:a.pgaid||('#'+String(10000+a.id)),pfp:a.pfp||'',blueTick:!!a.blue_tick,badge:!!a.badge,badgeStatus:a.badge_status||'',kills:a.kills||0,wins:a.wins||0,level:1+Math.floor((a.xp||0)/200),createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null,editedAt:a.edited_at||null}};
 function expireBan(a){if(a&&a.ban_type==='temp'&&a.ban_until&&new Date(a.ban_until)<new Date()){db.prepare("UPDATE accounts SET status='active',ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_proof=NULL,ban_at=NULL WHERE id=?").run(a.id);return db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id)}return a}
 const normName=x=>String(x||'').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g,'');
 const similar=(a,b)=>{a=normName(a);b=normName(b);return !!a&&!!b&&(a===b||(a.length>=4&&b.includes(a))||(b.length>=4&&a.includes(b)))};
@@ -306,13 +308,15 @@ const server=http.createServer(async(req,res)=>{
    if(age16===false)return send(res,400,{error:'Please confirm you are 16+'});
    if(!/^\d{4,20}$/.test(uid))return send(res,400,{error:'Enter a valid numeric Free Fire UID'});
    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(gmail))return send(res,400,{error:'Enter a valid Gmail address'});
+   const deviceId=String(b.deviceId||'').slice(0,80);
+   if(deviceId){const dev=expireBan(db.prepare('SELECT * FROM accounts WHERE device_id=?').get(deviceId));if(dev)return send(res,409,{error:dev.status!=='active'?banMessage(dev):'This device already has a PGA ESPORTS account ('+(dev.pgaid||('#'+(10000+dev.id)))+'). One device can create only one account. Please log in with that account.',banned:dev.status!=='active',account:dev.status!=='active'?pub(dev):undefined});}
    const dupUid=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid));
    if(dupUid)return send(res,409,{error:dupUid.status!=='active'?banMessage(dupUid):'This UID is already registered. One UID can have only one account. Please log in instead.',banned:dupUid.status!=='active',account:dupUid.status!=='active'?pub(dupUid):undefined});
    const dupGmail=expireBan(db.prepare('SELECT * FROM accounts WHERE gmail=?').get(gmail));
    if(dupGmail)return send(res,409,{error:dupGmail.status!=='active'?banMessage(dupGmail):'This Gmail is already registered. One Gmail can have only one account. Please log in instead.',banned:dupGmail.status!=='active',account:dupGmail.status!=='active'?pub(dupGmail):undefined});
    const recovery='PGA-'+crypto.randomBytes(4).toString('hex').toUpperCase();
    let r;
-   try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created) VALUES(?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',hash(password),hash(recovery),now());}
+   try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id) VALUES(?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',hash(password),hash(recovery),now(),deviceId||null);db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
    catch(e){if(/UNIQUE/i.test(e.message))return send(res,409,{error:'This UID or Gmail is already registered. One UID and one Gmail can have only one account. Please log in instead.'});throw e}
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('New player registered: '+name+' (UID '+uid+')',now());
    return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid)),recoveryCode:recovery});
@@ -321,10 +325,12 @@ const server=http.createServer(async(req,res)=>{
    if(rate('login:'+b.uid))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
    const raw=String(b.uid||b.gmail||'').trim();
    const idf=raw.includes('@')?normGmail(raw):normUid(raw);
-   let a=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=?').get(idf,idf));
+   const pga=/^(?:#|pgaid:?\s*)?(\d{5,})$/.test(raw.toLowerCase())&&!/^\d{9,}$/.test(raw)?'#'+raw.replace(/\D/g,''):null;
+   let a=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=? OR pgaid=?').get(idf,idf,pga));
    if(a&&a.status!=='active')return send(res,403,{error:banMessage(a),banned:true,account:pub(a)});
    if(!a)return send(res,404,{error:'No account found for this UID/Gmail. Please sign up first with this UID + Gmail, then log in.'});
    if(!verify(String(b.password||'').trim(),a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong password for this UID/Gmail. Tap the eye button, check the password and try again. Do not sign up again.'})}
+   if(b.deviceId&&!a.device_id)db.prepare('UPDATE accounts SET device_id=? WHERE id=?').run(String(b.deviceId).slice(0,80),a.id);
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,a.id,now());
    return send(res,200,{token:t,account:pub(a)});
@@ -451,6 +457,11 @@ const server=http.createServer(async(req,res)=>{
    db.prepare('DELETE FROM sessions WHERE account_id=?').run(a.id);
    return send(res,200,{ok:true,reply:'Password reset done. Please log in.'});
   }
+
+  if(p==='/api/public-state'){const winner=parseJ(getSet('winner','null'));const rankings=db.prepare('SELECT * FROM accounts WHERE status=? ORDER BY kills DESC,xp DESC LIMIT 50').all('active').map(pub);return send(res,200,{winner,rankings})}
+  if(p==='/api/notifications'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const rows=db.prepare('SELECT * FROM notifications WHERE account_id=? OR account_id IS NULL ORDER BY id DESC LIMIT 50').all(a.id);return send(res,200,{notifications:rows})}
+  if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
+  if(p==='/api/badge/apply'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});db.prepare("UPDATE accounts SET badge_status='pending' WHERE id=?").run(a.id);db.prepare('INSERT INTO notifications(text,created,kind) VALUES(?,?,?)').run('🦅 PGA Badge application — '+(a.pgaid||'')+' UID '+a.uid+' '+a.name,now(),'badge');return send(res,200,{ok:true})}
   // ADMIN
   if(p==='/api/admin/status'){const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;return send(res,200,{configured:true,count:c,max:MAX_ADMINS,ownerId:OWNER_ADMIN_ID})}
   if(p==='/api/admin/setup'&&req.method==='POST'){
@@ -637,6 +648,11 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/clips'&&req.method==='POST'){if(!['edit','drop'].includes(b.folder)||!b.title)return send(res,400,{error:'Choose folder and title'});db.prepare('INSERT INTO clips(folder,title,url,note,created) VALUES(?,?,?,?,?)').run(b.folder,b.title,b.url||'',b.note||'',now());return send(res,200,{ok:true})}
    if(p==='/api/admin/clips/delete'&&req.method==='POST'){db.prepare('DELETE FROM clips WHERE id=?').run(b.id);return send(res,200,{ok:true})}
    if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id').all(since)})}
+
+   if(p==='/api/admin/broadcast'&&req.method==='POST'){const text=String(b.text||b.message||'').trim().slice(0,500);if(!text)return send(res,400,{error:'Write a notification first'});let targets=[];if(b.target==='booked')targets=db.prepare('SELECT DISTINCT captain_id id FROM bookings').all();else if(b.accountId||b.pgaid||b.uid){const t=db.prepare('SELECT id FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(t)targets=[t]}else targets=db.prepare('SELECT id FROM accounts').all();for(const t of targets)db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(text,now(),t.id,'admin',b.title||'PGA ESPORTS');return send(res,200,{ok:true,sent:targets.length})}
+   if(p==='/api/admin/winner'&&req.method==='POST'){const w=b.winner||b;setSet('winner',JSON.stringify(w));const players=w.players||[];for(const pl of players){const a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||''),String(pl.pgaid||''));if(a){const k=parseInt(pl.kills)||0;db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id)}}db.prepare('INSERT INTO notifications(text,created,kind,title) VALUES(?,?,?,?)').run('🏆 BOOYAH Winner: '+(w.team||w.name||'Winner'),now(),'winner','Winner');return send(res,200,{ok:true,winner:w})}
+   if(p==='/api/admin/badge'&&req.method==='POST'){const a=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(!a)return send(res,404,{error:'Account not found'});db.prepare('UPDATE accounts SET badge=?,badge_status=? WHERE id=?').run(b.approve?1:0,b.approve?'approved':'rejected',a.id);return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
+   if(p==='/api/admin/tickets/delete'&&req.method==='POST'){db.prepare('DELETE FROM tickets WHERE id=?').run(b.id);return send(res,200,{ok:true})}
    if(p==='/api/admin/factory-reset'&&req.method==='POST'){
      if(!adm.main)return send(res,403,{error:'Only the owner admin can factory reset'});
      if(b.confirm!=='RESET')return send(res,400,{error:'Type RESET to confirm'});
