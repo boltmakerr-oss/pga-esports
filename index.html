@@ -12505,12 +12505,12 @@ document.addEventListener("click",function(e){
     if(typeof addMsg==="function")addMsg("⚠️ Proof server par save nahi hua: "+er.message,"bot");
   });
 },true);
-setInterval(function(){window.__pgaMePoll()},3000);
+setInterval(function(){if(!document.hidden)window.__pgaMePoll()},10000);
 setTimeout(function(){window.__pgaMePoll()},900);
 setInterval(function(){window.__pgaNotifSync()},8000);
 setTimeout(function(){window.__pgaNotifSync()},1200);
 setTimeout(function(){window.__pgaSync()},300);
-setInterval(function(){window.__pgaSync()},20000);
+setInterval(function(){if(!document.hidden)window.__pgaSync()},20000);
 
 /* ===== SERVER ADMIN (UID+password, max4) + QR + SUPPORT UID CONNECT =====
    Client-side admin hash bilkul hata diya: purane local hash keys saaf,
@@ -12943,7 +12943,7 @@ if(atok()){
  var of=window.fetch;window.fetch=function(u,o){try{if(typeof u==='string'&&/\/api\/(signup|login)/.test(u)&&o&&o.body){var b=JSON.parse(o.body);b.deviceId=did;o.body=JSON.stringify(b)}}catch(e){}return of.apply(this,arguments)};
  function tok(k){try{return localStorage.getItem(k)}catch(e){return null}}
  function syncState(){fetch('/api/public-state').then(r=>r.json()).then(j=>{if(j.winner)localStorage.setItem('pga_winner',JSON.stringify(j.winner));window.__pgaRankings=j.rankings||[];try{if(window.renderRankings)renderRankings()}catch(e){}try{if(window.renderHomeProfile)renderHomeProfile()}catch(e){}}).catch(()=>{})}
- syncState();setInterval(syncState,4000);
+ syncState();setInterval(function(){if(!document.hidden)syncState()},15000);
  /* ban screen identity */
  setInterval(function(){var t=document.body.innerText||'';if(/account is (frozen|banned)|This account is/i.test(t)&&!/PGAID #\d+/.test(t)){try{var u=JSON.parse(localStorage.getItem('pga_users')||'[]');var sess=localStorage.getItem('pga_session');var me=u.find(x=>String(x.uid)===String(sess)||x.email===sess)||u[0];if(me){var d=document.createElement('div');d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:99999;background:#1a0505;color:#ffd84d;border:1px solid #ff2d55;border-radius:12px;padding:10px 14px;font-weight:800';d.textContent='PGAID '+(me.pgaid||me.tag||'')+' · UID '+me.uid+' · Name '+(me.ign||me.name||'');document.body.appendChild(d);setTimeout(()=>d.remove(),8000)}}catch(e){}}},3000);
  /* admin UID tabs + swipe reply + colors */
@@ -13009,11 +13009,11 @@ window.__pgaToast=toast;
 var lastNotifs=[];
 function openNotifs(){var html=lastNotifs.length?lastNotifs.map(function(n){return '<div class="pga-card"><b style="color:#ffd84d">'+esc(n.title||'PGA ESPORTS')+'</b><div class="pga-red">'+esc(n.text)+'</div><small>'+esc(n.created||'')+'</small></div>'}).join(''):'<div class="pga-card">No notifications yet.</div>';slide('🔔 Notifications',html);if(lastNotifs[0]){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen)}}
 /* purana notification handler band — ek hi side-slide panel (pga-notif-fix) chalega */
-function pollNotif(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){lastNotifs=j.notifications||[];var fresh=lastNotifs.filter(function(n){return n.id>seen});if(fresh.length&&seen){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA ESPORTS')+': '+n.text)});seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}else if(lastNotifs[0]&&!seen){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}}).catch(function(){})}
+function pollNotif(){return;/* LOAD FIX: duplicate poll band */if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){lastNotifs=j.notifications||[];var fresh=lastNotifs.filter(function(n){return n.id>seen});if(fresh.length&&seen){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA ESPORTS')+': '+n.text)});seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}else if(lastNotifs[0]&&!seen){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}}).catch(function(){})}
 function injectChat(t){var c=document.querySelector('#chatPanel .chat-body,#chatMessages,.chat-messages,.support-thread');if(c){var d=document.createElement('div');d.className='pga-bubble';d.innerHTML='<span class="pga-red">'+esc(t)+'</span>';c.appendChild(d);c.scrollTop=c.scrollHeight}}
 /* instant ban/badge/PGAID via /api/me 1s */
 var lastMe='';
-function pollMe(){if(!tok()||document.hidden)return;api('/api/me').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.banner].join('|');if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
+function pollMe(){if(!tok()||document.hidden)return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag].join('|');if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
  if(a.status!=='active'||a.ban){if(!document.getElementById('pgaBan')){var d=slide('🚫 Account '+(a.ban&&a.ban.type==='freeze'?'Frozen':'Banned'),'<div class="pga-card"><div class="pga-uid">PGAID '+esc(a.pgaid)+' · UID '+esc(a.uid)+' · '+esc(a.ign||a.name)+'</div><p class="pga-red">'+esc(a.ban?a.ban.reason:'')+'</p><p>Login page Admin Support se PGAID/UID bhej kar baat karo.</p></div>');d.id='pgaBan'}}}).catch(function(){})}
 /* AI typing + admin join/disconnect all languages */
 var joinRe=/(admin.*(join|connect|bulao|jodo|chahiye)|join.*admin|एडमिन|ایڈمن|அட்மின்|అడ్మిన్|অ্যাডমিন|ਐਡਮਿਨ|એડમિન|ಅಡ್ಮಿನ್|അഡ്മിൻ|ଆଡମିନ|অসমীয়া)/i;
@@ -13036,7 +13036,7 @@ adminBtn();setInterval(adminBtn,800);
 function openChats(){presenceOff();var d=slide('🦅 PGA Chats','<input class="pga-in" id="pgaChatSearch" placeholder="Search PGAID / UID / Name — chat wapas lane ke liye"><div class="pga-card" style="font-size:13px">💬 Jo player chat karega wo yahan rahega. Chat band (disconnect) karne ke <b>2 minute baad</b> wo list se khud hat jayega, ya <b>✕</b> dabakar turant hatao. Galti se hat jaye to upar <b>PGAID / UID / naam search</b> karke chat wapas kholo.</div><div id="pgaChatList">Loading…</div>');
  if(window.__pgaChatPoll)clearInterval(window.__pgaChatPoll);
  window.__pgaChatPoll=setInterval(function(){var list=document.getElementById('pgaChatList');if(!list||!atok()){clearInterval(window.__pgaChatPoll);window.__pgaChatPoll=null;return}
-  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];var inp=document.getElementById('pgaChatSearch');renderChatList(inp?inp.value:'')}).catch(function(){})},2000);
+  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];var inp=document.getElementById('pgaChatSearch');renderChatList(inp?inp.value:'')}).catch(function(){})},4000);
  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];renderChatList('');
   document.getElementById('pgaChatSearch').oninput=function(e){renderChatList(e.target.value)}}).catch(function(e){document.getElementById('pgaChatList').textContent=e.message})}
 function renderChatList(q){var searching=!!String(q||'').trim();q=String(q||'').toLowerCase();
@@ -13066,7 +13066,7 @@ window.__pgaOpenThread=function(uid){presenceOn(uid);var a=(window.__pgaAcc||[])
   function send(proof){var q=window.__pgaQuote||{};var th=document.getElementById('pgaThread');if(th&&(msg||proof)){var d=document.createElement('div');d.className='pga-bubble adminb pga-mine';d.innerHTML='<span class="pga-who">👑 Admin</span>'+(q.text?'<div class="pga-quotebox">↩ <b>'+esc(q.who||'')+'</b><br>'+esc(q.text)+'</div>':'')+'<span class="pga-msg">'+esc(msg)+'</span><span class="pga-when">➤ sending…</span>';th.appendChild(d);d.scrollIntoView({block:'end'})}document.getElementById('pgaReply').value='';if(window.__pgaClearQuote)window.__pgaClearQuote();api('/api/admin/message',{admin:true,method:'POST',body:JSON.stringify({uid:uid,message:msg,proofData:proof||'',quote:q.text||'',quoteWho:q.who||''})}).then(function(){toast('✅ Sent — player bell + chat me gaya');if(window.__pgaRefreshThread)window.__pgaRefreshThread(true)}).catch(function(e){toast(e.message)})}
   if(f){var r=new FileReader();r.onload=function(){send(r.result)};r.readAsDataURL(f)}else send('')}};
 window.__pgaDelTicket=function(id){api('/api/admin/tickets/delete',{admin:true,method:'POST',body:JSON.stringify({id:id})}).then(function(){toast('✅ Deleted');openChats()}).catch(function(e){toast(e.message)})};
-pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollMe();pollPresence()},1000);
+pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollMe();pollPresence()},2000);
 })();
 </script>
 
@@ -13304,7 +13304,7 @@ if(typeof pushAdminNotif==='function'&&!pushAdminNotif.__srv){
  __wrapped.__srv=1;
  window.pushAdminNotif=__wrapped;
 }
-poll();setInterval(poll,1000);
+poll();setInterval(poll,2000);
 setInterval(function(){if(!panelOpen)paintBadge()},3000);
 })();
 </script>
@@ -13540,7 +13540,7 @@ window.__pgaChatsBadge=function(){
   if(b){b.textContent=unread>9?'10+':String(unread);b.style.display=unread?'inline-flex':'none'}
  });
 };
-setInterval(function(){if(tok()&&!document.hidden)window.__pgaChatsBadge()},5000);
+setInterval(function(){if(tok()&&!document.hidden)window.__pgaChatsBadge()},15000);
 setTimeout(window.__pgaChatsBadge,1200);
 
 function fmtT(ms){try{return ms?new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}catch(e){return''}}

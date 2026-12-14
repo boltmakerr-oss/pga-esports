@@ -34,6 +34,19 @@ try{const sql=(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND 
  INSERT INTO bookings_new SELECT id,slot,team,captain_id,players,created,rank,mode,COALESCE(match_id,'m-default') FROM bookings;
  DROP TABLE bookings;ALTER TABLE bookings_new RENAME TO bookings;`)}}catch(e){console.error('booking migration',e)}
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot);CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id);');
+/* LOAD FIX: WAL + bade cache + har poll/query ke liye index — 1000 log ek saath
+   aaye to SQLite lock/queue kam lage, poll sasta pade. */
+try{db.exec('PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;PRAGMA cache_size=-32768;PRAGMA temp_store=MEMORY;PRAGMA busy_timeout=5000;')}catch(e){}
+try{db.exec(`CREATE INDEX IF NOT EXISTS ix_sessions_acc ON sessions(account_id);
+CREATE INDEX IF NOT EXISTS ix_tickets_acc ON tickets(account_id,id);
+CREATE INDEX IF NOT EXISTS ix_tickets_uid ON tickets(uid,id);
+CREATE INDEX IF NOT EXISTS ix_notif_acc ON notifications(account_id,id);
+CREATE INDEX IF NOT EXISTS ix_notif_kind ON notifications(kind,id);
+CREATE INDEX IF NOT EXISTS ix_book_cap ON bookings(captain_id,match_id);
+CREATE INDEX IF NOT EXISTS ix_acc_rank ON accounts(status,kills DESC,xp DESC);
+CREATE INDEX IF NOT EXISTS ix_acc_device ON accounts(device_id);
+CREATE INDEX IF NOT EXISTS ix_acc_pgaid ON accounts(pgaid);`)}catch(e){console.error('index',e)}
+let dataVersion=1; /* har write par badhta hai — cache turant fresh, ban/badge instant */
 /* ---------- FREE permanent DB: Turso (libSQL) mirror + journal ---------- */
 const TABLES=['accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes'];
 const ID_TABLES=new Set(['accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes']);
@@ -87,17 +100,19 @@ function queueJournal(sql,args,result){
 async function flushJournal(){
  if(flushing||!journal.length)return;flushing=true;
  const batch=journal;journal=[];
- try{const out=await tursoExec(batch);
+ try{let out=[];for(let i=0;i<batch.length;i+=200)out=out.concat(await tursoExec(batch.slice(i,i+200)));
    out.forEach((o,i)=>{if(o.error)console.error('Turso journal drop:',o.error,batch[i].sql.slice(0,90))});}
  catch(e){console.error('Turso journal retry:',e.message);journal=batch.concat(journal);
    clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),5000);}
  flushing=false;
  if(journal.length){clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),250);}}
 const rawPrepare=db.prepare.bind(db);
-db.prepare=sql=>{const st=rawPrepare(sql);
+const stmtCache=new Map();
+db.prepare=sql=>{let st=stmtCache.get(sql);if(st)return st;st=rawPrepare(sql);
  if(/^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/i.test(sql)){
    const run=st.run.bind(st);
-   st.run=(...args)=>{const r=run(...args);queueJournal(sql,args,r);return r};  }
+   st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);return r};  }
+ if(stmtCache.size<400)stmtCache.set(sql,st);
  return st;};
 function localSnapshot(){const tables={};for(const t of TABLES)tables[t]=rawPrepare('SELECT * FROM '+t).all();return tables}
 function applySnapshotLocal(tables){
@@ -147,6 +162,11 @@ const getModeKey=()=>MODES[getSet('mode')]?getSet('mode'):'squad';
 const hash=p=>{const s=crypto.randomBytes(16).toString('hex');return s+':'+crypto.scryptSync(p,s,64).toString('hex')};
 const verify=(p,h)=>{if(!h||!h.includes(':'))return false;const[s,x]=h.split(':');return crypto.timingSafeEqual(Buffer.from(x,'hex'),crypto.scryptSync(p,s,64))};
 const tok=()=>crypto.randomBytes(32).toString('hex');
+/* LOAD FIX: password hash/verify async (threadpool) — sync scrypt har login par
+   poora server 50-100ms rok deta tha, 1000 login ek saath = sab atke. */
+const scryptAsync=(p,salt)=>new Promise((res,rej)=>crypto.scrypt(p,salt,64,(e,k)=>e?rej(e):res(k)));
+const hashAsync=async p=>{const s=crypto.randomBytes(16).toString('hex');return s+':'+(await scryptAsync(p,s)).toString('hex')};
+const verifyAsync=async(p,h)=>{if(!h||!h.includes(':'))return false;const[s,x]=h.split(':');try{return crypto.timingSafeEqual(Buffer.from(x,'hex'),await scryptAsync(p,s))}catch(e){return false}};
 const now=()=>new Date().toISOString();
 /* Ek UID + ek Gmail = sirf EK account. UID digits-only, Gmail canonical
    (dots/+tag/case/spaces se duplicate nahi banega). */
@@ -225,15 +245,40 @@ const setSet=(k,v)=>db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLIC
 const attempts=new Map();
 function rate(key){const t=Date.now(),a=(attempts.get(key)||[]).filter(x=>t-x<600000);attempts.set(key,a);return a.length>=10}
 function fail(key){const a=attempts.get(key)||[];a.push(Date.now());attempts.set(key,a)}
-function send(res,code,obj){res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(obj))}
-function body(req){return new Promise(r=>{let d='',big=false;req.on('data',c=>{d+=c;if(d.length>16000000){big=true;d=''}});req.on('end',()=>{if(big)return r({__tooBig:true});try{r(JSON.parse(d||'{}'))}catch{r({})}})})}
+function send(res,code,obj){let buf=Buffer.from(JSON.stringify(obj));
+ const ae=(res.__req&&res.__req.headers['accept-encoding'])||'';
+ if(buf.length>1024&&/\bgzip\b/.test(ae)){buf=zlib.gzipSync(buf,{level:6});
+  res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','Content-Encoding':'gzip','Content-Length':buf.length,'Vary':'Accept-Encoding'});}
+ else res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','Content-Length':buf.length});
+ res.end(buf)}
+function body(req){return new Promise(r=>{const chunks=[];let len=0,big=false;
+ req.on('data',c=>{len+=c.length;if(len>16000000){big=true;chunks.length=0;return}chunks.push(c)});
+ req.on('end',()=>{if(big)return r({__tooBig:true});
+  try{r(JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}'))}catch{r({})}});req.on('error',()=>r({}))})}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;const s=db.prepare('SELECT account_id FROM sessions WHERE token=?').get(t);return s?expireBan(db.prepare('SELECT * FROM accounts WHERE id=?').get(s.account_id)):null}
 function adminAuth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;const s=db.prepare('SELECT admin_id FROM admin_sessions WHERE token=?').get(t);return s?db.prepare('SELECT * FROM admins WHERE id=?').get(s.admin_id):null}
 const parseJ=x=>{try{return x?JSON.parse(x):null}catch{return null}};
+/* LOAD FIX: 2-3s wale /api/me + notification poll ke liye session/account cache.
+   Koi bhi write dataVersion badha deta hai, isliye ban/badge/freeze turant dikhega,
+   par bina badlaav ke hazaaro poll DB ko chhue bina jawab payenge. */
+const sessCache=new Map(),accCache=new Map();
+function authLite(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;
+ let sc=sessCache.get(t);
+ if(!sc||sc.exp<Date.now()){const row=db.prepare('SELECT account_id FROM sessions WHERE token=?').get(t);
+  if(!row){sessCache.delete(t);return null}
+  sc={id:row.account_id,exp:Date.now()+30000};if(sessCache.size>20000)sessCache.clear();sessCache.set(t,sc);}
+ let ac=accCache.get(sc.id);
+ if(!ac||ac.v!==dataVersion){const a=expireBan(db.prepare('SELECT * FROM accounts WHERE id=?').get(sc.id));
+  if(!a){sessCache.delete(t);return null}
+  ac={a,v:dataVersion};if(accCache.size>20000)accCache.clear();accCache.set(sc.id,ac);}
+ return ac.a}
 const pub=a=>{if(!a)return null;let ban=null;
  if(a.ban_type){ban={type:a.ban_type,until:a.ban_until?new Date(a.ban_until).getTime():null,at:a.ban_at?new Date(a.ban_at).getTime():Date.now(),reason:a.ban_reason||''};Object.assign(ban,parseJ(a.ban_proof)||{})}
  const warning=(a.warning_text&&a.warning_until&&new Date(a.warning_until)>new Date())?{text:a.warning_text,at:a.warning_at?new Date(a.warning_at).getTime():Date.now(),until:new Date(a.warning_until).getTime()}:null;
  return{id:a.id,uid:a.uid,gmail:a.gmail,name:a.real_name||a.name,ign:a.name,realName:a.real_name,status:a.status,ban,warning,xp:a.xp,matches:a.matches,tag:a.pgaid||('#'+String(10000+a.id)),pgaid:a.pgaid||('#'+String(10000+a.id)),pfp:a.pfp||'',banner:a.banner||'',blueTick:!!(a.blue_tick||a.badge),verified:!!(a.blue_tick||a.badge),badge:!!(a.blue_tick||a.badge),pgaBadge:!!(a.blue_tick||a.badge),badgeStatus:a.badge_status||'',pgaSeq:parseInt(String(a.pgaid||'').replace(/\D/g,''),10)||(10000+a.id),kills:a.kills||0,wins:a.wins||0,level:1+Math.floor((a.xp||0)/200),createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null,editedAt:a.edited_at||null}};
+const pubLite=a=>{const r=pub(a);if(!r)return r;delete r.pfp;delete r.gmail;delete r.realName;
+ r.bannerFlag=!!a.banner;delete r.banner;
+ if(r.ban){delete r.ban.proofData;delete r.ban.proofClipId}return r};
 function expireBan(a){if(a&&a.ban_type==='temp'&&a.ban_until&&new Date(a.ban_until)<new Date()){db.prepare("UPDATE accounts SET status='active',ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_proof=NULL,ban_at=NULL WHERE id=?").run(a.id);return db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id)}return a}
 const normName=x=>String(x||'').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g,'');
 const similar=(a,b)=>{a=normName(a);b=normName(b);return !!a&&!!b&&(a===b||(a.length>=4&&b.includes(a))||(b.length>=4&&a.includes(b)))};
@@ -295,6 +340,7 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
  return{match:getMatch(id)}}
 const MIME={'.html':'text/html','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
 const server=http.createServer(async(req,res)=>{
+ res.__req=req;
  const u=new URL(req.url,'http://x'),p=u.pathname;
  try{
  if(p.startsWith('/api/')){
@@ -317,7 +363,7 @@ const server=http.createServer(async(req,res)=>{
    if(dupGmail)return send(res,409,{error:dupGmail.status!=='active'?banMessage(dupGmail):'This Gmail is already registered. One Gmail can have only one account. Please log in instead.',banned:dupGmail.status!=='active',account:dupGmail.status!=='active'?pub(dupGmail):undefined});
    const recovery='PGA-'+crypto.randomBytes(4).toString('hex').toUpperCase();
    let r;
-   try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id) VALUES(?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',hash(password),hash(recovery),now(),deviceId||null);db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
+   try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id) VALUES(?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',await hashAsync(password),await hashAsync(recovery),now(),deviceId||null);db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
    catch(e){if(/UNIQUE/i.test(e.message))return send(res,409,{error:'This UID or Gmail is already registered. One UID and one Gmail can have only one account. Please log in instead.'});throw e}
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('New player registered: '+name+' (UID '+uid+')',now());
    return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid)),recoveryCode:recovery});
@@ -330,14 +376,14 @@ const server=http.createServer(async(req,res)=>{
    let a=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=? OR pgaid=?').get(idf,idf,pga));
    if(a&&a.status!=='active')return send(res,403,{error:banMessage(a),banned:true,account:pub(a)});
    if(!a)return send(res,404,{error:'No account found for this UID/Gmail. Please sign up first with this UID + Gmail, then log in.'});
-   if(!verify(String(b.password||'').trim(),a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong password for this UID/Gmail. Tap the eye button, check the password and try again. Do not sign up again.'})}
+   if(!await verifyAsync(String(b.password||'').trim(),a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong password for this UID/Gmail. Tap the eye button, check the password and try again. Do not sign up again.'})}
    if(b.deviceId&&!a.device_id)db.prepare('UPDATE accounts SET device_id=? WHERE id=?').run(String(b.deviceId).slice(0,80),a.id);
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,a.id,now());
    return send(res,200,{token:t,account:pub(a)});
   }
   if(p==='/api/logout'){const t=(req.headers.authorization||'').replace('Bearer ','');db.prepare('DELETE FROM sessions WHERE token=?').run(t);return send(res,200,{ok:true})}
-  if(p==='/api/me'){const a=auth(req);return a?send(res,200,{account:pub(a)}):send(res,401,{error:'Please log in'})}
+  if(p==='/api/me'){const lite=u.searchParams.get('lite')==='1';const a=lite?authLite(req):auth(req);return a?send(res,200,{account:lite?pubLite(a):pub(a)}):send(res,401,{error:'Please log in'})}
   if(p==='/api/profile/edit'&&req.method==='POST'){
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
    if(a.edited_at&&Date.now()-new Date(a.edited_at).getTime()<7*86400000)return send(res,403,{error:'Profile can be edited once in 7 days'});
@@ -420,8 +466,8 @@ const server=http.createServer(async(req,res)=>{
   if(p==='/api/forgot'&&req.method==='POST'){
    const a=b.gmail?db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(normUid(b.uid),normGmail(b.gmail)):db.prepare('SELECT * FROM accounts WHERE uid=?').get(normUid(b.uid));
    if(!a)return send(res,404,{error:'Account not found. Check UID/Gmail.'});
-   if(b.recoveryCode&&verify(b.recoveryCode,a.recovery)&&b.newPassword){
-     db.prepare('UPDATE accounts SET pass=? WHERE id=?').run(hash(b.newPassword),a.id);
+   if(b.recoveryCode&&await verifyAsync(b.recoveryCode,a.recovery)&&b.newPassword){
+     db.prepare('UPDATE accounts SET pass=? WHERE id=?').run(await hashAsync(b.newPassword),a.id);
      db.prepare('DELETE FROM sessions WHERE account_id=?').run(a.id);
      return send(res,200,{ok:true,reply:'Password reset done. Please log in.'});
    }
@@ -444,7 +490,7 @@ const server=http.createServer(async(req,res)=>{
    if(!mail.ok){console.error('OTP mail fail',mail.status);return send(res,502,{error:'Gmail code could not be sent. Use your Recovery Code, or request Admin Approval.'})}
    db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);
    db.prepare('INSERT INTO otp_codes(account_id,code_hash,expires,attempts,created) VALUES(?,?,?,?,?)')
-     .run(a.id,hash(code),new Date(Date.now()+600000).toISOString(),0,now());
+     .run(a.id,await hashAsync(code),new Date(Date.now()+600000).toISOString(),0,now());
    fail('otp:'+a.uid);
    return send(res,200,{ok:true,reply:'Code sent to your Gmail. Copy it from Gmail and paste it here — it works for 10 minutes.'});
   }
@@ -455,17 +501,28 @@ const server=http.createServer(async(req,res)=>{
    const row=db.prepare('SELECT * FROM otp_codes WHERE account_id=? ORDER BY id DESC').get(a.id);
    if(!row||new Date(row.expires)<new Date())return send(res,400,{error:'Code expired. Send a new code to Gmail.'});
    if(row.attempts>=5)return send(res,429,{error:'Too many wrong codes. Send a new code to Gmail.'});
-   if(!verify(String(b.code||'').trim(),row.code_hash)){
+   if(!await verifyAsync(String(b.code||'').trim(),row.code_hash)){
      db.prepare('UPDATE otp_codes SET attempts=attempts+1 WHERE id=?').run(row.id);
      return send(res,400,{error:'Wrong Gmail code. Copy the 6-digit code from Gmail exactly.'});}
    db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);
-   db.prepare('UPDATE accounts SET pass=? WHERE id=?').run(hash(b.newPassword),a.id);
+   db.prepare('UPDATE accounts SET pass=? WHERE id=?').run(await hashAsync(b.newPassword),a.id);
    db.prepare('DELETE FROM sessions WHERE account_id=?').run(a.id);
    return send(res,200,{ok:true,reply:'Password reset done. Please log in.'});
   }
 
-  if(p==='/api/public-state'){const winner=parseJ(getSet('winner','null'));const rankings=db.prepare('SELECT * FROM accounts WHERE status=? ORDER BY kills DESC,xp DESC LIMIT 50').all('active').map(a=>{const r=pub(a);delete r.gmail;delete r.realName;delete r.ban;delete r.warning;delete r.badgeStatus;delete r.status;delete r.createdAt;delete r.lastLoginAt;delete r.editedAt;return r});return send(res,200,{winner,rankings})}
-  if(p==='/api/notifications'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const cutoff=new Date(Date.now()-7*86400000).toISOString();try{db.prepare("DELETE FROM notifications WHERE created<? AND (account_id IS NOT NULL OR kind IN ('admin','winner','client','broadcast','bot'))").run(cutoff)}catch(e){}const rows=db.prepare('SELECT * FROM notifications WHERE created>=? AND (account_id=? OR (account_id IS NULL AND kind IN (?,?,?,?,?))) ORDER BY id DESC LIMIT 100').all(cutoff,a.id,'admin','winner','client','broadcast','bot');return send(res,200,{notifications:rows})}
+  if(p==='/api/public-state'){
+   /* LOAD FIX: rankings/winner 8s cache — har phone ka poll DB nahi marega */
+   if(global.__pubState&&global.__pubState.v===dataVersion&&Date.now()-global.__pubState.at<8000)
+     return send(res,200,global.__pubState.obj);
+   const winner=parseJ(getSet('winner','null'));
+   const rankings=db.prepare('SELECT * FROM accounts WHERE status=? ORDER BY kills DESC,xp DESC LIMIT 50').all('active').map(a=>{const r=pub(a);delete r.gmail;delete r.realName;delete r.ban;delete r.warning;delete r.badgeStatus;delete r.status;delete r.createdAt;delete r.lastLoginAt;delete r.editedAt;delete r.banner;if(r.pfp&&r.pfp.length>250000)r.pfp='';return r});
+   const obj={winner,rankings};global.__pubState={v:dataVersion,at:Date.now(),obj};
+   return send(res,200,obj)}
+  if(p==='/api/notifications'){const a=authLite(req);if(!a)return send(res,401,{error:'Please log in'});
+   /* LOAD FIX: purana DELETE har poll par write+journal karta tha — ab ghante me ek baar (neeche timer) */
+   const cutoff=new Date(Date.now()-7*86400000).toISOString();
+   const rows=db.prepare('SELECT id,text,slot,team,created,account_id,kind,title FROM notifications WHERE created>=? AND (account_id=? OR (account_id IS NULL AND kind IN (?,?,?,?,?) AND created>=?)) ORDER BY id DESC LIMIT 50').all(cutoff,a.id,'admin','winner','client','broadcast','bot',a.created||cutoff);
+   return send(res,200,{notifications:rows})}
   if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
   if(p==='/api/profile/banner'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const d=String(b.banner||'');if(d&&(!d.startsWith('data:image/')||d.length>4000000))return send(res,400,{error:'Send a smaller 16:9 banner image'});db.prepare('UPDATE accounts SET banner=? WHERE id=?').run(d||null,a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
   if(p==='/api/badge/apply'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const lvl=Math.floor(Math.sqrt((a.xp||0)/100))+1;const clean=!a.ban_type&&!(a.warning_text&&a.warning_until&&new Date(a.warning_until)>new Date());const eligible=lvl>=7&&(a.matches||0)>=25&&(a.kills||0)>=100&&(a.wins||0)>=3&&clean;if(!eligible)return send(res,403,{error:'Complete the PGA Badge criteria first: Level 7+, 25 matches, 100 kills, 3 BOOYAH wins and a clean record. No request was sent to the admin.'});if(a.badge_status==='pending')return send(res,200,{ok:true,already:true});db.prepare("UPDATE accounts SET badge_status='pending' WHERE id=?").run(a.id);db.prepare('INSERT INTO notifications(text,created,kind) VALUES(?,?,?)').run('🦅 PGA Badge application — '+(a.pgaid||'')+' UID '+a.uid+' '+a.name,now(),'badge');return send(res,200,{ok:true})}
@@ -478,7 +535,7 @@ const server=http.createServer(async(req,res)=>{
    const adminId=String(b.adminId||'').trim();
    if(rate('admin:'+adminId))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
    const a=db.prepare('SELECT * FROM admins WHERE admin_id=?').get(adminId);
-   if(!a||!verify(b.password||'',a.pass)){fail('admin:'+adminId);return send(res,401,{error:'Wrong Admin ID or password'})}
+   if(!a||!await verifyAsync(b.password||'',a.pass)){fail('admin:'+adminId);return send(res,401,{error:'Wrong Admin ID or password'})}
    db.prepare('UPDATE admins SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO admin_sessions VALUES(?,?,?)').run(t,a.id,now());
    return send(res,200,{token:t,main:!!a.main,admin:pubAdmin(a)});
@@ -496,9 +553,9 @@ const server=http.createServer(async(req,res)=>{
      const rows=db.prepare('SELECT * FROM admins ORDER BY main DESC,id').all();
      return send(res,200,{admins:rows.map(pubAdmin),count:rows.length,max:MAX_ADMINS,me:pubAdmin(adm)})}
    if(p==='/api/admin/change-password'&&req.method==='POST'){
-     if(!verify(b.currentPassword||'',adm.pass))return send(res,401,{error:'Current password galat hai'});
+     if(!await verifyAsync(b.currentPassword||'',adm.pass))return send(res,401,{error:'Current password galat hai'});
      const np=String(b.newPassword||'');if(np.length<6)return send(res,400,{error:'Naya password kam se kam 6 character ka rakho'});
-     db.prepare('UPDATE admins SET pass=? WHERE id=?').run(hash(np),adm.id);
+     db.prepare('UPDATE admins SET pass=? WHERE id=?').run(await hashAsync(np),adm.id);
      return send(res,200,{ok:true})}
    if(p==='/api/admin/delete'&&req.method==='POST'){
      if(!adm.main)return send(res,403,{error:'Only the owner admin can remove an admin'});
@@ -511,8 +568,9 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/accounts'){
      const rawQ=String(u.searchParams.get('q')||'').trim();
      const q='%'+rawQ+'%',qd='%'+normUid(rawQ)+'%',qg='%'+normGmail(rawQ)+'%';
-     const rows=db.prepare('SELECT * FROM accounts WHERE name LIKE ? OR real_name LIKE ? OR uid LIKE ? OR uid LIKE ? OR gmail LIKE ? OR gmail LIKE ? OR pgaid LIKE ? OR pgaid LIKE ? ORDER BY id DESC').all(q,q,q,qd,q,qg,q,'%#'+normUid(rawQ)+'%');
-     return send(res,200,{accounts:rows.map(r=>pub(expireBan(r))),total:rows.length});
+     const rows=db.prepare('SELECT * FROM accounts WHERE name LIKE ? OR real_name LIKE ? OR uid LIKE ? OR uid LIKE ? OR gmail LIKE ? OR gmail LIKE ? OR pgaid LIKE ? OR pgaid LIKE ? ORDER BY id DESC LIMIT 500').all(q,q,q,qd,q,qg,q,'%#'+normUid(rawQ)+'%');
+     const total=db.prepare('SELECT COUNT(*) c FROM accounts').get().c;
+     return send(res,200,{accounts:rows.map(r=>{const x=pub(expireBan(r));delete x.banner;return x}),total});
    }
    if(p==='/api/admin/action'&&req.method==='POST'){
      const map={perm:'banned',banned:'banned',freeze:'frozen',frozen:'frozen',temp:'banned',active:'active'};
@@ -590,8 +648,8 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/matches'&&req.method==='POST'){const r=saveMatch(b,null);if(r.error)return send(res,400,{error:r.error});
      db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match created',r.match.name+' at '+(r.match.match_time||'time not set'),now());
      db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('🏆 New match created: '+r.match.name,now());
-     for(const pa of db.prepare('SELECT id,name FROM accounts').all())
-       playerNotif(pa.id,'🏆 New match: '+r.match.name+' — match box Home/Matches me aa gaya hai, slot book karo '+(pa.name||'Warrior')+'!','broadcast');
+     db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)')
+       .run('🏆 New match: '+r.match.name+' — match box Home/Matches me aa gaya hai, slot book karo Warrior!',now(),null,'broadcast','PGA ESPORTS');
      return send(res,200,{ok:true,match:pubMatch(r.match,null,true)})}
    if((p==='/api/admin/matches/update'||p==='/api/admin/match')&&req.method==='POST'){
      const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
@@ -622,9 +680,10 @@ const server=http.createServer(async(req,res)=>{
      if(!/^[A-Za-z0-9_-]{3,32}$/.test(newId))return send(res,400,{error:'Admin ID 3-32 letter/number/_/- me rakho'});
      if(newPass.length<6)return send(res,400,{error:'Admin password kam se kam 6 character ka rakho'});
      if(db.prepare('SELECT id FROM admins WHERE admin_id=?').get(newId))return send(res,409,{error:'This Admin ID already exists'});
-     if(db.prepare('SELECT pass FROM admins').all().some(a=>verify(newPass,a.pass)))return send(res,400,{error:'Ye password pehle se kisi admin ka hai - alag password rakho'});
+     let passUsed=false;for(const a of db.prepare('SELECT pass FROM admins').all())if(await verifyAsync(newPass,a.pass)){passUsed=true;break}
+     if(passUsed)return send(res,400,{error:'Ye password pehle se kisi admin ka hai - alag password rakho'});
      const r=db.prepare('INSERT INTO admins(admin_id,pass,main,created,name) VALUES(?,?,0,?,?)')
-       .run(newId,hash(newPass),now(),String(b.name||newId).trim().slice(0,40));
+       .run(newId,await hashAsync(newPass),now(),String(b.name||newId).trim().slice(0,40));
      const created=db.prepare('SELECT * FROM admins WHERE id=?').get(r.lastInsertRowid);
      return send(res,200,{ok:true,admin:pubAdmin(created),count:c+1,max:MAX_ADMINS});
    }
@@ -673,7 +732,15 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/clips/delete'&&req.method==='POST'){db.prepare('DELETE FROM clips WHERE id=?').run(b.id);return send(res,200,{ok:true})}
    if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id').all(since)})}
 
-   if(p==='/api/admin/broadcast'&&req.method==='POST'){const text=String(b.text||b.message||'').trim().slice(0,500);if(!text)return send(res,400,{error:'Write a notification first'});let targets=[];if(Array.isArray(b.uids)&&b.uids.length){const seenU=new Set();for(const u of b.uids){const key=String(u);if(seenU.has(key))continue;seenU.add(key);const t=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(key,key);if(t)targets.push(t)}}else if(b.target==='booked')targets=db.prepare('SELECT DISTINCT a.* FROM accounts a JOIN bookings bk ON bk.captain_id=a.id').all();else if(b.accountId||b.pgaid||b.uid){const t=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(t)targets=[t]}else targets=db.prepare('SELECT * FROM accounts').all();for(const t of targets){const msg=text.replace(/\{name\}/gi,t.ign||t.name||'Warrior').replace(/\{ign\}/gi,t.ign||t.name||'Warrior').replace(/\{pgaid\}/gi,t.pgaid||'');db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(msg,now(),t.id,b.kind==='bot'?'bot':'broadcast','PGA ESPORTS')}return send(res,200,{ok:true,sent:targets.length})}
+   if(p==='/api/admin/broadcast'&&req.method==='POST'){const text=String(b.text||b.message||'').trim().slice(0,500);if(!text)return send(res,400,{error:'Write a notification first'});
+     const kind=b.kind==='bot'?'bot':'broadcast';
+     /* LOAD FIX: bina {name} wala sab-ko broadcast = EK shared row (1 lakh row nahi) */
+     if(!b.uids&&!b.accountId&&!b.pgaid&&!b.uid&&b.target!=='booked'&&!/\{(name|ign|pgaid)\}/i.test(text)){
+       db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(text,now(),null,kind,'PGA ESPORTS');
+       return send(res,200,{ok:true,sent:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,shared:true});}
+     let targets=[];if(Array.isArray(b.uids)&&b.uids.length){const seenU=new Set();for(const u of b.uids){const key=String(u);if(seenU.has(key))continue;seenU.add(key);const t=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(key,key);if(t)targets.push(t)}}else if(b.target==='booked')targets=db.prepare('SELECT DISTINCT a.* FROM accounts a JOIN bookings bk ON bk.captain_id=a.id').all();else if(b.accountId||b.pgaid||b.uid){const t=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(t)targets=[t]}else targets=db.prepare('SELECT * FROM accounts').all();
+     db.exec('BEGIN');try{for(const t of targets){const msg=text.replace(/\{name\}/gi,t.ign||t.name||'Warrior').replace(/\{ign\}/gi,t.ign||t.name||'Warrior').replace(/\{pgaid\}/gi,t.pgaid||'');db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(msg,now(),t.id,kind,'PGA ESPORTS')}db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+     return send(res,200,{ok:true,sent:targets.length})}
    if(p==='/api/admin/winner'&&req.method==='POST'){const w=b.winner||b;setSet('winner',JSON.stringify(w));const players=w.players||[];for(const pl of players){const a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||''),String(pl.pgaid||''));if(a){const k=parseInt(pl.kills)||0;db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id)}}db.prepare('INSERT INTO notifications(text,created,kind,title) VALUES(?,?,?,?)').run('🏆 BOOYAH Winner: '+(w.team||w.name||'Winner'),now(),'winner','Winner');return send(res,200,{ok:true,winner:w})}
    if(p==='/api/admin/badge'&&req.method==='POST'){const a=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(!a)return send(res,404,{error:'Account not found'});const on=(b.approve!==undefined?!!b.approve:(b.give!==undefined?!!b.give:!!b.on));db.prepare('UPDATE accounts SET badge=?,blue_tick=?,badge_status=? WHERE id=?').run(on?1:0,on?1:0,on?'approved':(b.reject?'rejected':'removed'),a.id);playerNotif(a.id,on?('Congratulations '+(a.name||'Warrior')+'! The admin watched your gameplay and gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings. '+(a.pgaid||'')):('Warrior, the admin has removed your PGA Badge. '+(a.pgaid||'')),'bot');return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
    if(p==='/api/admin/tickets/delete'&&req.method==='POST'){db.prepare('DELETE FROM tickets WHERE id=?').run(b.id);return send(res,200,{ok:true})}
@@ -710,20 +777,45 @@ const server=http.createServer(async(req,res)=>{
    else fp=fs.existsSync(path.join(pubDir,'index.html'))?path.join(pubDir,'index.html'):path.join(__dirname,'index.html');
  }
  const st=fs.statSync(fp),type=MIME[path.extname(fp)]||'text/html';
+ /* LOAD FIX: index.html (1.1MB) har load par disk se padh+gzip hota tha — ab
+    memory cache (mtime badle to refresh), assets browser cache 1 din, audio range. */
+ const isIndex=path.basename(fp)==='index.html';
  const gzip=['text/html','text/plain','application/xml'].includes(type)&&/\bgzip\b/.test(req.headers['accept-encoding']||'');
  const etag='"'+st.size+'-'+Math.floor(st.mtimeMs)+(gzip?'-gzip':'')+'"';
+ const cacheCtl=isIndex?'no-cache':'public, max-age=86400, stale-while-revalidate=604800';
  const inm=req.headers['if-none-match'];
  if(inm&&inm.split(',').map(x=>x.trim().replace(/^W\//,'')).some(x=>x==='*'||x===etag)){
-   res.writeHead(304,{'ETag':etag,'Cache-Control':'no-cache','Vary':'Accept-Encoding'});return res.end();
+   res.writeHead(304,{'ETag':etag,'Cache-Control':cacheCtl,'Vary':'Accept-Encoding'});return res.end();
  }
- const headers={'Content-Type':type,'Cache-Control':'no-cache','ETag':etag,'Vary':'Accept-Encoding'};
- if(gzip)headers['Content-Encoding']='gzip';else headers['Content-Length']=st.size;
+ global.__staticCache=global.__staticCache||new Map();
+ const ck=fp+'|'+st.size+'|'+Math.floor(st.mtimeMs);
+ let ent=global.__staticCache.get(ck);
+ if(!ent){const raw=fs.readFileSync(fp);
+   ent={raw,gz:['text/html','text/plain','application/xml'].includes(type)?zlib.gzipSync(raw,{level:6}):null};
+   if(global.__staticCache.size>24)global.__staticCache.clear();
+   global.__staticCache.set(ck,ent);}
+ const range=req.headers.range&&!gzip&&/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+ if(range&&(type==='audio/mpeg'||type==='image/jpeg'||type==='image/webp')){
+   let a=range[1]?parseInt(range[1]):0,b=range[2]?parseInt(range[2]):ent.raw.length-1;
+   if(a>ent.raw.length-1){res.writeHead(416,{'Content-Range':'bytes */'+ent.raw.length});return res.end()}
+   b=Math.min(b,ent.raw.length-1);
+   res.writeHead(206,{'Content-Type':type,'Cache-Control':cacheCtl,'ETag':etag,'Accept-Ranges':'bytes',
+     'Content-Range':'bytes '+a+'-'+b+'/'+ent.raw.length,'Content-Length':b-a+1});
+   return res.end(req.method==='HEAD'?undefined:ent.raw.subarray(a,b+1));}
+ const buf=gzip&&ent.gz?ent.gz:ent.raw;
+ const headers={'Content-Type':type,'Cache-Control':cacheCtl,'ETag':etag,'Vary':'Accept-Encoding','Accept-Ranges':'bytes','Content-Length':buf.length};
+ if(gzip&&ent.gz)headers['Content-Encoding']='gzip';
  res.writeHead(200,headers);
  if(req.method==='HEAD')return res.end();
- if(gzip)fs.createReadStream(fp).pipe(zlib.createGzip()).pipe(res);
- else fs.createReadStream(fp).pipe(res);
+ res.end(buf);
  }catch(e){console.error(e);send(res,500,{error:'Server error'})}
 });
+server.keepAliveTimeout=65000;server.headersTimeout=66000;server.requestTimeout=120000;
+/* ghante me ek baar: 7 din purani notification + rate-limit map saaf (poll par nahi) */
+setInterval(()=>{try{db.prepare("DELETE FROM notifications WHERE created<? AND (account_id IS NOT NULL OR kind IN ('admin','winner','client','broadcast','bot'))")
+  .run(new Date(Date.now()-7*86400000).toISOString())}catch(e){}
+ const t=Date.now();for(const[k,v]of attempts)if(!v.some(x=>t-x<600000))attempts.delete(k);
+},3600000).unref();
 initDb().catch(e=>console.error('initDb',e)).finally(()=>{
  server.listen(PORT,()=>console.log('PGA ESPORTS running on port '+PORT+(TURSO_ON?' (permanent Turso DB ON)':' (local DB)')));});
 for(const sig of['SIGTERM','SIGINT'])process.on(sig,async()=>{

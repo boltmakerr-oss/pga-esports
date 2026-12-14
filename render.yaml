@@ -8,6 +8,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: UV_THREADPOOL_SIZE
+        value: "8"
       - key: DB_PATH
         value: /tmp/pga.db
       # FREE permanent database (Turso) — Render dashboard me ye dono
