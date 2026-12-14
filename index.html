@@ -2522,6 +2522,13 @@ body{top:0!important}
       <div class="admin-toprow"><span class="admin-who"><img src="eagle.jpg" alt=""><span id="adminWho">👑 OWNER</span></span>
       <button class="btn btn-ghost btn-sm" id="adminLogoutTop" type="button" style="margin-left:auto">🚪 Admin Logout</button>
 </div>
+      <div id="adminHero"><h3>🦅 PGA ESPORTS — OWNER HOME</h3><p class="ah-sub">Sab control yahin hai broo — neeche jis box par tap karoge, sirf wahi khulega. Page hilega nahi, typing gayab nahi hogi.</p>
+<div class="ah-stats">
+<div class="ah-stat"><b id="ahAccounts">–</b><span>PLAYERS</span></div>
+<div class="ah-stat"><b id="ahMatches">–</b><span>MATCHES</span></div>
+<div class="ah-stat"><b id="ahBookings">–</b><span>BOOKED SLOTS</span></div>
+<div class="ah-stat"><b id="ahSupport">–</b><span>SUPPORT WAITING</span></div>
+</div></div>
       <p class="admin-box-hint">👆 Client type boxes hain — jis <b>box</b> par tap karoge, sirf usi ka content <b>usi box ke andar</b> khulega.</p>
       <section class="admin-panel" data-panel="matches">
       <div id="adFrontMatch"></div>
@@ -5010,6 +5017,7 @@ function openAdmin(){
   else setTimeout(function(){var i=$("#adminUid");if(i&&!i.value)i.focus();else{var j=$("#adminPin");if(j)j.focus()}},150);
 }
 $("#adminClose").addEventListener("click",function(){
+  window.__adminPanel="";
   $("#adminModal").classList.add("hidden");
   if(window.stopFpsMeter)stopFpsMeter()}); /* admin login is remembered even after closing */
 $("#adminModal").addEventListener("click",function(e){
@@ -7319,7 +7327,8 @@ window.showAdminPanel=function(name,keepScroll){
     /* khula box upar le aao taaki uska content box ke andar dikhe */
     var openBox=document.querySelector('.admin-section-box[data-section="'+name+'"]');
     if(openBox)setTimeout(function(){
-      openBox.scrollIntoView({behavior:"smooth",block:"start"})},40);
+      var r=openBox.getBoundingClientRect();
+      if(r.top<0||r.top>140)openBox.scrollIntoView({behavior:"auto",block:"start"})},40);
   }
   if(name==="bookings"){
     /* sirf slot-booked notifications seen — account wale Accounts me rahenge */
@@ -10365,6 +10374,28 @@ function renderLoginThread(announce){
     :last&&last.from==="admin"?"✅ The admin reply has arrived":"";
 }
 window.renderLoginThread=renderLoginThread;
+window.__lsServerFetch=function(){
+  var id;try{id=lsIdentity()}catch(e){return}
+  if(!id||id.error||!id.key)return;
+  var gmail=id.gmail||(id.account?id.account.gmail||"":"");
+  var pga=id.pga||(id.account?pgaIdText(id.account):"");
+  if(!gmail&&!pga)return;
+  var q="/api/support/mine?uid="+encodeURIComponent(id.key)+"&gmail="+encodeURIComponent(gmail)+"&pgaid="+encodeURIComponent(pga);
+  api(q).then(function(r){
+    var all=supportThreads(),th=all[id.key];
+    if(!th){th={uid:id.key,messages:[],unreadAdmin:0,updatedAt:Date.now()};all[id.key]=th}
+    var changed=false;
+    (r.tickets||[]).slice().reverse().forEach(function(t){
+      var hasUser=th.messages.some(function(m){return m.from==="user"&&String(m.text||"").indexOf(String(t.message||"").slice(0,40))>=0&&t.message});
+      if(t.message&&!hasUser){th.messages.push({id:"srv"+t.id,from:"user",text:t.message,at:t.createdAt||Date.now()});changed=true}
+      if(t.adminReply&&!th.messages.some(function(m){return m.from==="admin"&&m.text===t.adminReply})){
+        th.messages.push({id:"srvr"+t.id,from:"admin",text:t.adminReply,at:t.repliedAt||Date.now(),
+          proofType:t.replyProof&&/^data:image/.test(t.replyProof)?"image":t.replyProof?"video":"",proofData:t.replyProof||""});
+        changed=true;}
+    });
+    if(changed){th.messages.sort(function(a,b){return (a.at||0)-(b.at||0)});th.updatedAt=Date.now();saveSupportThreads(all);renderLoginThread(true)}
+  }).catch(function(){});
+};
 function openLoginSupport(prefillUser){
   var panel=$("#loginSupportPanel");if(!panel)return;
   var saved=load("pga_login_support_id",null);
@@ -10441,6 +10472,7 @@ document.addEventListener("click",function(e){
   if(e.target.id==="lsCutBtn"){pendingLsFile=null;renderLsPreview()}
   if(e.target.id==="lsReplaceBtn"){var f=$("#lsFile");if(f)f.click()}
   if(e.target.id==="lsCheckBtn"){
+    if(window.__lsServerFetch)window.__lsServerFetch();
     renderLoginThread(true);
     var id0=lsIdentity(),th0=id0.error?null:lsThreadData(id0.key);
     var ok0=$("#lsOk");
@@ -10475,7 +10507,10 @@ document.addEventListener("click",function(e){
         "\n📧 Gmail: "+(id.gmail||(id.account?id.account.gmail||"—":"—"))+
         (id.account?"\n👤 "+id.account.ign+" ("+id.account.name+")\n"+
           banStatusLine(id.account):"")+"\n💬 ";
+      window.__lsGmail=id.gmail||(id.account?id.account.gmail||"":"");
+      window.__lsPga=id.pga||(id.account?pgaIdText(id.account):"");
       addSupportMessage(id.key,"user",head+(text||"📎 Photo/video sent — please check, admin."),proof||{});
+      var __done=function(){
       /* thread par pehchan save — admin inbox me PGAID/Gmail dikhega */
       var all=supportThreads(),th=all[id.key];
       if(th){
@@ -10491,6 +10526,14 @@ document.addEventListener("click",function(e){
       ok.textContent="✅ Done — your message has reached the admin with your PGAID + UID + Gmail. The reply will appear here on the login page.";
       renderLoginThread(false);
       if(window.renderAdminSupport&&adminUnlocked)renderAdminSupport();
+      };
+      if(window.__lastSupportPromise){
+        window.__lastSupportPromise.then(__done).catch(function(er){
+          btn.disabled=false;btn.textContent="📩 Send Message to Admin";
+          err.textContent="⚠️ Message admin tak nahi gaya: "+er.message+" — text wahi hai, dobara Send dabao.";
+          ok.textContent="";
+        });
+      }else __done();
     }
     if(pendingLsFile){
       readProofFile(pendingLsFile,"login-support").then(finish).catch(function(){
@@ -10506,6 +10549,7 @@ setInterval(function(){
   if(!panel||panel.classList.contains("hidden")||document.hidden)return;
   if(isTyping())return;
   renderLoginThread(true);
+  if(window.__lsServerFetch)window.__lsServerFetch();
 },4000);
 window.addEventListener("storage",function(){
   var panel=$("#loginSupportPanel");
@@ -12163,8 +12207,10 @@ window.__pgaMePoll=function(){
 };
 window.__pgaAdminSync=function(){
   if(!atok())return Promise.resolve();
+  if(window.__adminSyncPromise)return window.__adminSyncPromise;
+  var __seq=(window.__adminSyncSeq=(window.__adminSyncSeq||0)+1);
   var __keepPanel=window.__adminPanel||"",__sheet=document.querySelector("#adminModal .sheet"),__keepScroll=__sheet?__sheet.scrollTop:0;
-  return Promise.all([api("/api/admin/accounts","GET",null,true),
+  window.__adminSyncPromise=Promise.all([api("/api/admin/accounts","GET",null,true),
     api("/api/admin/squads","GET",null,true),
     api("/api/admin/matches","GET",null,true),
     api("/api/admin/proofs","GET",null,true).catch(function(){return{proofs:[]}}),
@@ -12185,14 +12231,32 @@ window.__pgaAdminSync=function(){
       return String(c.id).indexOf("srv-")!==0});
     save("pga_complaints",serverProofs.concat(localProofs).slice(0,60));
     window.__serverAdmins=rs[4].admins||[];window.__serverTickets=rs[5].tickets||[];
+    /* hero stats: sirf number badlo, pura page repaint nahi */
+    try{
+      var __set=function(id,v){var el=document.getElementById(id);if(el&&el.textContent!==String(v))el.textContent=v};
+      __set("ahAccounts",users.length);
+      __set("ahMatches",(typeof matches!=="undefined"&&matches)?matches.length:0);
+      var __bk=0;(rs[1].squads||[]).forEach(function(q){__bk+=(q.slots?q.slots.length:q.bookings?q.bookings.length:0)});
+      __set("ahBookings",__bk||(rs[1].squads||[]).length);
+      __set("ahSupport",window.__serverTickets.filter(function(t){return !t.adminReply}).length);
+    }catch(e){}
+    var __panelChanged=(window.__adminPanel||"")!==__keepPanel;
+    var __ae=document.activeElement;
+    var __typing=__ae&&/INPUT|TEXTAREA|SELECT/.test(__ae.tagName)&&__ae.closest&&__ae.closest("#adminModal");
+    if(__seq!==window.__adminSyncSeq||__panelChanged||__typing){
+      /* user dusra box khol chuka / type kar raha hai — purana panel/scroll wapas mat lao, input mat mitao */
+      if(window.updateAdminBadges)try{updateAdminBadges()}catch(e){}
+      return;
+    }
     try{fillAdmin()}catch(e){}try{renderAll()}catch(e){}
     if(window.renderAdminComplaints)try{renderAdminComplaints()}catch(e){}
     if(window.renderServerAdminProfile)try{renderServerAdminProfile()}catch(e){}
     if(window.renderSupportBoard)try{renderSupportBoard()}catch(e){}
     if(window.renderAdminSupport)try{renderAdminSupport()}catch(e){}
     if(__keepPanel&&window.showAdminPanel)try{showAdminPanel(__keepPanel,true)}catch(e){}
-    var __s2=document.querySelector("#adminModal .sheet");if(__s2)__s2.scrollTop=__keepScroll;
-  }).catch(function(){});
+    var __s2=document.querySelector("#adminModal .sheet");if(__s2&&Math.abs(__s2.scrollTop-__keepScroll)>2)__s2.scrollTop=__keepScroll;
+  }).catch(function(){}).then(function(){window.__adminSyncPromise=null});
+  return window.__adminSyncPromise;
 };
 var __lastNotif=parseInt(localStorage.getItem("pga_last_notif")||"0",10)||0;
 window.__pgaNotifSync=function(){
@@ -12568,7 +12632,7 @@ window.__openAdminServer=function(alreadyValid){
     if(adminUnlocked){
       try{fillAdmin()}catch(e){}
       if(window.renderServerAdminProfile)try{renderServerAdminProfile()}catch(e){}
-      if(window.showAdminPanel)showAdminPanel(window.__adminPanel||"matches",true);
+      window.__adminPanel="";if(window.showAdminPanel)showAdminPanel("",true);
       if(window.updateAdminBadges)updateAdminBadges();
       window.__pgaAdminSync();window.__pgaNotifSync();
     }else setTimeout(function(){var i=$("#adminUid");if(i)i.focus()},150);
@@ -12740,12 +12804,15 @@ if(typeof addSupportMessage==="function"&&!window.__supportWrapped){
   window.addSupportMessage=function(uid,from,text,proof){
     var msg=__origAddSupport(uid,from,text,proof);
     if(from==="user"&&String(text||"").indexOf("Proof bheja")<0){
-      api("/api/support","POST",{message:String(text||""),uid:String(uid||""),
+      var __ls=/LOGIN PAGE SUPPORT/.test(String(text||""));
+      window.__lastSupportPromise=api("/api/support","POST",{message:String(text||""),uid:String(uid||""),
+        fromLogin:__ls,gmail:(window.__lsGmail||""),pgaid:(window.__lsPga||""),
         proofData:(proof&&proof.proofData)||""})
-        .then(function(){if(window.__pgaAdminSync)window.__pgaAdminSync()})
+        .then(function(r){if(window.__pgaAdminSync)window.__pgaAdminSync();return r})
         .catch(function(er){
-          if(typeof addMsg==="function")
-            addMsg("⚠️ Message admin tak nahi gaya: "+er.message,"bot");});
+          if(!__ls&&typeof addMsg==="function")
+            addMsg("⚠️ Message admin tak nahi gaya: "+er.message,"bot");
+          throw er;});
     }
     return msg;
   };
@@ -12770,7 +12837,7 @@ window.renderSupportBoard=function(){
        (t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>':"")+
        (t.adminReply?'<div class="support-msg admin"><b style="color:#ffe082">👑 Admin</b>\n'+esc(t.adminReply)+'</div>':"")+
        (t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
-       '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input data-support-reply="'+t.id+'" placeholder="Reply likho… (photo ke saath bhi)" style="flex:1;min-width:180px">'+
+       '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input data-support-board-input="'+t.id+'" placeholder="Reply likho… (photo ke saath bhi)" style="flex:1;min-width:180px">'+
        '<label class="btn btn-cyan btn-sm" style="cursor:pointer">📎 Photo/Video<input type="file" data-support-board-file="'+t.id+'" accept="image/*,video/*" class="hidden"></label>'+
        '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div>'+
        '<div data-support-board-chip="'+t.id+'" style="font-weight:800;color:var(--gold);margin-top:6px"></div></div>';
@@ -12796,7 +12863,6 @@ function adminMessageToUid(uid,text,okEl,errEl,fileEl){
   }).then(function(proof){
   return api("/api/admin/message","POST",{uid:String(uid||"").replace(/\D/g,""),message:text,
     proofData:(proof&&proof.proofData)||""},true)
-  return api("/api/admin/message","POST",{uid:String(uid||"").replace(/\D/g,""),message:text},true)
   .then(function(r){
     var msg="✅ Message sent to "+(r.ign||"player")+" (UID "+r.uid+") — player ke AI chat me dikhega.";
     if(okEl)okEl.textContent=msg;toast("📩 "+msg);
@@ -12840,7 +12906,7 @@ document.addEventListener("click",function(e){
   if(!btn||!adminUnlocked)return;
   e.stopPropagation();e.preventDefault();
   var id=btn.dataset.supportSend;
-  var inp=document.querySelector('[data-support-reply="'+id+'"]');
+  var inp=document.querySelector('[data-support-board-input="'+id+'"]');
   var reply=inp?inp.value.trim():"";
   var fileEl=document.querySelector('[data-support-board-file="'+id+'"]');
   var file=fileEl&&fileEl.files?fileEl.files[0]:null;
@@ -13008,6 +13074,20 @@ header img,.logo img{filter:drop-shadow(0 0 14px #ff2d55) drop-shadow(0 4px 6px 
 #chatPanel .chat-input{flex:none;position:relative;z-index:6;background:rgba(7,13,32,.96)}
 #pgaChatsRow{flex:none}
 #pgaChatsBtn{position:static;width:100%}
+/* ADMIN HOME DECORATE + STABLE (v0.14): hilna band, hero stats */
+#adminModal .sheet{overflow-anchor:none;overscroll-behavior:contain;scrollbar-gutter:stable}
+.admin-section-box{overflow-anchor:none;scroll-margin-top:12px}
+.admin-panel.on,.admin-box-collapsible.open .admin-box-body{animation:none!important}
+#adminHero{position:relative;overflow:hidden;border-radius:22px;padding:16px;margin:0 0 14px;
+ background:linear-gradient(140deg,rgba(255,45,85,.30),rgba(13,23,48,.97) 55%,rgba(0,229,255,.18));
+ border:1.5px solid rgba(255,197,49,.65);box-shadow:0 16px 38px rgba(0,0,0,.55),0 0 26px rgba(255,45,85,.35),inset 0 1px 0 rgba(255,255,255,.22)}
+#adminHero h3{font-family:Orbitron;letter-spacing:1.5px;margin:0;font-size:20px;text-shadow:0 0 16px rgba(255,45,85,.8)}
+#adminHero .ah-sub{color:var(--muted);font-weight:800;margin:4px 0 12px;font-size:13.5px}
+.ah-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ah-stat{background:rgba(4,8,20,.62);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 6px;text-align:center}
+.ah-stat b{display:block;font-family:Orbitron;font-size:20px;color:#ffd84d;text-shadow:0 0 12px rgba(255,216,77,.7)}
+.ah-stat span{font-size:11px;font-weight:900;letter-spacing:.6px;color:#cfe0ff}
+@media(max-width:520px){.ah-stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 <script id="pga-fix-js">
 (function(){'use strict';var seen=+(localStorage.getItem('pga_notif_seen')||0),joined=localStorage.getItem('pga_admin_joined')==='1';

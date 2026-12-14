@@ -346,7 +346,7 @@ const server=http.createServer(async(req,res)=>{
  if(p.startsWith('/api/')){
   const b=req.method==='POST'?await body(req):{};
   if(b.__tooBig)return send(res,413,{error:'Proof file is too large. Send a smaller photo/clip.'});
-  if(!['/api/signup','/api/login','/api/logout','/api/me','/api/matches','/api/match','/api/forgot'].includes(p)&&!p.startsWith('/api/admin/')){
+  if(!['/api/signup','/api/login','/api/logout','/api/me','/api/matches','/api/match','/api/forgot','/api/support','/api/support/mine','/api/support/presence'].includes(p)&&!p.startsWith('/api/admin/')){
     const ba=auth(req);if(ba&&ba.status!=='active')return send(res,403,{error:banMessage(ba),banned:true,account:pub(ba)});}
   if(p==='/api/signup'&&req.method==='POST'){
    const name=b.name,realName=b.realName,password=String(b.password||'').trim(),age16=b.age16;
@@ -370,7 +370,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(p==='/api/login'&&req.method==='POST'){
    if(rate('login:'+b.uid))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
-   const raw=String(b.uid||b.gmail||'').trim();
+   const raw=String(b.uid||b.gmail||b.id||'').trim();
    const idf=raw.includes('@')?normGmail(raw):normUid(raw);
    const pga=/^(?:#|pgaid:?\s*)?(\d{5,})$/.test(raw.toLowerCase())&&!/^\d{9,}$/.test(raw)?'#'+raw.replace(/\D/g,''):null;
    let a=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=? OR pgaid=?').get(idf,idf,pga));
@@ -443,10 +443,15 @@ const server=http.createServer(async(req,res)=>{
    if(proofData.length>14000000)return send(res,413,{error:'Proof file is too large. Send a smaller photo/clip.'});
    if(!msg&&proofData)msg='📎 Proof photo bheja';
    if(!msg)return send(res,400,{error:'Write a message first.'});
-   if(/hacker|refund|cheat|hack/i.test(msg)&&!proofData)return send(res,400,{error:'No. Proof required — send a video proof link with details.'});
-   const uid=a?String(a.uid):String(b.uid||'').replace(/\D/g,'');
-   if(!uid)return send(res,400,{error:'Please log in first, so your message connects to your UID.'});
-   const acc=a||db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
+   const isLoginSupport=!!b.fromLogin||/LOGIN PAGE SUPPORT/i.test(msg);
+   const isDenial=/not using|nahi use|no hack|hack nahi|banned|frozen|unban|login problem/i.test(msg);
+   if(!isLoginSupport&&!isDenial&&/hacker|refund|cheat|hack/i.test(msg)&&!proofData)return send(res,400,{error:'No. Proof required — send a video proof link with details.'});
+   let uid=a?String(a.uid):String(b.uid||'').replace(/\D/g,'');
+   let acc=a||(uid?db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid):null);
+   if(!acc&&b.gmail)acc=db.prepare('SELECT * FROM accounts WHERE gmail=?').get(normGmail(b.gmail));
+   if(!acc&&b.pgaid){const pg='#'+String(b.pgaid).replace(/\D/g,'');acc=db.prepare('SELECT * FROM accounts WHERE pgaid=?').get(pg)}
+   if(acc)uid=String(acc.uid);
+   if(!uid)return send(res,400,{error:'Write your PGAID, Free Fire UID or Gmail so admin can reply.'});
    if(!acc)return send(res,404,{error:'This UID is not registered. Sign up first with this UID, then message admin.'});
    const r=db.prepare('INSERT INTO tickets(account_id,msg,proof,created,uid,ign,quote_text,quote_who) VALUES(?,?,?,?,?,?,?,?)')
      .run(acc?acc.id:null,msg,proofData,now(),uid,acc?acc.name:String(b.ign||'Guest'),String(b.quote||'').slice(0,300),String(b.quoteWho||'').slice(0,60));
@@ -459,7 +464,12 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{connected:!!(exp&&exp>Date.now())});
   }
   if(p==='/api/support/mine'){
-   const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
+   let a=auth(req);
+   if(!a){const qu=String(u.searchParams.get('uid')||'').replace(/\D/g,''),qg=normGmail(u.searchParams.get('gmail')||'');
+     if(qu&&qg)a=db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(qu,qg);
+     if(!a&&qu&&u.searchParams.get('pgaid')){const pg='#'+String(u.searchParams.get('pgaid')).replace(/\D/g,'');
+       const cand=db.prepare('SELECT * FROM accounts WHERE uid=? AND pgaid=?').get(qu,pg);if(cand)a=cand;}}
+   if(!a)return send(res,401,{error:'Please log in'});
    const rows=db.prepare('SELECT * FROM tickets WHERE account_id=? OR uid=? ORDER BY id DESC LIMIT 30').all(a.id,String(a.uid));
    return send(res,200,{uid:String(a.uid),tickets:rows.map(t=>({id:t.id,uid:t.uid||String(a.uid),ign:t.ign||a.name,message:t.msg,proof:t.proof||'',status:t.status,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',replyProof:t.reply_proof||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||'',quote:t.quote_text||'',quoteWho:t.quote_who||''}))});
   }
@@ -573,14 +583,16 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{accounts:rows.map(r=>{const x=pub(expireBan(r));delete x.banner;return x}),total});
    }
    if(p==='/api/admin/action'&&req.method==='POST'){
-     const map={perm:'banned',banned:'banned',freeze:'frozen',frozen:'frozen',temp:'banned',active:'active'};
+     const map={perm:'banned',banned:'banned',ban:'banned',freeze:'frozen',frozen:'frozen',temp:'banned',active:'active',unban:'active',unfreeze:'active'};
+     if(!b.status&&b.action)b.status=b.action;
      if(!map[b.status])return send(res,400,{error:'Invalid ban type'});
      const type=b.status==='active'?null:(b.status==='banned'?'perm':b.status==='frozen'?'freeze':b.status);
      const until=type==='temp'?new Date(Date.now()+(parseInt(b.days)||7)*86400000).toISOString():null;
      let proof=null;
      if(b.proof&&typeof b.proof==='object'){proof={};for(const k of['proofType','proofData','proofName','proofClipId'])if(b.proof[k]!=null)proof[k]=b.proof[k];
        if(proof.proofData&&String(proof.proofData).length>14000000)return send(res,413,{error:'Ban proof file is too large.'});}
-     const targetAcc=db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId);
+     const targetAcc=b.accountId?db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId):(b.uid?db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(b.uid).replace(/\D/g,'')):null);
+   if(targetAcc)b.accountId=targetAcc.id;
    if(!targetAcc)return send(res,404,{error:'Account not found on server. Refresh the admin panel and try again.'});
    if(map[b.status]==='active')db.prepare('UPDATE accounts SET status=?,ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_proof=NULL,ban_at=NULL WHERE id=?').run(map[b.status],b.accountId);
      else db.prepare('UPDATE accounts SET status=?,ban_type=?,ban_until=?,ban_reason=?,ban_proof=?,ban_at=? WHERE id=?')
@@ -595,10 +607,10 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{ok:true,status:map[b.status],banType:type,until,account:pub(expireBan(db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId)))});
    }
    if(p==='/api/admin/warning'&&req.method==='POST'){
-     const acc=db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId);if(!acc)return send(res,404,{error:'Account not found'});
+     const acc=b.accountId?db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId):(b.uid?db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(b.uid).replace(/\D/g,'')):null);if(!acc)return send(res,404,{error:'Account not found'});
      if(b.remove){db.prepare('UPDATE accounts SET warning_text=NULL,warning_at=NULL,warning_until=NULL WHERE id=?').run(acc.id);
        return send(res,200,{ok:true,removed:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(acc.id))})}
-     const text=String(b.text||'').trim().slice(0,400);if(text.length<10)return send(res,400,{error:'Warning note is required'});
+     const text=String(b.text||'').trim().slice(0,400);if(text.length<3)return send(res,400,{error:'Warning note is required'});
      const at=now(),until=new Date(Date.now()+86400000).toISOString();
      db.prepare('UPDATE accounts SET warning_text=?,warning_at=?,warning_until=? WHERE id=?').run(text,at,until,acc.id);
      db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('⚠️ 1-day warning sent to '+acc.name+' (UID '+acc.uid+')',now());
