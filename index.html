@@ -12900,11 +12900,11 @@ header img,.logo img{filter:drop-shadow(0 0 14px #ff2d55) drop-shadow(0 4px 6px 
 .pga-in{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #ff2d55;background:#0b1226;color:#fff;margin:6px 0}
 .pga-uid{color:#ffd84d;font-weight:900}.pga-red{color:#ff3b57;font-weight:800}
 .pga-bubble{width:fit-content;max-width:82%;padding:10px 13px;border-radius:16px;margin:8px 0;background:#fff;color:#111;box-shadow:0 8px 20px rgba(0,0,0,.45);line-height:1.45;word-break:break-word;white-space:pre-line}
-.pga-bubble.player{background:#d9fdd3;color:#111;border-bottom-left-radius:5px}
-.pga-bubble.adminb{background:#fff;color:#111;border-bottom-right-radius:5px}
+.pga-bubble.player{background:#fff;color:#111;border-bottom-left-radius:5px}
+.pga-bubble.adminb{background:#d9fdd3;color:#111;border-bottom-right-radius:5px}
 .pga-bubble .pga-who{display:block;font-size:11.5px;font-weight:900;letter-spacing:.3px;margin-bottom:3px}
-.pga-bubble.player .pga-who{color:#128c4a}
-.pga-bubble.adminb .pga-who{color:#b45309}
+.pga-bubble.player .pga-who{color:#b45309}
+.pga-bubble.adminb .pga-who{color:#128c4a}
 .pga-bubble .pga-when{display:block;font-size:11px;font-weight:700;color:#667781;margin-top:4px;text-align:right}
 .pga-bubble img,.pga-bubble video{max-width:100%;border-radius:12px;margin-top:6px}
 .pga-mine{margin-left:auto}
@@ -12972,7 +12972,7 @@ adminBtn();setInterval(adminBtn,800);
 function openChats(){presenceOff();var d=slide('🦅 PGA Chats','<input class="pga-in" id="pgaChatSearch" placeholder="Search PGAID / UID / Name — chat wapas lane ke liye"><div class="pga-card" style="font-size:13px">💬 Jo player chat karega wo yahan rahega. Chat band (disconnect) karne ke <b>2 minute baad</b> wo list se khud hat jayega, ya <b>✕</b> dabakar turant hatao. Galti se hat jaye to upar <b>PGAID / UID / naam search</b> karke chat wapas kholo.</div><div id="pgaChatList">Loading…</div>');
  if(window.__pgaChatPoll)clearInterval(window.__pgaChatPoll);
  window.__pgaChatPoll=setInterval(function(){var list=document.getElementById('pgaChatList');if(!list||!atok()){clearInterval(window.__pgaChatPoll);window.__pgaChatPoll=null;return}
-  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];var inp=document.getElementById('pgaChatSearch');renderChatList(inp?inp.value:'')}).catch(function(){})},5000);
+  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];var inp=document.getElementById('pgaChatSearch');renderChatList(inp?inp.value:'')}).catch(function(){})},2000);
  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];renderChatList('');
   document.getElementById('pgaChatSearch').oninput=function(e){renderChatList(e.target.value)}}).catch(function(e){document.getElementById('pgaChatList').textContent=e.message})}
 function renderChatList(q){var searching=!!String(q||'').trim();q=String(q||'').toLowerCase();
@@ -12995,11 +12995,11 @@ function renderChatList(q){var searching=!!String(q||'').trim();q=String(q||'').
 window.__pgaDismissChat=function(uid){var m=chatMarks();m.dismissed=m.dismissed||{};m.dismissed[String(uid)]=Date.now();saveChatMarks(m);
  var inp=document.getElementById('pgaChatSearch');if(inp)inp.value='';renderChatList('');toast('✕ Chat list se hataya — search karke wapas la sakte ho')};
 window.__pgaOpenThread=function(uid){presenceOn(uid);var a=(window.__pgaAcc||[]).find(function(x){return String(x.uid)===String(uid)})||{};var ts=(window.__pgaTickets||[]).filter(function(t){return String(t.uid)===String(uid)}).reverse();
- var html='<div class="pga-uid">'+esc(a.pgaid||'')+' · UID '+esc(uid)+' · '+esc(a.ign||a.name||'')+'</div><div id="pgaThread">'+ts.map(function(t){var out='';if(t.message&&t.message!=='Admin message')out+='<div class="pga-bubble player" data-tid="'+t.id+'"><span class="pga-who">'+esc(a.ign||a.name||'Player')+' · '+esc(a.pgaid||'')+' · UID '+esc(t.uid)+'</span>'+esc(t.message)+(t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof">':t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'"></video>':t.proof?'<div>📎 proof</div>':'')+'<span class="pga-when">'+esc(t.createdAt?new Date(t.createdAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+' <button type="button" title="Delete" onclick="window.__pgaDelTicket('+t.id+')" style="background:none;border:0;color:#c0392b;font-weight:900;cursor:pointer">✕</button></span></div>';if(t.adminReply)out+='<div class="pga-bubble adminb pga-mine" data-tid="'+t.id+'"><span class="pga-who">👑 Admin</span>'+esc(t.adminReply)+(t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo">':t.replyProof&&/^data:video\//.test(t.replyProof)?'<video controls playsinline src="'+t.replyProof+'"></video>':'')+'<span class="pga-when">'+esc(t.repliedAt?new Date(t.repliedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+'</span></div>';return out}).join('')+'</div><div id="pgaQuote"></div><input class="pga-in" id="pgaReply" placeholder="Type a message…"><input type="file" accept="image/*,video/*" id="pgaReplyFile" class="pga-in"><button class="pga-btn" id="pgaSend">➤ Send</button>';
- slide('💬 '+(a.ign||uid),html);
+ var html='<div class="pga-uid">'+esc(a.pgaid||'')+' · UID '+esc(uid)+' · '+esc(a.ign||a.name||'')+'</div><div id="pgaThread">'+ts.map(function(t){var out='';if(t.message&&t.message!=='Admin message')out+='<div class="pga-bubble player" data-tid="'+t.id+'"><span class="pga-who">'+esc(a.ign||a.name||'Player')+'</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.message)+'</span>'+(t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof">':t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'"></video>':t.proof?'<div>📎 proof</div>':'')+'<span class="pga-when">'+esc(t.createdAt?new Date(t.createdAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+' <button type="button" title="Delete" onclick="window.__pgaDelTicket('+t.id+')" style="background:none;border:0;color:#c0392b;font-weight:900;cursor:pointer">✕</button></span></div>';if(t.adminReply)out+='<div class="pga-bubble adminb pga-mine" data-tid="'+t.id+'"><span class="pga-who">👑 Admin</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.adminReply)+'</span>'+(t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo">':t.replyProof&&/^data:video\//.test(t.replyProof)?'<video controls playsinline src="'+t.replyProof+'"></video>':'')+'<span class="pga-when">'+esc(t.repliedAt?new Date(t.repliedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+'</span></div>';return out}).join('')+'</div><div id="pgaQuote"></div><input class="pga-in" id="pgaReply" placeholder="Type a message…"><input type="file" accept="image/*,video/*" id="pgaReplyFile" class="pga-in"><button class="pga-btn" id="pgaSend">➤ Send</button>';
+ slide('👑 Admin',html);window.__pgaThreadUid=String(uid);window.__pgaThreadName=a.ign||a.name||'';
  document.querySelectorAll('#pgaThread .pga-bubble').forEach(function(el){var x=0;el.addEventListener('touchstart',function(e){x=e.touches[0].clientX},{passive:true});el.addEventListener('touchend',function(e){if(e.changedTouches[0].clientX-x>60){document.getElementById('pgaQuote').innerHTML='<div class="pga-card">↩ Replying: '+esc(el.textContent.slice(0,120))+'</div>';document.getElementById('pgaReply').focus()}})});
  document.getElementById('pgaSend').onclick=function(){var msg=document.getElementById('pgaReply').value.trim();var f=document.getElementById('pgaReplyFile').files[0];
-  function send(proof){api('/api/admin/message',{admin:true,method:'POST',body:JSON.stringify({uid:uid,message:msg,proofData:proof||''})}).then(function(){toast('✅ Sent — player bell + chat me jayega');openChats()}).catch(function(e){toast(e.message)})}
+  function send(proof){var q=window.__pgaQuote||{};var th=document.getElementById('pgaThread');if(th&&(msg||proof)){var d=document.createElement('div');d.className='pga-bubble adminb pga-mine';d.innerHTML='<span class="pga-who">👑 Admin</span>'+(q.text?'<div class="pga-quotebox">↩ <b>'+esc(q.who||'')+'</b><br>'+esc(q.text)+'</div>':'')+'<span class="pga-msg">'+esc(msg)+'</span><span class="pga-when">➤ sending…</span>';th.appendChild(d);d.scrollIntoView({block:'end'})}document.getElementById('pgaReply').value='';if(window.__pgaClearQuote)window.__pgaClearQuote();api('/api/admin/message',{admin:true,method:'POST',body:JSON.stringify({uid:uid,message:msg,proofData:proof||'',quote:q.text||'',quoteWho:q.who||''})}).then(function(){toast('✅ Sent — player bell + chat me gaya');if(window.__pgaRefreshThread)window.__pgaRefreshThread(true)}).catch(function(e){toast(e.message)})}
   if(f){var r=new FileReader();r.onload=function(){send(r.result)};r.readAsDataURL(f)}else send('')}};
 window.__pgaDelTicket=function(id){api('/api/admin/tickets/delete',{admin:true,method:'POST',body:JSON.stringify({id:id})}).then(function(){toast('✅ Deleted');openChats()}).catch(function(e){toast(e.message)})};
 pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollMe();pollPresence()},1000);
@@ -13049,7 +13049,7 @@ setInterval(function(){
    Broadcast (PGA ESPORTS) + Admin message + FREE MATCH + Room IDP + Done —
    sab isi ek box me. Panel ek baar banta hai, list sirf badalne par repaint
    hoti hai (1s poll par flicker/scroll-jump nahi). */
-var seen=0,seenUid=null,last=[],lastSig='',panelOpen=false,announcedSrv={};
+var seen=0,seenUid=null,last=[],lastSig='',panelOpen=false,announcedSrv={};try{last=JSON.parse(localStorage.getItem('pga_notif_cache')||'[]')}catch(e){last=[]}
 function curUid(){try{var u=(typeof me==='function')?me():null;return u?String(u.uid):''}catch(e){return ''}}
 function loadSeen(){var uid=curUid();if(uid===seenUid)return;seenUid=uid;
  seen=+(localStorage.getItem('pga_notif_seen2_'+(uid||'guest'))||0)}
@@ -13108,8 +13108,10 @@ function merged(serverRows){
          created:m.at||Date.now(),kind:'admin',unread:false,red:true});
   });
  }catch(e){}
+ var __cut=Date.now()-7*86400000;
+ out=out.filter(function(x){var t=new Date(x.created).getTime()||0;return t>=__cut||(x.timerTo&&x.timerTo>Date.now())});
  out.sort(function(a,b){return (new Date(b.created).getTime()||0)-(new Date(a.created).getTime()||0)});
- return out.slice(0,60);
+ return out.slice(0,100);
 }
 function paintBadge(rows){
  var bd=document.getElementById('bellBadge');if(!bd)return;
@@ -13186,7 +13188,7 @@ function openPanel(){
  renderPanel(true);
  requestAnimationFrame(function(){w.classList.add('open')});
  /* server se fresh lao, panel khula hi rahega — band/reopen nahi hoga */
- if(tok())api('/api/notifications').then(function(j){last=j.notifications||[];renderPanel(true)}).catch(function(){});
+ if(tok())api('/api/notifications').then(function(j){last=j.notifications||[];try{localStorage.setItem('pga_notif_cache',JSON.stringify(last))}catch(e){}renderPanel(true)}).catch(function(){});
  /* count panel khulne par nahi, back/close karne par hatega */ paintBadge();
 }
 function closePanel(){
@@ -13199,7 +13201,7 @@ window.openClientNotifs=openPanel; /* purana modal wala rasta bhi isi panel par 
 function poll(){
  if(!tok()||document.hidden)return;
  api('/api/notifications').then(function(j){
-  var rows=j.notifications||[];
+  var rows=j.notifications||[];try{localStorage.setItem('pga_notif_cache',JSON.stringify(rows))}catch(e){}
   var fresh=rows.filter(function(x){return x.id>seen});
   last=rows;
   var taaza=fresh.filter(function(n){return !announcedSrv[n.id]&&(seen>0||(Date.now()-(new Date(n.created).getTime()||0)<180000))});
@@ -13488,9 +13490,9 @@ function threadHTML(ts){
  var items=[];
  ts.slice().reverse().forEach(function(t){
   if(t.message&&t.message!=='Admin message')
-   items.push('<div class="pga-bubble player pga-mine"><span class="pga-who">👤 Tum</span>'+esc(t.message)+proofHTML(t.proof,'Mera proof')+'<span class="pga-when">'+esc(fmtT(t.createdAt))+'</span></div>');
+   var __pn=(typeof me==='function'&&me()&&(me().ign||me().name))||t.ign||'Player';items.push('<div class="pga-bubble player pga-mine"><span class="pga-who">'+esc(__pn)+'</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.message)+'</span>'+proofHTML(t.proof,'Mera proof')+'<span class="pga-when">'+esc(fmtT(t.createdAt))+'</span></div>');
   if(t.adminReply)
-   items.push('<div class="pga-bubble adminb"><span class="pga-who">👑 Admin</span>'+esc(t.adminReply)+proofHTML(t.replyProof,'Admin photo')+'<span class="pga-when">'+esc(fmtT(t.repliedAt))+'</span></div>');
+   items.push('<div class="pga-bubble adminb"><span class="pga-who">👑 Admin</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.adminReply)+'</span>'+proofHTML(t.replyProof,'Admin photo')+'<span class="pga-when">'+esc(fmtT(t.repliedAt))+'</span></div>');
  });
  return items.length?items.join(''):
   '<div class="pga-card">Abhi admin se koi chat nahi hai.<br>Neeche message likh kar bhejo, ya AI chat me <b>👑 Talk to Admin</b> likho.<br>ℹ️ Admin jab message karega to wo yahi <b>🦅 PGA Chats</b> me show hoga.</div>';
@@ -13499,9 +13501,9 @@ function openMyChats(){
  var old=document.getElementById('pgaMyChats');if(old)old.remove();
  var d=document.createElement('div');d.className='pga-slide';d.id='pgaMyChats';d.style.zIndex='100003';
  d.innerHTML='<button class="pga-btn" id="pgaMyChatsBack" type="button">← Back</button>'+
-  '<h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">🦅 PGA Chats</h2>'+
-  '<div class="pga-card" style="font-size:13.5px">ℹ️ Admin jab message karega to wo yahi <b>🦅 PGA Chats</b> me show hoga — AI chat me admin ka message nahi aata. Admin ka message <b>white bubble</b> me upar <b>👑 Admin</b> likha aayega, tumhara message dusri side green bubble me.</div>'+
-  '<div id="pgaMyThread">Loading…</div>'+
+  '<h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">👑 Admin</h2><div class="pga-uid">🦅 PGA Chats</div>'+
+  '<div class="pga-card" style="font-size:13.5px">ℹ️ Admin jab message karega to wo yahi <b>🦅 PGA Chats</b> me show hoga — AI chat me admin ka message nahi aata. Tumhara message <b>white bubble</b> me tumhare naam ke saath aayega, admin ka message dusri side green bubble me upar <b>👑 Admin</b> likha aayega. Kisi bhi message ko <b>2 second long-press</b> karo to reply ho jayega, galti ho to <b>✕</b> dabakar reply hata do.</div>'+
+  '<div id="pgaMyThread">Loading…</div><div id="pgaMyQuote"></div>'+
   '<input class="pga-in" id="pgaMyReply" placeholder="Admin ko message likho…" autocomplete="off">'+
   '<button class="pga-btn" id="pgaMySend" type="button">➤ Send</button>';
  document.body.appendChild(d);
@@ -13511,7 +13513,9 @@ function openMyChats(){
   if(!tok()){box.innerHTML='<div class="pga-card">Pehle login karo, phir admin se chat yahan dikhegi. Bina login ke AI chat me <b>👑 Talk to Admin</b> likh kar apna UID do.</div>';return}
   myTickets(function(ts){
    var box2=document.getElementById('pgaMyThread');if(!box2)return;
-   box2.innerHTML=threadHTML(ts);
+   var __html=threadHTML(ts);
+   if(box2.__sig===__html)return; /* kuch naya nahi — flicker/scroll-jump nahi */
+   box2.__sig=__html;box2.innerHTML=__html;
    var seen=seenAdmin();
    ts.forEach(function(t){if(t.adminReply)seen[t.id+'|'+t.adminReply]=1});
    try{localStorage.setItem(seenAdminKey,JSON.stringify(seen))}catch(e){}
@@ -13520,12 +13524,15 @@ function openMyChats(){
   });
  }
  load();
- var poll=setInterval(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},4000);
+ var poll=setInterval(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},1000);
  function send(){
   var inp=document.getElementById('pgaMyReply');var v=(inp.value||'').trim();if(!v)return;
   if(!tok())return toast('Pehle login karo');
-  inp.value='';
-  api('/api/support',{message:v}).then(function(){toast('✅ Message admin ko gaya');load()})
+  inp.value='';var q=window.__pgaQuote||{};
+  var box=document.getElementById('pgaMyThread');var __pn=(typeof me==='function'&&me()&&(me().ign||me().name))||'Player';
+  if(box){var d=document.createElement('div');d.className='pga-bubble player pga-mine';d.innerHTML='<span class="pga-who">'+esc(__pn)+'</span>'+(q.text?'<div class="pga-quotebox">↩ <b>'+esc(q.who||'')+'</b><br>'+esc(q.text)+'</div>':'')+'<span class="pga-msg">'+esc(v)+'</span><span class="pga-when">➤ sending…</span>';box.appendChild(d);d.scrollIntoView({block:'end'})}
+  if(window.__pgaClearQuote)window.__pgaClearQuote();
+  api('/api/support',{message:v,quote:q.text||'',quoteWho:q.who||''}).then(function(){toast('✅ Message admin ko gaya');load()})
    .catch(function(e){toast('⚠️ '+e.message);inp.value=v});
  }
  document.getElementById('pgaMySend').onclick=send;
@@ -13555,6 +13562,146 @@ function paintRow(){
  b.onclick=openMyChats;
 }
 paintRow();setInterval(paintRow,600);
+})();
+</script>
+
+<script id="pga-chat-reply-fast">
+/* ===== PGA Chats reply + fast (Abdullah order 2026-12-15) =====
+   - White bubble = player ka naam, green bubble = 👑 Admin, top par 👑 Admin.
+   - Kisi bhi message ko 2 second long-press = reply quote typing box ke
+     upar, paas me ✕ — galti se reply ho jaye to ✕ se hata do.
+   - Admin thread 1.2s poll (WhatsApp jaisa fast), player thread 1s poll.
+   - Notification bell box: server row permanent (1 week auto-clear server
+     par), panel khula ho to naya admin/broadcast wahi add hoga. */
+(function(){'use strict';
+function tok(){return localStorage.getItem('pga_api_token')||''}
+function atok(){return localStorage.getItem('pga_admin_token')||''}
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var st=document.createElement('style');
+st.textContent=
+'.pga-quotebox{background:rgba(0,0,0,.08);border-left:4px solid #128c4a;border-radius:8px;padding:6px 9px;margin:4px 0 6px;font-size:13px;line-height:1.35;white-space:pre-line;word-break:break-word}'+
+'.pga-bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}'+
+'.pga-bubble.pga-pressing{outline:3px solid #ffd84d;outline-offset:2px;transform:scale(.98);transition:transform .15s}'+
+'.pga-replybar{display:flex;align-items:center;gap:10px;background:linear-gradient(160deg,rgba(255,216,77,.18),rgba(13,23,48,.96));border:1.5px solid #ffd84d;border-radius:14px;padding:10px 12px;margin:8px 0;color:#fff;font-weight:800;font-size:13.5px;line-height:1.4}'+
+'.pga-replybar .rb-txt{flex:1;min-width:0;word-break:break-word}'+
+'.pga-replybar .rb-x{flex:none;width:38px;height:38px;border-radius:11px;border:1.5px solid #ff2d55;background:#3b0714;color:#ff8296;font-size:17px;font-weight:900;cursor:pointer}';
+document.head.appendChild(st);
+
+window.__pgaQuote=null;
+function quoteBarEl(){
+ return document.getElementById('pgaQuote')||document.getElementById('pgaMyQuote');
+}
+window.__pgaClearQuote=function(){
+ window.__pgaQuote=null;
+ ['pgaQuote','pgaMyQuote'].forEach(function(id){var e=document.getElementById(id);if(e)e.innerHTML=''});
+};
+window.__pgaSetQuote=function(who,text){
+ text=String(text||'').trim().slice(0,300);if(!text)return;
+ window.__pgaQuote={who:String(who||'').trim(),text:text};
+ var bar=quoteBarEl();if(!bar)return;
+ bar.innerHTML='<div class="pga-replybar"><span class="rb-txt">↩ Replying to <b style="color:#ffd84d">'+
+  esc(window.__pgaQuote.who)+'</b><br>'+esc(text)+'</span>'+
+  '<button type="button" class="rb-x" title="Reply hatao" aria-label="Reply hatao" onclick="window.__pgaClearQuote()">✕</button></div>';
+ var inp=document.getElementById('pgaReply')||document.getElementById('pgaMyReply');
+ if(inp)inp.focus();
+ if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}
+};
+function bubbleQuote(el){
+ var whoEl=el.querySelector('.pga-who');
+ var msgEl=el.querySelector('.pga-msg');
+ var who=whoEl?whoEl.textContent.trim():'';
+ var text=msgEl?msgEl.textContent.trim():'';
+ if(!text){ /* purana bubble bina pga-msg ke */
+  var clone=el.cloneNode(true);
+  clone.querySelectorAll('.pga-who,.pga-when,.pga-quotebox,img,video,button').forEach(function(n){n.remove()});
+  text=clone.textContent.trim();
+ }
+ if(text)window.__pgaSetQuote(who,text);
+}
+/* long-press 2 second — admin ka ho ya khud ka, dono par reply */
+var pressTimer=null,pressEl=null,pressXY=null;
+function pressStart(e){
+ var el=e.target.closest&&e.target.closest('#pgaThread .pga-bubble,#pgaMyThread .pga-bubble');
+ if(!el)return;
+ if(e.target.closest&&e.target.closest('button,video,a,input'))return;
+ pressEl=el;
+ var t=e.touches?e.touches[0]:e;pressXY={x:t.clientX,y:t.clientY};
+ el.classList.add('pga-pressing');
+ clearTimeout(pressTimer);
+ pressTimer=setTimeout(function(){
+  if(pressEl){pressEl.classList.remove('pga-pressing');bubbleQuote(pressEl);pressEl=null}
+ },2000);
+}
+function pressMove(e){
+ if(!pressEl||!pressXY)return;
+ var t=e.touches?e.touches[0]:e;
+ if(Math.abs(t.clientX-pressXY.x)>14||Math.abs(t.clientY-pressXY.y)>14)pressEnd();
+}
+function pressEnd(){
+ clearTimeout(pressTimer);
+ if(pressEl)pressEl.classList.remove('pga-pressing');
+ pressEl=null;pressXY=null;
+}
+document.addEventListener('touchstart',pressStart,{passive:true});
+document.addEventListener('touchmove',pressMove,{passive:true});
+document.addEventListener('touchend',pressEnd,{passive:true});
+document.addEventListener('touchcancel',pressEnd,{passive:true});
+document.addEventListener('mousedown',pressStart);
+document.addEventListener('mousemove',pressMove);
+document.addEventListener('mouseup',pressEnd);
+/* desktop right-click = turant reply */
+document.addEventListener('contextmenu',function(e){
+ var el=e.target.closest&&e.target.closest('#pgaThread .pga-bubble,#pgaMyThread .pga-bubble');
+ if(el){e.preventDefault();bubbleQuote(el)}
+});
+
+/* admin thread fast poll — naya player message bina reopen kiye aayega */
+function fmtT(ms){try{return ms?new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}catch(e){return''}}
+function proofHTML(data,alt){
+ if(!data)return'';
+ if(/^data:image\//.test(data))return '<img src="'+data+'" alt="'+esc(alt)+'">';
+ if(/^data:video\//.test(data))return '<video controls playsinline src="'+data+'"></video>';
+ return '<div>📎 proof</div>';
+}
+function adminThreadHTML(ts,uid){
+ var name=window.__pgaThreadName||'Player';
+ return ts.slice().reverse().map(function(t){
+  var out='';
+  if(t.message&&t.message!=='Admin message')
+   out+='<div class="pga-bubble player" data-tid="'+t.id+'"><span class="pga-who">'+esc(t.ign||name)+'</span>'+
+    (t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+
+    '<span class="pga-msg">'+esc(t.message)+'</span>'+proofHTML(t.proof,'Player proof')+
+    '<span class="pga-when">'+esc(fmtT(t.createdAt))+
+    ' <button type="button" title="Delete" onclick="window.__pgaDelTicket('+t.id+')" style="background:none;border:0;color:#c0392b;font-weight:900;cursor:pointer">✕</button></span></div>';
+  if(t.adminReply)
+   out+='<div class="pga-bubble adminb pga-mine" data-tid="'+t.id+'"><span class="pga-who">👑 Admin</span>'+
+    (t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+
+    '<span class="pga-msg">'+esc(t.adminReply)+'</span>'+proofHTML(t.replyProof,'Admin photo')+
+    '<span class="pga-when">'+esc(fmtT(t.repliedAt))+'</span></div>';
+  return out;
+ }).join('');
+}
+window.__pgaRefreshThread=function(force){
+ var th=document.getElementById('pgaThread');
+ var uid=window.__pgaThreadUid;
+ if(!th||!uid||!atok())return;
+ fetch('/api/admin/tickets',{headers:{Authorization:'Bearer '+atok()}})
+  .then(function(r){return r.json()})
+  .then(function(j){
+   var th2=document.getElementById('pgaThread');
+   if(!th2||window.__pgaThreadUid!==uid)return;
+   window.__pgaTickets=j.tickets||[];
+   var ts=window.__pgaTickets.filter(function(t){return String(t.uid)===String(uid)});
+   var html=adminThreadHTML(ts,uid);
+   if(!force&&th2.__sig===html)return;
+   th2.__sig=html;th2.innerHTML=html;
+   var slide=th2.closest('.pga-slide');
+   if(slide)slide.scrollTop=slide.scrollHeight;
+  }).catch(function(){});
+};
+setInterval(function(){
+ if(!document.hidden&&document.getElementById('pgaThread'))window.__pgaRefreshThread(false);
+},1200);
 })();
 </script>
 </body>
