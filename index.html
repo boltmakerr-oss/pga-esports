@@ -3321,6 +3321,9 @@ function ensureUser(u){
   if(!Array.isArray(u.following))u.following=[];
   if(!u.createdAt)u.createdAt=Date.now();
   if(typeof u.loginCount!=="number")u.loginCount=0;
+  /* PGA Badge EK hi flag hai: verified/blueTick/pgaBadge/badge sab ek saath */
+  var __bdg=!!(u.pgaBadge||u.badge||u.verified||u.blueTick);
+  u.pgaBadge=__bdg;u.badge=__bdg;u.verified=__bdg;u.blueTick=__bdg;
   return u;
 }
 function levelOf(xp){return Math.floor(Math.sqrt((xp||0)/100))+1}
@@ -4278,8 +4281,8 @@ function renderRankings(){
       xp:(typeof r.xp==="number"?r.xp:cur.xp),kills:(typeof r.kills==="number"?r.kills:cur.kills),
       wins:(typeof r.wins==="number"?r.wins:cur.wins),matches:(typeof r.matches==="number"?r.matches:cur.matches),
       pfp:r.pfp||cur.pfp||"",pgaSeq:seq||cur.pgaSeq,
-      verified:!!(r.verified||r.blueTick||cur.verified),
-      pgaBadge:!!(r.pgaBadge||r.badge||cur.pgaBadge),ban:r.ban||null});
+      verified:!!(r.verified||r.blueTick||r.pgaBadge||r.badge),
+      pgaBadge:!!(r.verified||r.blueTick||r.pgaBadge||r.badge),ban:r.ban||null});
   });
   var list=Object.keys(byUid).map(function(k){return byUid[k]})
     .filter(function(x){return x&&!banInfo(x)})
@@ -5963,11 +5966,12 @@ window.renderAdminPlayers=function(){
     var status=ban?ban.text:"✅ Account is active";
     return '<div class="player-row'+(ban?" banned":"")+'">'+
       '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">'+
-      '<img class="player-pfp" src="'+esc(u.pfp||"eagle.jpg")+'" alt="">'+
-      '<b style="font-size:19px;flex:1;min-width:0">'+esc(u.name)+(u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+'</b>'+
+      '<span class="ava-badge-wrap"><img class="player-pfp" src="'+esc(u.pfp||"eagle.jpg")+'" alt="">'+
+      (u.pgaBadge?'<img class="pga-badge-corner" style="width:20px;height:20px;right:-4px;bottom:-4px" src="eagle.jpg" alt="PGA Badge" title="PGA Badge">':"")+'</span>'+
+      '<b style="font-size:19px;flex:1;min-width:0">'+esc(u.name)+(u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+(u.pgaBadge?'<span class="pga-badge-chip">🦅 PGA BADGE</span>':"")+'</b>'+
       '<button class="pgaid-chip" data-history-id="'+esc(u.uid)+'" type="button" style="border:1.5px solid #c9f6ff;cursor:pointer">🦅 '+esc(pgaIdText(u))+'</button></div>'+
       '<div class="kv"><span>PGAID</span><b style="color:var(--cyan)">'+esc(pgaIdText(u))+'</b></div>'+
-      '<div class="kv"><span>PGA Badge</span><b>'+(u.verified?'🔵 ACTIVE — priority support ON':(u.tickRequest?'⏳ Request pending — neeche se Give PGA Badge karo':'— not verified'))+'</b></div>'+
+      '<div class="kv"><span>PGA Badge</span><b>'+(u.pgaBadge?'🦅 ACTIVE — eagle badge profile corner par live hai':(u.tickRequest?'⏳ Request pending — neeche se Give PGA Badge karo':'— badge nahi hai'))+'</b></div>'+
       '<div class="kv"><span>Game name (IGN)</span><b>'+esc(u.ign)+'</b></div>'+
       '<div class="kv"><span>Free Fire UID</span><b>'+esc(u.uid)+'</b></div>'+
       '<div class="kv"><span>Gmail</span><b>'+esc(u.gmail||"— not saved")+'</b></div>'+
@@ -6004,7 +6008,7 @@ window.renderAdminPlayers=function(){
           '<textarea data-warn-note="'+esc(u.uid)+'" rows="3">WARNING: Hack / panel gameplay is strictly prohibited in PGA ESPORTS. Your gameplay is under review for 1 day. If hack use is confirmed, your account will be permanently banned.</textarea></div>'+
           '<button class="btn btn-gold btn-sm" data-warn-send="'+esc(u.uid)+'" type="button" style="margin-bottom:12px">⚠️ Send 1-Day Warning</button>')+
       '<div class="opt-note" style="margin:12px 0 0">🔵 <b>PGA Badge fayde:</b> verified badge (Home/Profile/Rankings) + priority AI/admin support (inbox me sabse upar) + trusted PGAID identity + match/room information pehle.</div>'+
-      '<button class="btn btn-cyan btn-sm" data-verify="'+esc(u.uid)+'" type="button" style="margin-top:9px">'+(u.verified?"🔵 Remove PGA Badge — "+esc(pgaIdText(u)):"🔵 Give PGA Badge — "+esc(pgaIdText(u)))+'</button>'+
+      '<button class="btn btn-cyan btn-sm" data-verify="'+esc(u.uid)+'" type="button" style="margin-top:9px">'+(u.pgaBadge?"🗑️ Remove PGA Badge — "+esc(pgaIdText(u)):"🦅 Give PGA Badge — "+esc(pgaIdText(u)))+'</button>'+
       (ban?'<button class="btn btn-cyan btn-sm" data-unban="'+esc(u.uid)+'" type="button" style="margin-top:8px">✅ Unban / Unfreeze</button>':"")+
       '</div></details></div>';
   }).join(""):'<div class="empty">No player found with this PGAID/name/IGN/UID/Gmail.</div>');
@@ -6192,10 +6196,21 @@ document.addEventListener("click",function(e){
   var vb=e.target.closest("[data-verify]");
   if(vb&&adminUnlocked){
     var vu=userByUid(vb.dataset.verify);if(!vu)return;
-    vu.verified=!vu.verified;if(vu.verified)vu.tickRequest=false;
-    save("pga_users",users);renderAdminPlayers();renderAccount();
+    var __on=!vu.pgaBadge;
+    vu.pgaBadge=__on;vu.badge=__on;vu.verified=__on;vu.blueTick=__on;
+    if(__on){vu.tickRequest=false;vu.badgeAt=Date.now()}
+    save("pga_users",users);save("pga_users_backup",users);
+    if(window.__pgaBadgeServer)window.__pgaBadgeServer(vu.uid,__on);
+    if(typeof notifyUser==="function")notifyUser(vu.uid,__on?"🦅 YOU GOT THE PGA BADGE!":"🦅 PGA Badge update",
+      __on?("Congratulations "+vu.ign+"! The admin gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings. "+pgaIdText(vu))
+          :("Warrior, the admin has removed your PGA Badge. "+pgaIdText(vu)));
+    renderAdminPlayers();renderAccount();
+    if(window.renderHomeProfile)renderHomeProfile();
+    if(window.renderRankings)renderRankings();
+    if(window.renderBadgeBox)renderBadgeBox();
+    if(window.renderAdminBadge)renderAdminBadge();
     if(window.renderSocial)window.renderSocial();
-    toast(vu.verified?"🦅 "+vu.ign+" ("+pgaIdText(vu)+") got the PGA BADGE — priority support ON":"PGA Badge removed — "+pgaIdText(vu));
+    toast(__on?"🦅 "+vu.ign+" ("+pgaIdText(vu)+") got the PGA BADGE — eagle badge live!":"PGA Badge removed — "+pgaIdText(vu));
     return;
   }
   var t=e.target.closest("[data-ban-ok],[data-unban]");if(!t)return;
@@ -11053,13 +11068,21 @@ function botAnswer(rawInput){
     var t7=actionTarget([/pga badge/gi,/verified/gi]);
     if(!t7.user)return targetErrorText(t7.raw,t7.res);
     var give=!/(hatao|remove|band|off)/.test(q);
-    t7.user.verified=give;if(give)t7.user.tickRequest=false;
+    t7.user.pgaBadge=give;t7.user.badge=give;t7.user.verified=give;t7.user.blueTick=give;
+    if(give){t7.user.tickRequest=false;t7.user.badgeAt=Date.now()}
     saveUsersAll();
+    if(window.__pgaBadgeServer)window.__pgaBadgeServer(t7.user.uid,give);
+    if(typeof notifyUser==="function")notifyUser(t7.user.uid,give?"🦅 YOU GOT THE PGA BADGE!":"🦅 PGA Badge update",
+      give?("Congratulations "+t7.user.ign+"! The admin gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings. "+pgaIdText(t7.user))
+          :("Warrior, the admin has removed your PGA Badge. "+pgaIdText(t7.user)));
     notifyPlayerSupport(t7.user.uid,give
       ?"🦅 Done — you got the PGA BADGE! Verified badge + priority support is ON. 🦅"
       :"🦅 Your PGA Badge has been removed.");
     if(window.renderAdminPlayers)renderAdminPlayers();
     if(window.renderAccount)renderAccount();
+    if(window.renderHomeProfile)renderHomeProfile();
+    if(window.renderRankings)renderRankings();
+    if(window.renderAdminBadge)renderAdminBadge();
     return "✅ Done — PGA Badge "+(give?"DE DIYA 🔵":"HATA DIYA")+".\n"+
       userLine(t7.user)+"\n🕐 "+nowText();
   }
@@ -11532,6 +11555,7 @@ document.addEventListener("click",function(e){
   if(note.length<10){toast("🎮 Write a little about your gameplay — the admin approves after seeing that.");
     var gi=$("#badgeGameplay");if(gi)gi.focus();return}
   u.badgeRequest={at:Date.now(),note:note,status:"pending"};
+  if(window.__pgaBadgeApply)window.__pgaBadgeApply();
   saveUsersWinner();
   if(typeof pushAdminNotif==="function")
     pushAdminNotif("PGA Badge application: "+u.ign+" ("+pgaIdText(u)+" · UID "+u.uid+
@@ -11676,7 +11700,8 @@ function notifyUser(uid,title,text){
 }
 function setBadge(u,on,byAdmin){
   ensureUser(u);
-  u.pgaBadge=!!on;
+  u.pgaBadge=!!on;u.badge=!!on;u.verified=!!on;u.blueTick=!!on;
+  if(window.__pgaBadgeServer)window.__pgaBadgeServer(u.uid,!!on);
   if(on){u.badgeAt=Date.now();
     if(u.badgeRequest)u.badgeRequest.status="approved";
   }else if(u.badgeRequest&&u.badgeRequest.status==="approved")
@@ -11686,6 +11711,7 @@ function setBadge(u,on,byAdmin){
     on?("Congratulations "+u.ign+"! The admin watched your gameplay and gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings. "+pgaIdText(u))
       :("Warrior, the admin has removed your PGA Badge. "+pgaIdText(u)));
   renderAdminBadge();renderBadgeBox();renderHomeProfile();renderRankings();renderAccount();
+  if(window.renderAdminPlayers)renderAdminPlayers();
   if(window.updateAdminBadges)updateAdminBadges();
 }
 window.renderAdminBadge=function(){
@@ -11708,7 +11734,9 @@ window.renderAdminBadge=function(){
   }).join(""):'<div class="empty">Abhi koi badge application nahi hai. Criteria pura karke apply karne wala yahin aayega 🦅</div>';
   var hs=users.filter(function(u){return u.pgaBadge});
   if(holders)holders.innerHTML=hs.length?hs.map(function(u){
-    return '<div class="kv"><span>🦅 '+esc(u.ign)+' · '+esc(pgaIdText(u))+'</span><b>Lv.'+
+    return '<div class="kv"><span><span class="ava-badge-wrap"><img class="player-pfp" style="width:34px;height:34px" src="'+esc(u.pfp||"eagle.jpg")+'" alt="">'+
+      '<img class="pga-badge-corner" style="width:17px;height:17px;right:-3px;bottom:-3px" src="eagle.jpg" alt="PGA Badge"></span> '+
+      esc(u.ign)+' · '+esc(pgaIdText(u))+'<span class="pga-badge-chip">🦅 PGA BADGE</span></span><b>Lv.'+
       levelOf(u.xp)+' · 🎯 '+(u.kills||0)+' kills</b></div>';
   }).join(""):'<div class="empty">Abhi kisi ko PGA Badge nahi mila — bahut kam warriors ko milega.</div>';
 };
@@ -11722,6 +11750,7 @@ document.addEventListener("click",function(e){
   if(rj&&adminUnlocked){
     var u2=userByUid(rj.dataset.badgeReject);if(!u2)return;
     if(u2.badgeRequest)u2.badgeRequest.status="rejected";
+    if(window.__pgaBadgeServer)window.__pgaBadgeServer(u2.uid,false,true);
     saveUsersWinner();
     notifyUser(u2.uid,"🦅 PGA Badge application",
       "Warrior, PGA Badge approval was not given this time. Play more matches, strengthen your gameplay — then you can apply again.");
@@ -11987,8 +12016,8 @@ function mapUser(a){
   var u=ensureUser(Object.assign({},old||{},{name:a.name||a.ign,ign:a.ign||a.name,
     uid:String(a.uid),gmail:a.gmail,xp:a.xp||0,matches:a.matches||0,
     kills:a.kills||0,wins:a.wins||0,pfp:a.pfp||(old&&old.pfp)||"",
-    verified:!!(a.verified||a.blueTick),blueTick:!!(a.verified||a.blueTick),
-    pgaBadge:!!(a.pgaBadge||a.badge),badge:!!(a.pgaBadge||a.badge),
+    verified:!!(a.verified||a.blueTick||a.pgaBadge||a.badge),blueTick:!!(a.verified||a.blueTick||a.pgaBadge||a.badge),
+    pgaBadge:!!(a.verified||a.blueTick||a.pgaBadge||a.badge),badge:!!(a.verified||a.blueTick||a.pgaBadge||a.badge),
     badgeRequest:(a.badgeStatus==="pending"?{status:"pending"}:(old&&old.badgeRequest)||null),
     pgaSeq:parseInt(a.pgaSeq,10)||parseInt(String(a.pgaid||a.tag||"").replace(/\D/g,""),10)||(old&&old.pgaSeq)||undefined,
     hid:String(100000+a.id),createdAt:a.createdAt||(old&&old.createdAt)||Date.now(),
@@ -12047,14 +12076,31 @@ window.__pgaSync=function(){
   }).catch(function(){});
 };
 
+window.__pgaBadgeServer=function(uid,on,reject){
+  if(!atok())return Promise.resolve();
+  return api("/api/admin/badge","POST",{uid:String(uid),approve:!!on,reject:!!reject},true)
+    .then(function(){if(window.__pgaAdminSync)window.__pgaAdminSync();
+      if(window.__pgaMePoll)window.__pgaMePoll();})
+    .catch(function(e){try{toast("⚠️ Badge server par save nahi hua: "+e.message)}catch(_){}});
+};
+window.__pgaBadgeApply=function(){if(!tok())return Promise.resolve();return api("/api/badge/apply","POST",{}).catch(function(){})};
 window.__pgaMePoll=function(){
   if(!tok())return;
+  var __prev=(typeof me==="function"&&me())?!!me().pgaBadge:null;
   api("/api/me").then(function(me){
     var u=setMe(me.account);
     if(u.ban){try{showBanScreen(u)}catch(e){}return}
     var bs=document.getElementById("banScreen");
     if(bs&&!bs.classList.contains("hidden"))bs.classList.add("hidden");
     if(window.checkWarningNow)checkWarningNow();
+    /* badge/status badla to turant Home/Profile/Rankings par dikhao */
+    if(__prev!==null&&__prev!==!!u.pgaBadge){
+      try{toast(u.pgaBadge?"🦅 PGA BADGE mil gaya — profile corner par eagle badge live hai!":"🦅 PGA Badge hata diya gaya")}catch(e){}
+      try{renderHomeProfile()}catch(e){}
+      try{renderAccount()}catch(e){}
+      try{renderRankings()}catch(e){}
+      if(window.renderBadgeBox)try{renderBadgeBox()}catch(e){}
+    }
   }).catch(function(){});
 };
 window.__pgaAdminSync=function(){
@@ -12852,7 +12898,7 @@ if(atok()){
  var of=window.fetch;window.fetch=function(u,o){try{if(typeof u==='string'&&/\/api\/(signup|login)/.test(u)&&o&&o.body){var b=JSON.parse(o.body);b.deviceId=did;o.body=JSON.stringify(b)}}catch(e){}return of.apply(this,arguments)};
  function tok(k){try{return localStorage.getItem(k)}catch(e){return null}}
  function syncState(){fetch('/api/public-state').then(r=>r.json()).then(j=>{if(j.winner)localStorage.setItem('pga_winner',JSON.stringify(j.winner));window.__pgaRankings=j.rankings||[];try{if(window.renderRankings)renderRankings()}catch(e){}try{if(window.renderHomeProfile)renderHomeProfile()}catch(e){}}).catch(()=>{})}
- syncState();setInterval(syncState,60000);
+ syncState();setInterval(syncState,4000);
  /* ban screen identity */
  setInterval(function(){var t=document.body.innerText||'';if(/account is (frozen|banned)|This account is/i.test(t)&&!/PGAID #\d+/.test(t)){try{var u=JSON.parse(localStorage.getItem('pga_users')||'[]');var sess=localStorage.getItem('pga_session');var me=u.find(x=>String(x.uid)===String(sess)||x.email===sess)||u[0];if(me){var d=document.createElement('div');d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:99999;background:#1a0505;color:#ffd84d;border:1px solid #ff2d55;border-radius:12px;padding:10px 14px;font-weight:800';d.textContent='PGAID '+(me.pgaid||me.tag||'')+' · UID '+me.uid+' · Name '+(me.ign||me.name||'');document.body.appendChild(d);setTimeout(()=>d.remove(),8000)}}catch(e){}}},3000);
  /* admin UID tabs + swipe reply + colors */
@@ -12915,7 +12961,7 @@ function pollNotif(){if(!tok()||document.hidden)return;api('/api/notifications')
 function injectChat(t){var c=document.querySelector('#chatPanel .chat-body,#chatMessages,.chat-messages,.support-thread');if(c){var d=document.createElement('div');d.className='pga-bubble';d.innerHTML='<span class="pga-red">'+esc(t)+'</span>';c.appendChild(d);c.scrollTop=c.scrollHeight}}
 /* instant ban/badge/PGAID via /api/me 1s */
 var lastMe='';
-function pollMe(){if(!tok()||document.hidden)return;api('/api/me').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaid,a.banner].join('|');if(lastMe&&key!==lastMe){toast('🦅 Profile updated: '+(a.pgaid||'')+(a.badge?' · PGA Badge':''));try{if(window.renderAll)renderAll(false);if(window.renderRankings)renderRankings()}catch(e){}}lastMe=key;
+function pollMe(){if(!tok()||document.hidden)return;api('/api/me').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.banner].join('|');if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
  if(a.status!=='active'||a.ban){if(!document.getElementById('pgaBan')){var d=slide('🚫 Account '+(a.ban&&a.ban.type==='freeze'?'Frozen':'Banned'),'<div class="pga-card"><div class="pga-uid">PGAID '+esc(a.pgaid)+' · UID '+esc(a.uid)+' · '+esc(a.ign||a.name)+'</div><p class="pga-red">'+esc(a.ban?a.ban.reason:'')+'</p><p>Login page Admin Support se PGAID/UID bhej kar baat karo.</p></div>');d.id='pgaBan'}}}).catch(function(){})}
 /* AI typing + admin join/disconnect all languages */
 var joinRe=/(admin.*(join|connect|bulao|jodo|chahiye)|join.*admin|एडमिन|ایڈمن|அட்மின்|అడ్మిన్|অ্যাডমিন|ਐਡਮਿਨ|એડમિન|ಅಡ್ಮಿನ್|അഡ്മിൻ|ଆଡମିନ|অসমীয়া)/i;
