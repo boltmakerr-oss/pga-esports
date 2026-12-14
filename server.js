@@ -17,9 +17,10 @@ CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY,title TEXT,detail TEXT
 CREATE TABLE IF NOT EXISTS reset_requests(id INTEGER PRIMARY KEY,uid TEXT,gmail TEXT,note TEXT,status TEXT DEFAULT 'pending',created TEXT);
 CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,folder TEXT,title TEXT,url TEXT,note TEXT,created TEXT);
 CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot INTEGER,team TEXT,created TEXT);
+CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT);
 CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);`);
 try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
-for(const q of ['ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT'])try{db.exec(q)}catch(e){}
+for(const q of ['ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT'])try{db.exec(q)}catch(e){}
 try{db.exec('ALTER TABLE bookings ADD COLUMN match_id TEXT')}catch(e){}
 // migrate old single-match bookings: slot/captain were globally UNIQUE -> per-match unique
 try{const sql=(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='bookings'").get()||{}).sql||'';
@@ -40,10 +41,17 @@ const attempts=new Map();
 function rate(key){const t=Date.now(),a=(attempts.get(key)||[]).filter(x=>t-x<600000);attempts.set(key,a);return a.length>=10}
 function fail(key){const a=attempts.get(key)||[];a.push(Date.now());attempts.set(key,a)}
 function send(res,code,obj){res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
-function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({})}})})}
-function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;const s=db.prepare('SELECT account_id FROM sessions WHERE token=?').get(t);return s?db.prepare('SELECT * FROM accounts WHERE id=?').get(s.account_id):null}
+function body(req){return new Promise(r=>{let d='',big=false;req.on('data',c=>{d+=c;if(d.length>16000000){big=true;d=''}});req.on('end',()=>{if(big)return r({__tooBig:true});try{r(JSON.parse(d||'{}'))}catch{r({})}})})}
+function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;const s=db.prepare('SELECT account_id FROM sessions WHERE token=?').get(t);return s?expireBan(db.prepare('SELECT * FROM accounts WHERE id=?').get(s.account_id)):null}
 function adminAuth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;const s=db.prepare('SELECT admin_id FROM admin_sessions WHERE token=?').get(t);return s?db.prepare('SELECT * FROM admins WHERE id=?').get(s.admin_id):null}
-const pub=a=>a?{id:a.id,uid:a.uid,gmail:a.gmail,name:a.real_name||a.name,ign:a.name,realName:a.real_name,status:a.status,ban:a.ban_type?{type:a.ban_type,until:a.ban_until?new Date(a.ban_until).getTime():null}:null,xp:a.xp,matches:a.matches,tag:'#'+String(100000+a.id),level:1+Math.floor((a.xp||0)/200),createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null,editedAt:a.edited_at||null}:null;
+const parseJ=x=>{try{return x?JSON.parse(x):null}catch{return null}};
+const pub=a=>{if(!a)return null;let ban=null;
+ if(a.ban_type){ban={type:a.ban_type,until:a.ban_until?new Date(a.ban_until).getTime():null,at:a.ban_at?new Date(a.ban_at).getTime():Date.now(),reason:a.ban_reason||''};Object.assign(ban,parseJ(a.ban_proof)||{})}
+ const warning=(a.warning_text&&a.warning_until&&new Date(a.warning_until)>new Date())?{text:a.warning_text,at:a.warning_at?new Date(a.warning_at).getTime():Date.now(),until:new Date(a.warning_until).getTime()}:null;
+ return{id:a.id,uid:a.uid,gmail:a.gmail,name:a.real_name||a.name,ign:a.name,realName:a.real_name,status:a.status,ban,warning,xp:a.xp,matches:a.matches,tag:'#'+String(100000+a.id),level:1+Math.floor((a.xp||0)/200),createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null,editedAt:a.edited_at||null}};
+function expireBan(a){if(a&&a.ban_type==='temp'&&a.ban_until&&new Date(a.ban_until)<new Date()){db.prepare("UPDATE accounts SET status='active',ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_proof=NULL,ban_at=NULL WHERE id=?").run(a.id);return db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id)}return a}
+const normName=x=>String(x||'').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g,'');
+const similar=(a,b)=>{a=normName(a);b=normName(b);return !!a&&!!b&&(a===b||(a.length>=4&&b.includes(a))||(b.length>=4&&a.includes(b)))};
 function seedMatch(){if(db.prepare('SELECT COUNT(*) c FROM matches').get().c)return;
  const opts={minRank:getSet('min_rank','Diamond'),perspective:getSet('perspective','TPP'),charSkill:getSet('char_skill','On'),gunAttr:getSet('gun_attr','Off'),headshotOnly:getSet('headshot_only','Off'),airdrop:getSet('airdrop','On'),roomType:getSet('room_type','Custom Room'),extraRules:JSON.parse(getSet('extra_rules','[]')||'[]')};
  db.prepare('INSERT INTO matches(id,name,type,mode,map,match_time,room_id,room_pass,entry_price,prize_pool,opts,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
@@ -89,6 +97,9 @@ const server=http.createServer(async(req,res)=>{
  try{
  if(p.startsWith('/api/')){
   const b=req.method==='POST'?await body(req):{};
+  if(b.__tooBig)return send(res,413,{error:'Proof file is too large. Send a smaller photo/clip.'});
+  if(!['/api/signup','/api/login','/api/logout','/api/me','/api/matches','/api/match','/api/forgot'].includes(p)&&!p.startsWith('/api/admin/')){
+    const ba=auth(req);if(ba&&ba.status!=='active')return send(res,403,{error:'Your account is banned.',account:pub(ba)});}
   if(p==='/api/signup'&&req.method==='POST'){
    const{uid,gmail,name,realName,password,age16}=b;
    if(!uid||!gmail||!name||!password)return send(res,400,{error:'UID, Gmail, name and password are required'});
@@ -107,7 +118,7 @@ const server=http.createServer(async(req,res)=>{
    let a=db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=?').get(idf,idf.toLowerCase());
    if(!a||!verify(b.password||'',a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong UID/Gmail or password'})}
    if(a.ban_type==='temp'&&a.ban_until&&new Date(a.ban_until)<new Date()){db.prepare("UPDATE accounts SET status='active',ban_type=NULL,ban_until=NULL WHERE id=?").run(a.id);a=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id)}
-   if(a.status!=='active')return send(res,403,{error:a.ban_type==='perm'?'This account is PERMANENTLY BANNED.':a.ban_type==='freeze'?'This account is FROZEN by admin.':'Account is banned until '+(a.ban_until||'')});
+   a=expireBan(a);if(a.status!=='active')return send(res,403,{error:a.ban_type==='perm'?'This account is PERMANENTLY BANNED.':a.ban_type==='freeze'?'This account is FROZEN by admin.':'Account is banned until '+(a.ban_until||''),account:pub(a)});
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,a.id,now());
    return send(res,200,{token:t,account:pub(a)});
@@ -154,6 +165,16 @@ const server=http.createServer(async(req,res)=>{
    const r=db.prepare('DELETE FROM bookings WHERE match_id=? AND captain_id=?').run(m.id,a.id);
    if(r.changes)db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('❌ '+m.name+' — booking cancelled by '+a.name+' (UID '+a.uid+')',now());
    return send(res,200,{ok:true,matchId:m.id,removed:r.changes})}
+  if(p==='/api/proof'&&req.method==='POST'){
+   const a=auth(req);const type=b.proofType==='video'?'video':'image';
+   const data=String(b.proofData||'');
+   if(!data.startsWith('data:image/')&&!data.startsWith('data:video/'))return send(res,400,{error:'Send a photo or video proof file.'});
+   if(data.length>14000000)return send(res,413,{error:'Proof file is too large. Send a smaller clip.'});
+   const r=db.prepare('INSERT INTO proofs(account_id,uid,ign,name,proof_type,proof_data,proof_name,created) VALUES(?,?,?,?,?,?,?,?)')
+     .run(a?a.id:null,a?a.uid:String(b.uid||'guest'),a?a.name:String(b.ign||'Guest'),a?(a.real_name||a.name):String(b.name||'Guest'),type,data,String(b.proofName||'proof').slice(0,160),now());
+   db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('📎 Proof uploaded by '+(a?a.name:'Guest')+' (UID '+(a?a.uid:'guest')+') — admin review pending',now());
+   return send(res,200,{ok:true,id:Number(r.lastInsertRowid),status:'pending'});
+  }
   if(p==='/api/support'&&req.method==='POST'){
    const a=auth(req);const msg=String(b.message||'');
    if(/hacker|refund|cheat|hack/i.test(msg)&&!b.proof)return send(res,400,{error:'No. Proof required — send a video proof link with details.'});
@@ -201,10 +222,60 @@ const server=http.createServer(async(req,res)=>{
      if(!map[b.status])return send(res,400,{error:'Invalid ban type'});
      const type=b.status==='active'?null:(b.status==='banned'?'perm':b.status==='frozen'?'freeze':b.status);
      const until=type==='temp'?new Date(Date.now()+(parseInt(b.days)||7)*86400000).toISOString():null;
-     db.prepare('UPDATE accounts SET status=?,ban_type=?,ban_until=? WHERE id=?').run(map[b.status],type,until,b.accountId);
-     if(map[b.status]!=='active')db.prepare('DELETE FROM sessions WHERE account_id=?').run(b.accountId);
+     let proof=null;
+     if(b.proof&&typeof b.proof==='object'){proof={};for(const k of['proofType','proofData','proofName','proofClipId'])if(b.proof[k]!=null)proof[k]=b.proof[k];
+       if(proof.proofData&&String(proof.proofData).length>14000000)return send(res,413,{error:'Ban proof file is too large.'});}
+     if(map[b.status]==='active')db.prepare('UPDATE accounts SET status=?,ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_proof=NULL,ban_at=NULL WHERE id=?').run(map[b.status],b.accountId);
+     else db.prepare('UPDATE accounts SET status=?,ban_type=?,ban_until=?,ban_reason=?,ban_proof=?,ban_at=? WHERE id=?')
+       .run(map[b.status],type,until,String(b.reason||'Rules todne par admin ne ban kiya hai.').slice(0,160),proof?JSON.stringify(proof):null,now(),b.accountId);
+     /* session rakho: client 3s poll me turant ban screen+logout dekhega; server guard banned actions block karta hai */
      db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('Admin action: account #'+b.accountId+' -> '+(type||'unbanned'),now());
      return send(res,200,{ok:true,status:map[b.status],banType:type,until});
+   }
+   if(p==='/api/admin/warning'&&req.method==='POST'){
+     const acc=db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId);if(!acc)return send(res,404,{error:'Account not found'});
+     if(b.remove){db.prepare('UPDATE accounts SET warning_text=NULL,warning_at=NULL,warning_until=NULL WHERE id=?').run(acc.id);
+       return send(res,200,{ok:true,removed:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(acc.id))})}
+     const text=String(b.text||'').trim().slice(0,400);if(text.length<10)return send(res,400,{error:'Warning note is required'});
+     const at=now(),until=new Date(Date.now()+86400000).toISOString();
+     db.prepare('UPDATE accounts SET warning_text=?,warning_at=?,warning_until=? WHERE id=?').run(text,at,until,acc.id);
+     db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('⚠️ 1-day warning sent to '+acc.name+' (UID '+acc.uid+')',now());
+     return send(res,200,{ok:true,warning:{text,at:new Date(at).getTime(),until:new Date(until).getTime()}});
+   }
+   if(p==='/api/admin/proofs'&&req.method==='GET'){
+     const rows=db.prepare('SELECT * FROM proofs ORDER BY id DESC LIMIT 60').all();
+     return send(res,200,{proofs:rows.map(r=>({id:r.id,uid:r.uid,ign:r.ign,name:r.name,proofType:r.proof_type,proofData:r.proof_data,proofName:r.proof_name,status:r.status,at:r.created?new Date(r.created).getTime():Date.now()}))});
+   }
+   if(p==='/api/admin/proofs/action'&&req.method==='POST'){
+     if(b.action==='remove')db.prepare('DELETE FROM proofs WHERE id=?').run(b.id);
+     else db.prepare("UPDATE proofs SET status='reviewed' WHERE id=?").run(b.id);
+     return send(res,200,{ok:true});
+   }
+   if(p==='/api/admin/ai-check'&&req.method==='POST'){
+     const names=(Array.isArray(b.names)?b.names:[]).map(x=>String(x).trim()).filter(Boolean).slice(0,80);
+     if(!names.length)return send(res,400,{error:'Player naam / UID paste karo'});
+     const accounts=db.prepare('SELECT * FROM accounts').all();
+     const results=names.map(q=>{
+       const digits=q.replace(/\D/g,'');const hits=[];
+       for(const m of allMatches()){
+         for(const bk of db.prepare('SELECT b.*,a.name captain_name,a.uid captain_uid FROM bookings b JOIN accounts a ON a.id=b.captain_id WHERE b.match_id=?').all(m.id)){
+           const players=parseJ(bk.players)||[];
+           players.forEach((pl,idx)=>{
+             if(similar(q,pl.name||pl.ign)||(digits.length>=4&&String(pl.uid)===digits)||similar(q,bk.team))
+               hits.push({matchId:m.id,matchName:m.name,mode:m.mode,map:m.map,matchTime:m.match_time,slot:bk.slot,team:bk.team,rank:bk.rank||'',captain:players[0]?(players[0].name||players[0].ign):bk.captain_name,captainUid:players[0]?players[0].uid:bk.captain_uid,player:{ign:pl.name||pl.ign,uid:String(pl.uid)},playerIndex:idx,
+                 players:players.map(x=>({ign:x.name||x.ign,uid:String(x.uid),registered:accounts.some(a=>String(a.uid)===String(x.uid))}))});
+           });
+           if(digits.length>=4&&String(bk.captain_uid)===digits&&!hits.some(h=>h.matchId===m.id&&h.slot===bk.slot))
+             hits.push({matchId:m.id,matchName:m.name,mode:m.mode,map:m.map,matchTime:m.match_time,slot:bk.slot,team:bk.team,rank:bk.rank||'',captain:players[0]?(players[0].name||players[0].ign):bk.captain_name,captainUid:bk.captain_uid,player:players[0]?{ign:players[0].name||players[0].ign,uid:String(players[0].uid)}:null,playerIndex:0,
+               players:players.map(x=>({ign:x.name||x.ign,uid:String(x.uid),registered:accounts.some(a=>String(a.uid)===String(x.uid))}))});
+         }
+       }
+       if(hits.length)return{query:q,status:'booked',hits};
+       const found=accounts.find(a=>similar(q,a.name)||similar(q,a.real_name)||(digits.length>=4&&String(a.uid)===digits)||('#'+(100000+a.id))===q);
+       if(found)return{query:q,status:'registered',account:pub(expireBan(found))};
+       return{query:q,status:'unregistered',kick:true};
+     });
+     return send(res,200,{results,counts:{booked:results.filter(r=>r.status==='booked').length,registered:results.filter(r=>r.status==='registered').length,unregistered:results.filter(r=>r.status==='unregistered').length}});
    }
    if(p==='/api/admin/squads'){const mid=u.searchParams.get('matchId');
      const rows=(mid?db.prepare('SELECT b.*,a.name captain,a.uid captain_uid,m.name match_name FROM bookings b JOIN accounts a ON a.id=b.captain_id LEFT JOIN matches m ON m.id=b.match_id WHERE b.match_id=? ORDER BY b.slot').all(mid)
