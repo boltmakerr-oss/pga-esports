@@ -406,6 +406,11 @@ const server=http.createServer(async(req,res)=>{
    db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('💬 Support message — UID '+uid+': '+msg.slice(0,120),now());
    return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid,reply:'Ticket sent to admin ✅ Admin ka jawab isi chat me UID par aayega.'});
   }
+  if(p==='/api/support/presence'){
+   const a=auth(req);const uid=a?String(a.uid):String(u.searchParams.get('uid')||'').replace(/\D/g,'');
+   const exp=uid?(global.__pgaAdminPresence||{})[uid]:0;
+   return send(res,200,{connected:!!(exp&&exp>Date.now())});
+  }
   if(p==='/api/support/mine'){
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
    const rows=db.prepare('SELECT * FROM tickets WHERE account_id=? OR uid=? ORDER BY id DESC LIMIT 30').all(a.id,String(a.uid));
@@ -613,6 +618,12 @@ const server=http.createServer(async(req,res)=>{
        .run(newId,hash(newPass),now(),String(b.name||newId).trim().slice(0,40));
      const created=db.prepare('SELECT * FROM admins WHERE id=?').get(r.lastInsertRowid);
      return send(res,200,{ok:true,admin:pubAdmin(created),count:c+1,max:MAX_ADMINS});
+   }
+   if(p==='/api/admin/presence'&&req.method==='POST'){
+     const uid=normUid(b.uid);if(!uid)return send(res,400,{error:'Enter the player UID.'});
+     global.__pgaAdminPresence=global.__pgaAdminPresence||{};
+     if(b.open)global.__pgaAdminPresence[uid]=Date.now()+6000;else delete global.__pgaAdminPresence[uid];
+     return send(res,200,{ok:true,uid,connected:!!b.open});
    }
    if(p==='/api/admin/message'&&req.method==='POST'){
      const uid=normUid(b.uid);let message=String(b.message||'').trim().slice(0,2000);

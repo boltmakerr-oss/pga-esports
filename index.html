@@ -1848,7 +1848,7 @@ body.typing input,body.typing textarea,body.typing select{
   .top-actions{gap:5px;flex:none}
   .head-iconbtn,.sound-logo-btn{width:36px;height:36px;flex:none}
 }
-/* ===== PGAID + BLUE TICK + ROOM LOCKED L FIX + OPTIONAL QR/ID ===== */
+/* ===== PGAID + PGA BADGE + ROOM LOCKED L FIX + OPTIONAL QR/ID ===== */
 .pgaid-chip{display:inline-flex;align-items:center;gap:6px;font-family:Orbitron;font-weight:900;
   letter-spacing:1px;font-size:13px;color:#00131a;background:linear-gradient(90deg,#0090c8,var(--cyan));
   border:1.5px solid #c9f6ff;border-radius:99px;padding:5px 12px;box-shadow:var(--glow-cyan);white-space:nowrap}
@@ -2357,14 +2357,14 @@ body{top:0!important}
         <div class="okmsg" id="accOk"></div><p id="editLockNote" style="color:var(--muted);font-weight:700;font-size:14.5px;margin:0 0 10px"></p>
         <button class="btn btn-cyan btn-sm" id="saveProfileBtn" type="button">Save Profile</button>
         <div class="blue-box" id="blueTickBox">
-          <h3>🔵 BLUE TICK — VERIFIED WARRIOR</h3>
+          <h3>🔵 PGA BADGE — VERIFIED WARRIOR</h3>
           <ul class="blue-benefits">
-            <li><span class="bt">✓</span><span><b>Verified badge</b> — blue tick shows with your name on Home, Profile and Rankings.</span></li>
+            <li><span class="bt">✓</span><span><b>Verified badge</b> — PGA Badge shows with your name on Home, Profile and Rankings.</span></li>
             <li><span class="bt">✓</span><span><b>Priority support</b> — your AI / admin support thread jumps to the top of the admin inbox, so help connects faster.</span></li>
             <li><span class="bt">✓</span><span><b>Trusted identity</b> — your PGAID is marked verified, so slot, room and complaint checks are quicker.</span></li>
             <li><span class="bt">✓</span><span><b>First information</b> — verified warriors get match, room and update information first in notifications.</span></li>
           </ul>
-          <button class="btn btn-cyan btn-sm" id="tickReqBtn" type="button">🔵 Request Blue Tick</button>
+          <button class="btn btn-cyan btn-sm" id="tickReqBtn" type="button">🦅 Request PGA Badge</button>
           <p id="tickReqNote" style="color:var(--muted);font-weight:700;font-size:14.5px;margin:8px 0 0"></p>
         </div>
         <div style="margin-top:12px">
@@ -2725,7 +2725,7 @@ body{top:0!important}
       <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Jab bhi <b style="color:var(--green)">naya account</b> banega, uska message sirf yahan aayega — <b style="color:var(--cyan)">PGAID</b> + naam + UID ke saath. Box par tap karo, poori detail khulegi. Slot booking ka message yahan nahi aayega, wo <b style="color:var(--gold)">Bookings box</b> me jayega.</p>
       <div id="adAccountNotifs"></div>
       </div>
-      <div class="admin-box admin-searchbox"><h3>🔍 ACCOUNT SEARCH — PGAID / NAAM / UID</h3><p style="color:var(--muted);font-weight:700;margin:0 0 10px"><b style="color:var(--cyan)">PGAID #10001</b>, naam, IGN, Free Fire UID ya Gmail likho — account turant neeche aayega, wahin se <b style="color:var(--gold)">ban / unban / freeze / blue tick</b> karo.</p>      <div class="field"><input id="playerSearch" placeholder="Search PGAID #10001, name, IGN, UID or Gmail…" autocomplete="off"></div>
+      <div class="admin-box admin-searchbox"><h3>🔍 ACCOUNT SEARCH — PGAID / NAAM / UID</h3><p style="color:var(--muted);font-weight:700;margin:0 0 10px"><b style="color:var(--cyan)">PGAID #10001</b>, naam, IGN, Free Fire UID ya Gmail likho — account turant neeche aayega, wahin se <b style="color:var(--gold)">ban / unban / freeze / PGA Badge</b> karo.</p>      <div class="field"><input id="playerSearch" placeholder="Search PGAID #10001, name, IGN, UID or Gmail…" autocomplete="off"></div>
 </div>
       <div class="admin-box">
       <h3 style="letter-spacing:1px;margin:24px 0 10px">👥 ACCOUNT HISTORY — ALL REGISTERED PLAYERS</h3>
@@ -2748,7 +2748,7 @@ body{top:0!important}
       <section class="admin-panel" data-panel="badge">
       <div class="admin-box goldbox">
         <h3>🦅 PGA BADGE — APPROVAL BOARD</h3>
-        <p style="color:var(--muted);font-weight:700;margin:0 0 12px">PGA Badge blue tick se alag hai — <b style="color:var(--gold)">bahut kam warriors</b> ko milega. Criteria pura hone par bhi badge tabhi milega jab tum <b style="color:var(--gold)">gameplay dekh kar approve</b> karoge. Approve hote hi player ke profile corner me <b style="color:var(--gold)">eagle badge</b> lag jayega aur usko notification jayega.</p>
+        <p style="color:var(--muted);font-weight:700;margin:0 0 12px">PGA Badge PGA Badge se alag hai — <b style="color:var(--gold)">bahut kam warriors</b> ko milega. Criteria pura hone par bhi badge tabhi milega jab tum <b style="color:var(--gold)">gameplay dekh kar approve</b> karoge. Approve hote hi player ke profile corner me <b style="color:var(--gold)">eagle badge</b> lag jayega aur usko notification jayega.</p>
         <h3 style="letter-spacing:1px;margin:6px 0 10px">📥 BADGE APPLICATIONS</h3>
         <div id="badgeRequests"></div>
         <h3 style="letter-spacing:1px;margin:20px 0 10px">🦅 MANUAL BADGE — PGAID / UID SE</h3>
@@ -4206,7 +4206,7 @@ function renderHomeProfile(){
         '<div class="hp-name">'+esc(u.ign||u.name)+
           (u.verified?'<span class="hp-tick" title="Verified">✓</span>':"")+
           (u.pgaBadge?'<span class="pga-badge-chip">🦅 PGA BADGE</span>':"")+'</div>'+
-        '<div class="hp-pgaid">'+pgaIdChip(u)+(u.verified?' <span class="hp-tick" title="Blue Tick Verified">✓</span>':"")+'</div>'+
+        '<div class="hp-pgaid">'+pgaIdChip(u)+(u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+'</div>'+
         '<div class="hp-uid"><span>UID: '+esc(u.uid)+'</span>'+
           '<button class="hp-copy" type="button" data-action="copy-uid" aria-label="Copy UID" title="Copy UID">'+
           '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>'+
@@ -4288,7 +4288,7 @@ function renderRankings(){
     return '<div class="rank-row'+(isMe?" me":"")+'">'+
       '<span class="rank-num'+(i<3?" r"+(i+1):"")+'">'+(i+1)+'</span>'+
       '<span class="rank-ava-wrap"><img class="rank-ava" src="'+esc(x.pfp||"eagle.jpg")+'" alt="">'+
-      (x.verified?'<span class="rank-tick-corner" title="Blue Tick Verified">✓</span>':"")+
+      (x.verified?'<span class="rank-tick-corner" title="PGA Badge Verified">✓</span>':"")+
       (x.pgaBadge?'<img class="pga-badge-corner" src="eagle.jpg" alt="PGA Badge" title="PGA Badge">':"")+'</span>'+
       '<div class="rank-info"><div class="rank-name">'+esc(x.ign||x.name)+
         (x.verified?' <span class="hp-tick" title="Verified">✓</span>':"")+
@@ -4429,16 +4429,16 @@ function editLockLeft(u){
 }
 function renderAccount(){
   var u=me();if(!u)return;ensureUser(u);
-  $("#accName").innerHTML=esc(u.name)+(u.verified?' <span class="hp-tick" title="Blue Tick Verified">✓</span>':"")+(u.pgaBadge?'<span class="pga-badge-chip">🦅 PGA BADGE</span>':"");
+  $("#accName").innerHTML=esc(u.name)+(u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+(u.pgaBadge?'<span class="pga-badge-chip">🦅 PGA BADGE</span>':"");
   var abc=$("#accBadgeCorner");if(abc)abc.classList.toggle("hidden",!u.pgaBadge);
   var sk=$("#stKills");if(sk)sk.textContent=u.kills||0;
   var sw=$("#stWinsLine");if(sw)sw.innerHTML='🏆 <b style="color:var(--gold)">'+(u.wins||0)+' Booyah</b> wins.';
   var tb=$("#tickReqBtn"),tn=$("#tickReqNote");
   if(tb){tb.disabled=!!u.verified||!!u.tickRequest;tb.style.opacity=tb.disabled?.55:1;
-    tb.textContent=u.verified?"🔵 Blue Tick Active (Verified)":(u.tickRequest?"🔵 Blue Tick Request Sent":"🔵 Request Blue Tick")}
-  if(tn)tn.textContent=u.verified?"✅ Blue Tick ACTIVE on "+pgaIdText(u)+" — priority support is ON and your verified badge is live."
-    :(u.tickRequest?"⏳ Request sent for "+pgaIdText(u)+". Once the admin approves, your blue tick + priority support will activate instantly."
-    :"Only the admin gives the blue tick. Send a request — the admin will check "+pgaIdText(u)+" and verify it.");
+    tb.textContent=u.verified?"🦅 PGA Badge Active (Verified)":(u.tickRequest?"🦅 PGA Badge Request Sent":"🦅 Request PGA Badge")}
+  if(tn)tn.textContent=u.verified?"✅ PGA Badge ACTIVE on "+pgaIdText(u)+" — priority support is ON and your verified badge is live."
+    :(u.tickRequest?"⏳ Request sent for "+pgaIdText(u)+". Once the admin approves, your PGA Badge + priority support will activate instantly."
+    :"Only the admin gives the PGA Badge. Send a request — the admin will check "+pgaIdText(u)+" and verify it.");
   $("#accIgn").textContent=u.ign;
   $("#accMeta").innerHTML=pgaIdChip(u)+'<div style="margin-top:7px">Game UID '+esc(u.uid)+'</div>';
   $("#editIgn").value=u.ign;$("#editUid").value=u.uid;$("#editHandle").value=u.handle;
@@ -5951,10 +5951,10 @@ window.renderAdminPlayers=function(){
     return '<div class="player-row'+(ban?" banned":"")+'">'+
       '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">'+
       '<img class="player-pfp" src="'+esc(u.pfp||"eagle.jpg")+'" alt="">'+
-      '<b style="font-size:19px;flex:1;min-width:0">'+esc(u.name)+(u.verified?' <span class="hp-tick" title="Blue Tick Verified">✓</span>':"")+'</b>'+
+      '<b style="font-size:19px;flex:1;min-width:0">'+esc(u.name)+(u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+'</b>'+
       '<button class="pgaid-chip" data-history-id="'+esc(u.uid)+'" type="button" style="border:1.5px solid #c9f6ff;cursor:pointer">🦅 '+esc(pgaIdText(u))+'</button></div>'+
       '<div class="kv"><span>PGAID</span><b style="color:var(--cyan)">'+esc(pgaIdText(u))+'</b></div>'+
-      '<div class="kv"><span>Blue Tick</span><b>'+(u.verified?'🔵 ACTIVE — priority support ON':(u.tickRequest?'⏳ Request pending — neeche se Give Blue Tick karo':'— not verified'))+'</b></div>'+
+      '<div class="kv"><span>PGA Badge</span><b>'+(u.verified?'🔵 ACTIVE — priority support ON':(u.tickRequest?'⏳ Request pending — neeche se Give PGA Badge karo':'— not verified'))+'</b></div>'+
       '<div class="kv"><span>Game name (IGN)</span><b>'+esc(u.ign)+'</b></div>'+
       '<div class="kv"><span>Free Fire UID</span><b>'+esc(u.uid)+'</b></div>'+
       '<div class="kv"><span>Gmail</span><b>'+esc(u.gmail||"— not saved")+'</b></div>'+
@@ -5990,8 +5990,8 @@ window.renderAdminPlayers=function(){
         :'<div class="field"><label>⚠️ Admin Warning Note (English — 1 din chalegi, refresh par bhi dikhegi)</label>'+
           '<textarea data-warn-note="'+esc(u.uid)+'" rows="3">WARNING: Hack / panel gameplay is strictly prohibited in PGA ESPORTS. Your gameplay is under review for 1 day. If hack use is confirmed, your account will be permanently banned.</textarea></div>'+
           '<button class="btn btn-gold btn-sm" data-warn-send="'+esc(u.uid)+'" type="button" style="margin-bottom:12px">⚠️ Send 1-Day Warning</button>')+
-      '<div class="opt-note" style="margin:12px 0 0">🔵 <b>Blue Tick fayde:</b> verified badge (Home/Profile/Rankings) + priority AI/admin support (inbox me sabse upar) + trusted PGAID identity + match/room information pehle.</div>'+
-      '<button class="btn btn-cyan btn-sm" data-verify="'+esc(u.uid)+'" type="button" style="margin-top:9px">'+(u.verified?"🔵 Remove Blue Tick — "+esc(pgaIdText(u)):"🔵 Give Blue Tick — "+esc(pgaIdText(u)))+'</button>'+
+      '<div class="opt-note" style="margin:12px 0 0">🔵 <b>PGA Badge fayde:</b> verified badge (Home/Profile/Rankings) + priority AI/admin support (inbox me sabse upar) + trusted PGAID identity + match/room information pehle.</div>'+
+      '<button class="btn btn-cyan btn-sm" data-verify="'+esc(u.uid)+'" type="button" style="margin-top:9px">'+(u.verified?"🔵 Remove PGA Badge — "+esc(pgaIdText(u)):"🔵 Give PGA Badge — "+esc(pgaIdText(u)))+'</button>'+
       (ban?'<button class="btn btn-cyan btn-sm" data-unban="'+esc(u.uid)+'" type="button" style="margin-top:8px">✅ Unban / Unfreeze</button>':"")+
       '</div></details></div>';
   }).join(""):'<div class="empty">No player found with this PGAID/name/IGN/UID/Gmail.</div>');
@@ -6013,7 +6013,7 @@ function runSelfCheck(){
      users.every(function(u){return pgaSeqOf(u)>=10001}));
   ck("Login PGAID/Gmail/UID teeno",typeof resolveAccountInput==="function"&&
      parsePgaId("PGAID #10001")===10001);
-  ck("Blue Tick fayde + priority",!!$("#blueTickBox")&&typeof renderAdminSupport==="function");
+  ck("PGA Badge fayde + priority",!!$("#blueTickBox")&&typeof renderAdminSupport==="function");
   ck("QR/Room ID optional",typeof roomHTML==="function");
   ck("Signup + Gmail",!!$("#suGmail"));
   ck("Social hidden (customer)",!document.querySelector('[data-tab="social"]')&&
@@ -6182,7 +6182,7 @@ document.addEventListener("click",function(e){
     vu.verified=!vu.verified;if(vu.verified)vu.tickRequest=false;
     save("pga_users",users);renderAdminPlayers();renderAccount();
     if(window.renderSocial)window.renderSocial();
-    toast(vu.verified?"🔵 "+vu.ign+" ("+pgaIdText(vu)+") got the BLUE TICK — priority support ON":"Blue tick removed — "+pgaIdText(vu));
+    toast(vu.verified?"🦅 "+vu.ign+" ("+pgaIdText(vu)+") got the PGA BADGE — priority support ON":"PGA Badge removed — "+pgaIdText(vu));
     return;
   }
   var t=e.target.closest("[data-ban-ok],[data-unban]");if(!t)return;
@@ -6460,7 +6460,7 @@ var INTENTS=[
  ["xp",["xp","level","matches played","profile me kya","लेवल"]],
  ["clips",["clip","video upload","recording","footage","edit folder","क्लिप"]],
  ["social",["social","clip post","post karu","like kaise","watermark","download clip","story","reel","follow","following","follower","सोशल","स्टोरी","रील"]],
- ["bluetick",["blue tick","verified","tick kaise","ब्लू टिक","pgaid","pga id"]],
+ ["bluetick",["pga badge","verified","tick kaise","ब्लू टिक","pgaid","pga id"]],
  ["dm",["message bheju","dm kaise","direct message","chat kaise karu bande","मैसेज"]],
  ["modes",["clash squad","lone wolf","kalahari","purgatory","alpine","mode","map kab","मोड"]],
  ["winner",["winner","result","kaun jeeta","booyah kisne","जीता"]],
@@ -6539,11 +6539,11 @@ function answerIntent(intent,lang,q){
    case "proof":return ("Complaints need PROOF 🛡️ — without proof they aren't accepted, same rule for everyone.\n1️⃣ Keep screen recording on during the match\n2️⃣ Screenshot the offender with their name visible\n3️⃣ Tell me what happened — proof-backed cases get checked and acted on fast");
    case "ban":return ("There are three ban types 🚫\n⏳ Temporary — frozen for some days, then opens\n🧊 Freeze — opens only when admin unbans\n🚫 Permanent — never opens (used for hackers)");
    case "xp":
-    if(u)return ("⭐ "+name+", your profile:\n"+pgaIdText(u)+(u.verified?" 🔵 Blue Tick Verified":"")+"\nMatches played: "+(u.matches||0)+"\nLevel: "+levelOf(u.xp)+"\nTotal XP: "+(u.xp||0)+"\nBooking = +50 XP, playing a match = +100 XP."+(u.verified?"\n⚡ Blue Tick priority support is ON.":""));
+    if(u)return ("⭐ "+name+", your profile:\n"+pgaIdText(u)+(u.verified?" 🦅 PGA Badge Verified":"")+"\nMatches played: "+(u.matches||0)+"\nLevel: "+levelOf(u.xp)+"\nTotal XP: "+(u.xp||0)+"\nBooking = +50 XP, playing a match = +100 XP."+(u.verified?"\n⚡ PGA Badge priority support is ON.":""));
     return ("⭐ Booking gives +50 XP and playing a match +100 XP. Your level and matches show in My Profile.");
    case "clips":return ("The clip section is closed for now 🔒 Focus is on the tournament — book your FREE MATCH slot 🎟️");
    case "social":return ("The social section is closed for now 🔒 DMs, stories, reels and following are hidden. Focus is on the tournament — book your FREE MATCH slot 🎟️");
-   case "bluetick":return ("🔵 Blue Tick = Verified Warrior badge"+(u?"\nYour "+pgaIdText(u)+(u.verified?" — Blue Tick ACTIVE ✅":" — not verified yet"):"")+"\n\nBenefits 👇\n✅ Verified badge with your name on Home, Profile and Rankings\n⚡ Priority support — your AI/admin thread stays on top of the admin inbox, so help connects faster\n🛡️ Trusted PGAID identity — slot, room and complaint checks are quicker\n🔔 Match, room and update information reaches you first\n\nOnly the admin gives the blue tick — tap 'Request Blue Tick' in My Profile and the admin will check your PGAID and verify you.\n🦅 Every account PGAID starts from #10001 — login works with PGAID, Gmail or game UID, all three.");
+   case "bluetick":return ("🦅 PGA Badge = Verified Warrior badge"+(u?"\nYour "+pgaIdText(u)+(u.verified?" — PGA Badge ACTIVE ✅":" — not verified yet"):"")+"\n\nBenefits 👇\n✅ Verified badge with your name on Home, Profile and Rankings\n⚡ Priority support — your AI/admin thread stays on top of the admin inbox, so help connects faster\n🛡️ Trusted PGAID identity — slot, room and complaint checks are quicker\n🔔 Match, room and update information reaches you first\n\nOnly the admin gives the PGA Badge — tap 'Request PGA Badge' in My Profile and the admin will check your PGAID and verify you.\n🦅 Every account PGAID starts from #10001 — login works with PGAID, Gmail or game UID, all three.");
    case "dm":return ("DMs are closed for now 🔒 The social section is hidden. Ask me about the tournament instead 🎟️");
    case "modes":return ("Right now "+f.liveN+" match LIVE and "+f.upN+" upcoming 🏝️\n"+f.listText+"\nSolo (48×1), Duo (24×2), Squad (12×4) — every match can have its own mode. Clash Squad and Lone Wolf will unlock soon.");
    case "winner":return ("🏆 The winner glowing BOOYAH slide runs at the top of Home — with all four players, kills and the point table. Ranking kills/XP/level also update from there (1 kill = +10 XP, BOOYAH = +100 XP). "+(f.set?"Match is at "+f.time+".":"Match time is not set yet.")+" Keep your recording as proof in case of disputes.");
@@ -6608,15 +6608,15 @@ window.botReply=smartReply;
 </script>
 <script>
 "use strict";
-/* ===== PGA SOCIAL: clip post, UID like, blue tick, DM privacy, watermark download ===== */
+/* ===== PGA SOCIAL: clip post, UID like, PGA Badge, DM privacy, watermark download ===== */
 function tickMark(u){return u&&u.verified?'<span class="tick" title="Admin Verified"><svg viewBox="0 0 24 24"><path fill="#1da1f2" d="M12 1.8 14.5 4l3.3-.5 1 3.2 3 1.5-1.3 3.1 1.3 3.1-3 1.5-1 3.2-3.3-.5L12 21.2 9.5 18.6l-3.3.5-1-3.2-3-1.5L3.5 11.3 2.2 8.2l3-1.5 1-3.2 3.3.5z"/><path fill="#fff" d="m10.6 15.6-3-3 1.4-1.4 1.6 1.6 4.4-4.4 1.4 1.4z"/></svg></span>':""}
 $("#tickReqBtn").addEventListener("click",function(){
   var u=me();if(!u||u.verified||u.tickRequest)return;
   u.tickRequest=true;save("pga_users",users);renderAccount();
   if(typeof pushAdminNotif==="function")
-    pushAdminNotif("Blue Tick request: "+u.ign+" ("+pgaIdText(u)+" · UID "+u.uid+")",null,u.ign,
+    pushAdminNotif("PGA Badge request: "+u.ign+" ("+pgaIdText(u)+" · UID "+u.uid+")",null,u.ign,
       {kind:"account",uid:String(u.uid),pgaSeq:pgaSeqOf(u),name:u.name,ign:u.ign,gmail:u.gmail||""});
-  toast("🔵 Blue tick request sent to admin — "+pgaIdText(u));
+  toast("🦅 PGA Badge request sent to admin — "+pgaIdText(u));
 });
 function socDb(){return new Promise(function(res,rej){
   var r=indexedDB.open("pga-social",2);
@@ -8105,7 +8105,7 @@ function aiResultHTML(query,res){
       '<span class="ai-name">🟡 '+esc(query)+'</span>'+
       '<span class="badge cyan">REGISTERED · BOOKED NAHI</span></div>'+
       '<div style="font-weight:800;margin-top:9px">'+esc(u.name)+' · IGN '+esc(u.ign)+
-      ' · UID '+esc(u.uid)+' · '+esc(pgaIdText(u))+(u.verified?' 🔵 Blue Tick':"")+'</div>'+
+      ' · UID '+esc(u.uid)+' · '+esc(pgaIdText(u))+(u.verified?' 🦅 PGA Badge':"")+'</div>'+
       (ban?'<div style="color:#ff8296;font-weight:900;margin-top:7px">🚫 '+esc(ban.text)+'</div>':"")+
       ((u.warning&&u.warning.until>Date.now())
         ?'<div style="color:var(--gold);font-weight:900;margin-top:7px">⚠️ Warning chal rahi hai — '+
@@ -8319,7 +8319,7 @@ window.addSupportProof=function(proof,u){
 };
 function accountStatusText(u){
   if(!u)return "Account not found. Write the correct Free Fire UID.";
-  var lines=["👤 "+u.ign+" · "+pgaIdText(u)+" · UID "+u.uid+(u.verified?" 🔵 Blue Tick":"")];
+  var lines=["👤 "+u.ign+" · "+pgaIdText(u)+" · UID "+u.uid+(u.verified?" 🦅 PGA Badge":"")];
   var ban=banInfo(u),has=false;
   if(ban){
     has=true;
@@ -8530,7 +8530,7 @@ window.renderAdminSupport=function(){
     }).join("");
     return '<div class="support-thread'+((th.unreadAdmin||0)?" unread":"")+'">'+
       '<b style="font-size:17px">👤 '+esc(th.ign||th.name||"Player")+
-      (u&&u.verified?' <span class="hp-tick" title="Blue Tick Verified">✓</span>':"")+'</b>'+
+      (u&&u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+'</b>'+
       (u&&u.verified?' <span class="badge cyan">🔵 PRIORITY SUPPORT</span>':"")+
       ((th.unreadAdmin||0)?' <span class="badge live">🔴 '+th.unreadAdmin+' NEW</span>':"")+
       '<div style="color:var(--muted);font-weight:800;font-size:14px;margin-top:3px">'+
@@ -9066,11 +9066,8 @@ window.paintChatStatus=function(){
   if(left>0){
     el.textContent="✅ You have talked to the admin — again after "+fmtWait(left);
     el.style.color="var(--gold)";
-  }else if(adminWaitingReply()){
-    el.textContent="👑 Admin connected — typing…";
-    el.style.color="var(--gold)";
-  }else if(typeof supportFlow!=="undefined"&&supportFlow&&supportFlow.step==="message"){
-    el.textContent="👑 Admin connected — write your message";
+  }else if(window.__adminPresent){
+    el.textContent="👑 Admin connected";
     el.style.color="var(--gold)";
   }else{
     el.textContent="● Online — instant replies";
@@ -9146,8 +9143,8 @@ deliverAdminReplies=function(announceEmpty){
         addMsg("👑 Last admin reply:\n"+clientSafeAdminText(lastAdmin.text)+
           "\n\nTo send a new message, write Talk to Admin.","bot");
       else{
-        showAdminTyping(true,"👑 Admin connected — typing");
-        addMsg("⏳ Your message is on the admin board — the Admin is connected, wait for the reply. It will appear here as soon as it arrives.","bot");
+        showAdminTyping(true,"👑 Admin typing");
+        addMsg("⏳ Your message is on the admin board — wait for the reply. It will appear here as soon as it arrives.","bot");
       }
     }
     paintChatStatus();return 0;
@@ -9197,19 +9194,19 @@ window.handleChat=function(v){
       paintChatStatus();return;
     }
     if(adminWaitingReply()&&!(typeof supportFlow!=="undefined"&&supportFlow)){
-      showAdminTyping(true,"👑 Admin connected — typing");
-      addMsg("👑 The Admin is connected — your message is with the admin, wait for the reply. It will appear in this chat as soon as it arrives.","bot");
+      showAdminTyping(true,"👑 Admin typing");
+      addMsg("👑 Your message is with the admin — wait for the reply. It will appear in this chat as soon as it arrives.","bot");
       paintChatStatus();return;
     }
   }
   __origHandleChat(v);
   paintChatStatus();
-  if(adminWaitingReply())showAdminTyping(true,"👑 Admin connected — typing");
+  if(adminWaitingReply())showAdminTyping(true,"👑 Admin typing");
 };
 document.addEventListener("click",function(e){
   if(e.target&&e.target.closest&&e.target.closest("#chatFab"))
     setTimeout(function(){paintChatStatus();
-      if(adminWaitingReply())showAdminTyping(true,"👑 Admin connected — typing");
+      if(adminWaitingReply())showAdminTyping(true,"👑 Admin typing");
     },120);
 });
 setInterval(paintChatStatus,5000);
@@ -10044,7 +10041,7 @@ function targetErrorText(raw,res){
 }
 function userLine(u){
   return "👤 "+u.ign+" ("+u.name+")\n🦅 "+pgaIdText(u)+" · 🆔 UID "+u.uid+
-    (u.gmail?"\n📧 "+u.gmail:"")+(u.verified?"\n🔵 Blue Tick Verified":"");
+    (u.gmail?"\n📧 "+u.gmail:"")+(u.verified?"\n🦅 PGA Badge Verified":"");
 }
 function banStatusLine(u){
   var ban=banInfo(u);
@@ -10327,7 +10324,7 @@ function renderLoginThread(announce){
   }).join("");
   var last=th.messages[th.messages.length-1];
   if(last&&last.from==="user")
-    html+='<div class="ls-msg admin"><span>👑 Admin connected — typing</span> '+
+    html+='<div class="ls-msg admin"><span>👑 Admin typing</span> '+
       '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
   else if(last&&last.from==="admin")
     html+='<div class="ls-msg ai">✅ Done — the admin reply has arrived. If you want to say anything else, type below and send again.</div>';
@@ -10344,7 +10341,7 @@ function renderLoginThread(announce){
   }
   var st=$("#lsStatus");
   if(st)st.textContent=last&&last.from==="user"
-    ?"👑 Admin connected — typing… wait for the reply"
+    ?"👑 Wait for the reply"
     :last&&last.from==="admin"?"✅ The admin reply has arrived":"";
 }
 window.renderLoginThread=renderLoginThread;
@@ -10430,7 +10427,7 @@ document.addEventListener("click",function(e){
     if(ok0)ok0.textContent=th0&&th0.messages&&th0.messages.some(function(m){
         return m.from==="admin"})
       ?"✅ The admin reply is shown below."
-      :"⏳ No admin reply yet — the Admin is connected, wait a little and check again.";
+      :"⏳ No admin reply yet — wait a little and check again.";
   }
   if(e.target.id==="banSupportBtn"){
     var scr=$("#banScreen");if(scr)scr.classList.add("hidden");
@@ -10471,7 +10468,7 @@ document.addEventListener("click",function(e){
       lsSaveIdentity(id);
       $("#lsMsg").value="";pendingLsFile=null;renderLsPreview();
       btn.disabled=false;btn.textContent="📩 Send Message to Admin";
-      ok.textContent="✅ Done — your message has reached the admin with your PGAID + UID + Gmail. 👑 Admin connected — typing… the reply will appear here on the login page.";
+      ok.textContent="✅ Done — your message has reached the admin with your PGAID + UID + Gmail. The reply will appear here on the login page.";
       renderLoginThread(false);
       if(window.renderAdminSupport&&adminUnlocked)renderAdminSupport();
     }
@@ -10531,7 +10528,7 @@ window.renderAdminSupport=function(){
     return '<div class="support-thread'+((th.unreadAdmin||0)?" unread":"")+'">'+
       '<div class="support-head"><img src="'+esc(pfpOf(u))+'" alt="">'+
       '<div style="min-width:0"><b style="font-size:17px">👤 '+esc(th.ign||th.name||"Player")+
-      (u&&u.verified?' <span class="hp-tick" title="Blue Tick Verified">✓</span>':"")+'</b>'+
+      (u&&u.verified?' <span class="hp-tick" title="PGA Badge Verified">✓</span>':"")+'</b>'+
       (u&&u.verified?' <span class="badge cyan">🔵 PRIORITY SUPPORT</span>':"")+
       ((th.unreadAdmin||0)?' <span class="badge live">🔴 '+th.unreadAdmin+' NEW</span>':"")+
       (th.fromLogin?' <span class="badge cyan">👑 LOGIN PAGE SUPPORT</span>':"")+
@@ -10606,7 +10603,7 @@ document.addEventListener("keydown",function(e){
 /* ============================================================
    ADMIN AI BOT — professional typing command
    ban list searchable + count, #hashtag check, suspend 1/2/3 din,
-   freeze, permanent, unban, warning, blue tick, kick list,
+   freeze, permanent, unban, warning, PGA Badge, kick list,
    booking detail, notification manual + auto, full report
    ============================================================ */
 function botLog(){var l=load("pga_admin_bot_log",[]);
@@ -10740,7 +10737,7 @@ function botHelpText(){
   "🚪 KICK\n"+
   "• kick list · kick search naam · kitne kick\n\n"+
   "👤 ACCOUNT\n"+
-  "• detail #10001 · blue tick do #10001 · blue tick hatao #10001\n"+
+  "• detail #10001 · PGA Badge do #10001 · PGA Badge hatao #10001\n"+
   "• pfp reset #10001 — PFP change lock hatao\n\n"+
   "🎟️ BOOKING / MATCH\n"+
   "• booked list · slot 3 par kaun hai · booking count\n"+
@@ -10875,7 +10872,7 @@ function botAnswer(rawInput){
         return c.status==="pending"}).length+" pending\n"+
       "🔑 Password reset requests: "+resetRequests().filter(function(r){
         return r.status==="pending"}).length+" pending\n"+
-      "🔵 Blue tick: "+users.filter(function(u){return u.verified}).length+
+      "🦅 PGA Badge: "+users.filter(function(u){return u.verified}).length+
       " verified, "+users.filter(function(u){
         return u.tickRequest&&!u.verified}).length+" request pending\n"+
       "🔔 Auto notification: "+(autoNotifState().enabled?"✅ ON":"⏸️ OFF");
@@ -10910,7 +10907,7 @@ function botAnswer(rawInput){
   if(/(players|registered).*(count|kitne|total)|kitne.*(players|account|registered)/.test(q))
     return "👥 Registered players: "+users.length+
       "\n🚫 Banned: "+bannedUsers().length+
-      "\n🔵 Blue tick verified: "+users.filter(function(u){
+      "\n🦅 PGA Badge verified: "+users.filter(function(u){
         return u.verified}).length+
       "\n🆕 Sabse naya: "+(users.length?
         (function(){var u=users.slice().sort(function(a,b){
@@ -11045,18 +11042,18 @@ function botAnswer(rawInput){
       "\n⚠️ Warning khatam: "+new Date(t6.user.warning.until).toLocaleString("en-IN")+
       "\n🕐 "+nowText();
   }
-  if(/blue tick/.test(q)){
-    var t7=actionTarget([/blue tick/g,/verified/g]);
+  if(/pga badge/i.test(q)){
+    var t7=actionTarget([/pga badge/gi,/verified/gi]);
     if(!t7.user)return targetErrorText(t7.raw,t7.res);
     var give=!/(hatao|remove|band|off)/.test(q);
     t7.user.verified=give;if(give)t7.user.tickRequest=false;
     saveUsersAll();
     notifyPlayerSupport(t7.user.uid,give
-      ?"🔵 Done — you got the BLUE TICK! Verified badge + priority support is ON. 🦅"
-      :"🔵 Your Blue Tick has been removed.");
+      ?"🦅 Done — you got the PGA BADGE! Verified badge + priority support is ON. 🦅"
+      :"🦅 Your PGA Badge has been removed.");
     if(window.renderAdminPlayers)renderAdminPlayers();
     if(window.renderAccount)renderAccount();
-    return "✅ Done — Blue Tick "+(give?"DE DIYA 🔵":"HATA DIYA")+".\n"+
+    return "✅ Done — PGA Badge "+(give?"DE DIYA 🔵":"HATA DIYA")+".\n"+
       userLine(t7.user)+"\n🕐 "+nowText();
   }
   if(/pfp/.test(q)&&/(reset|lock|hatao|change)/.test(q)){
@@ -11506,7 +11503,7 @@ window.renderBadgeBox=function(){
   else if(!eligible)status='<p style="font-weight:800;color:var(--muted);margin:10px 0 0">🔒 The Apply button opens as soon as the first 5 criteria above are complete. Very few warriors get this badge — keep working hard 🔥</p>';
   else status="";
   box.innerHTML='<h3>🦅 PGA BADGE — ONLY FOR PRO WARRIORS</h3>'+
-    '<p style="color:var(--muted);font-weight:700;margin:7px 0 0">Different from the blue tick, this is the <b style="color:var(--gold)">PGA Badge</b> — a small <b style="color:var(--gold)">eagle badge</b> on your profile corner. Even after completing the criteria, the badge is given only with <b style="color:var(--gold)">admin approval after watching your gameplay</b>, otherwise not.</p>'+
+    '<p style="color:var(--muted);font-weight:700;margin:7px 0 0">This is the <b style="color:var(--gold)">PGA Badge</b> — a small <b style="color:var(--gold)">eagle badge</b> on your profile corner. Even after completing the criteria, the badge is given only with <b style="color:var(--gold)">admin approval after watching your gameplay</b>, otherwise not.</p>'+
     '<ul class="badge-crit">'+crit.map(function(c){
       return '<li class="'+(c.ok?"done":"")+'"><span class="ck">'+(c.ok?"✓":"•")+'</span>'+
         '<span>'+esc(c.label)+'</span><span class="prog">'+esc(c.prog)+'</span></li>';
@@ -11800,7 +11797,7 @@ setTimeout(function(){renderHomeSlides();renderBadgeBox();checkPgaIdPopup()},700
    ============================================================ */
 (function(){
 var LANGS=[["en", "English", "English"], ["hi", "Hindi", "हिन्दी"], ["ur", "Urdu", "اردو"], ["te", "Telugu", "తెలుగు"], ["ta", "Tamil", "தமிழ்"], ["bn", "Bengali", "বাংলা"], ["mr", "Marathi", "मराठी"], ["gu", "Gujarati", "ગુજરાતી"], ["pa", "Punjabi", "ਪੰਜਾਬੀ"], ["kn", "Kannada", "ಕನ್ನಡ"], ["ml", "Malayalam", "മലയാളം"], ["or", "Odia", "ଓଡ଼ିଆ"], ["as", "Assamese", "অসমীয়া"], ["mai", "Maithili", "मैथिली"], ["sa", "Sanskrit", "संस्कृतम्"], ["ne", "Nepali", "नेपाली"], ["gom", "Konkani", "कोंकणी"], ["sd", "Sindhi", "سنڌي"], ["doi", "Dogri", "डोगरी"], ["brx", "Bodo", "बड़ो"], ["mni-Mtei", "Manipuri", "ꯃꯩꯇꯩꯂꯣꯟ"], ["ks", "Kashmiri", "कॉशुर"], ["sat", "Santali", "ᱥᱟᱱᱛᱟᱲᱤ"]];
-var DICT={"hi": {"Home": "होम", "Matches": "मैच", "Live": "लाइव", "Rankings": "रैंकिंग", "Profile": "प्रोफ़ाइल", "Settings": "सेटिंग्स", "Notifications": "सूचनाएँ", "Language": "भाषा", "Change Language": "भाषा बदलें", "MY": "मेरी", "PROFILE": "प्रोफ़ाइल", "ALL MODES": "सभी मोड", "View All": "सभी देखें", "MAPS & ARENAS": "मैप और अखाड़े", "MATCHES": "मैच", "TOTAL KILLS": "कुल किल", "LEVEL": "लेवल", "TOTAL XP": "कुल XP", "Save Profile": "प्रोफ़ाइल सेव करें", "Logout": "लॉगआउट", "Book a Slot": "स्लॉट बुक करें", "Coming soon": "जल्द आ रहा है", "Match coming soon": "मैच जल्द आ रहा है", "Time not set yet": "समय अभी तय नहीं", "LOCKED": "लॉक है", "FREE": "मुफ़्त", "Winner": "विजेता", "Upcoming": "आगामी", "My Booking": "मेरी बुकिंग", "My Bookings": "मेरी बुकिंग", "Room ID": "रूम ID", "Password": "पासवर्ड", "MATCH RULES": "मैच के नियम", "Send": "भेजें", "Close": "बंद करें", "Cancel": "रद्द करें", "Save": "सेव करें", "Search": "खोजें", "WELCOME, WARRIOR": "स्वागत है, योद्धा", "BOOK YOUR SLOT": "अपना स्लॉट बुक करें", "NOTIFICATIONS": "सूचनाएँ", "See Upcoming Matches": "आगामी मैच देखें", "See Live Matches": "लाइव मैच देखें", "Open Match": "मैच खोलें", "Match Detail": "मैच विवरण", "Request Blue Tick": "ब्लू टिक का अनुरोध करें", "Replace": "बदलें", "Cut": "काटें", "Send Proof": "प्रूफ़ भेजें"}, "ur": {"Home": "ہوم", "Matches": "میچز", "Live": "لائیو", "Rankings": "رینکنگ", "Profile": "پروفائل", "Settings": "سیٹنگز", "Notifications": "اطلاعات", "Language": "زبان", "Change Language": "زبان بدلیں", "MY": "میری", "PROFILE": "پروفائل", "ALL MODES": "تمام موڈز", "View All": "سب دیکھیں", "MAPS & ARENAS": "نقشے اور میدان", "MATCHES": "میچز", "TOTAL KILLS": "کل کلز", "LEVEL": "لیول", "TOTAL XP": "کل XP", "Save Profile": "پروفائل محفوظ کریں", "Logout": "لاگ آؤٹ", "Book a Slot": "سلاٹ بک کریں", "Coming soon": "جلد آ رہا ہے", "Match coming soon": "میچ جلد آ رہا ہے", "Time not set yet": "وقت ابھی مقرر نہیں", "LOCKED": "لاک ہے", "FREE": "مفت", "Winner": "فاتح", "Upcoming": "آنے والا", "My Booking": "میری بکنگ", "My Bookings": "میری بکنگ", "Room ID": "روم ID", "Password": "پاس ورڈ", "MATCH RULES": "میچ کے قواعد", "Send": "بھیجیں", "Close": "بند کریں", "Cancel": "منسوخ کریں", "Save": "محفوظ کریں", "Search": "تلاش کریں", "WELCOME, WARRIOR": "خوش آمدید، جنگجو", "BOOK YOUR SLOT": "اپنا سلاٹ بک کریں", "NOTIFICATIONS": "اطلاعات", "See Upcoming Matches": "آنے والے میچز دیکھیں", "See Live Matches": "لائیو میچز دیکھیں", "Open Match": "میچ کھولیں", "Match Detail": "میچ کی تفصیل", "Request Blue Tick": "بلیو ٹک کی درخواست کریں", "Replace": "بدلیں", "Cut": "کاٹیں", "Send Proof": "ثبوت بھیجیں"}, "te": {"Home": "హోమ్", "Matches": "మ్యాచ్‌లు", "Live": "లైవ్", "Rankings": "ర్యాంకింగ్‌లు", "Profile": "ప్రొఫైల్", "Settings": "సెట్టింగ్‌లు", "Notifications": "నోటిఫికేషన్‌లు", "Language": "భాష", "Change Language": "భాష మార్చండి", "MY": "నా", "PROFILE": "ప్రొఫైల్", "ALL MODES": "అన్ని మోడ్‌లు", "View All": "అన్నీ చూడండి", "MAPS & ARENAS": "మ్యాప్‌లు & అరేనాలు", "MATCHES": "మ్యాచ్‌లు", "TOTAL KILLS": "మొత్తం కిల్స్", "LEVEL": "లెవెల్", "TOTAL XP": "మొత్తం XP", "Save Profile": "ప్రొఫైల్ సేవ్ చేయండి", "Logout": "లాగ్ అవుట్", "Book a Slot": "స్లాట్ బుక్ చేయండి", "Coming soon": "త్వరలో వస్తుంది", "Match coming soon": "మ్యాచ్ త్వరలో వస్తుంది", "Time not set yet": "సమయం ఇంకా నిర్ణయించలేదు", "LOCKED": "లాక్ చేయబడింది", "FREE": "ఉచితం", "Winner": "విజేత", "Upcoming": "రాబోయే", "My Booking": "నా బుకింగ్", "My Bookings": "నా బుకింగ్‌లు", "Room ID": "రూమ్ ID", "Password": "పాస్‌వర్డ్", "MATCH RULES": "మ్యాచ్ నియమాలు", "Send": "పంపండి", "Close": "మూసివేయండి", "Cancel": "రద్దు చేయండి", "Save": "సేవ్ చేయండి", "Search": "వెతకండి", "WELCOME, WARRIOR": "స్వాగతం, యోధుడా", "BOOK YOUR SLOT": "మీ స్లాట్ బుక్ చేయండి", "NOTIFICATIONS": "నోటిఫికేషన్‌లు", "See Upcoming Matches": "రాబోయే మ్యాచ్‌లు చూడండి", "See Live Matches": "లైవ్ మ్యాచ్‌లు చూడండి", "Open Match": "మ్యాచ్ తెరవండి", "Match Detail": "మ్యాచ్ వివరాలు", "Request Blue Tick": "బ్లూ టిక్ కోసం అభ్యర్థించండి", "Replace": "మార్చండి", "Cut": "కత్తిరించండి", "Send Proof": "రుజువు పంపండి"}, "ta": {"Home": "முகப்பு", "Matches": "போட்டிகள்", "Live": "நேரலை", "Rankings": "தரவரிசை", "Profile": "சுயவிவரம்", "Settings": "அமைப்புகள்", "Notifications": "அறிவிப்புகள்", "Language": "மொழி", "Change Language": "மொழியை மாற்றவும்", "MY": "என்", "PROFILE": "சுயவிவரம்", "ALL MODES": "அனைத்து முறைகள்", "View All": "அனைத்தையும் காண்க", "MAPS & ARENAS": "வரைபடங்கள் & அரங்குகள்", "MATCHES": "போட்டிகள்", "TOTAL KILLS": "மொத்த கில்கள்", "LEVEL": "நிலை", "TOTAL XP": "மொத்த XP", "Save Profile": "சுயவிவரத்தைச் சேமிக்கவும்", "Logout": "வெளியேறு", "Book a Slot": "ஸ்லாட் பதிவு செய்க", "Coming soon": "விரைவில் வருகிறது", "Match coming soon": "போட்டி விரைவில் வருகிறது", "Time not set yet": "நேரம் இன்னும் அமைக்கப்படவில்லை", "LOCKED": "பூட்டப்பட்டது", "FREE": "இலவசம்", "Winner": "வெற்றியாளர்", "Upcoming": "வரவிருக்கும்", "My Booking": "என் பதிவு", "My Bookings": "என் பதிவுகள்", "Room ID": "அறை ID", "Password": "கடவுச்சொல்", "MATCH RULES": "போட்டி விதிகள்", "Send": "அனுப்புக", "Close": "மூடுக", "Cancel": "ரத்து செய்க", "Save": "சேமிக்கவும்", "Search": "தேடுக", "WELCOME, WARRIOR": "வரவேற்கிறோம், வீரரே", "BOOK YOUR SLOT": "உங்கள் ஸ்லாட்டைப் பதிவு செய்க", "NOTIFICATIONS": "அறிவிப்புகள்", "See Upcoming Matches": "வரவிருக்கும் போட்டிகளைக் காண்க", "See Live Matches": "நேரலை போட்டிகளைக் காண்க", "Open Match": "போட்டியைத் திறக்கவும்", "Match Detail": "போட்டி விவரம்", "Request Blue Tick": "ப்ளூ டிக் கோரவும்", "Replace": "மாற்றவும்", "Cut": "வெட்டவும்", "Send Proof": "ஆதாரத்தை அனுப்பவும்"}, "bn": {"Home": "হোম", "Matches": "ম্যাচ", "Live": "লাইভ", "Rankings": "র‍্যাংকিং", "Profile": "প্রোফাইল", "Settings": "সেটিংস", "Notifications": "বিজ্ঞপ্তি", "Language": "ভাষা", "Change Language": "ভাষা বদলান", "MY": "আমার", "PROFILE": "প্রোফাইল", "ALL MODES": "সব মোড", "View All": "সব দেখুন", "MAPS & ARENAS": "ম্যাপ ও অ্যারেনা", "MATCHES": "ম্যাচ", "TOTAL KILLS": "মোট কিল", "LEVEL": "লেভেল", "TOTAL XP": "মোট XP", "Save Profile": "প্রোফাইল সেভ করুন", "Logout": "লগআউট", "Book a Slot": "স্লট বুক করুন", "Coming soon": "শীঘ্রই আসছে", "Match coming soon": "ম্যাচ শীঘ্রই আসছে", "Time not set yet": "সময় এখনো ঠিক হয়নি", "LOCKED": "লক করা", "FREE": "ফ্রি", "Winner": "বিজয়ী", "Upcoming": "আসন্ন", "My Booking": "আমার বুকিং", "My Bookings": "আমার বুকিং", "Room ID": "রুম ID", "Password": "পাসওয়ার্ড", "MATCH RULES": "ম্যাচের নিয়ম", "Send": "পাঠান", "Close": "বন্ধ করুন", "Cancel": "বাতিল করুন", "Save": "সেভ করুন", "Search": "খুঁজুন", "WELCOME, WARRIOR": "স্বাগতম, যোদ্ধা", "BOOK YOUR SLOT": "আপনার স্লট বুক করুন", "NOTIFICATIONS": "বিজ্ঞপ্তি", "See Upcoming Matches": "আসন্ন ম্যাচ দেখুন", "See Live Matches": "লাইভ ম্যাচ দেখুন", "Open Match": "ম্যাচ খুলুন", "Match Detail": "ম্যাচের বিবরণ", "Request Blue Tick": "ব্লু টিকের অনুরোধ করুন", "Replace": "বদলান", "Cut": "কাটুন", "Send Proof": "প্রমাণ পাঠান"}, "mr": {"Home": "होम", "Matches": "सामने", "Live": "लाइव्ह", "Rankings": "रँकिंग", "Profile": "प्रोफाइल", "Settings": "सेटिंग्ज", "Notifications": "सूचना", "Language": "भाषा", "Change Language": "भाषा बदला", "MY": "माझी", "PROFILE": "प्रोफाइल", "ALL MODES": "सर्व मोड", "View All": "सर्व पहा", "MAPS & ARENAS": "नकाशे आणि मैदाने", "MATCHES": "सामने", "TOTAL KILLS": "एकूण किल", "LEVEL": "लेव्हल", "TOTAL XP": "एकूण XP", "Save Profile": "प्रोफाइल जतन करा", "Logout": "लॉगआउट", "Book a Slot": "स्लॉट बुक करा", "Coming soon": "लवकरच येत आहे", "Match coming soon": "सामना लवकरच येत आहे", "Time not set yet": "वेळ अजून ठरलेली नाही", "LOCKED": "लॉक आहे", "FREE": "मोफत", "Winner": "विजेता", "Upcoming": "आगामी", "My Booking": "माझी बुकिंग", "My Bookings": "माझी बुकिंग", "Room ID": "रूम ID", "Password": "पासवर्ड", "MATCH RULES": "सामन्याचे नियम", "Send": "पाठवा", "Close": "बंद करा", "Cancel": "रद्द करा", "Save": "जतन करा", "Search": "शोधा", "WELCOME, WARRIOR": "स्वागत आहे, योद्धा", "BOOK YOUR SLOT": "तुमचा स्लॉट बुक करा", "NOTIFICATIONS": "सूचना", "See Upcoming Matches": "आगामी सामने पहा", "See Live Matches": "लाइव्ह सामने पहा", "Open Match": "सामना उघडा", "Match Detail": "सामना तपशील", "Request Blue Tick": "ब्लू टिकची विनंती करा", "Replace": "बदला", "Cut": "कापा", "Send Proof": "पुरावा पाठवा"}, "gu": {"Home": "હોમ", "Matches": "મેચ", "Live": "લાઇવ", "Rankings": "રેન્કિંગ", "Profile": "પ્રોફાઇલ", "Settings": "સેટિંગ્સ", "Notifications": "સૂચનાઓ", "Language": "ભાષા", "Change Language": "ભાષા બદલો", "MY": "મારી", "PROFILE": "પ્રોફાઇલ", "ALL MODES": "બધા મોડ", "View All": "બધું જુઓ", "MAPS & ARENAS": "નકશા અને મેદાન", "MATCHES": "મેચ", "TOTAL KILLS": "કુલ કિલ", "LEVEL": "લેવલ", "TOTAL XP": "કુલ XP", "Save Profile": "પ્રોફાઇલ સાચવો", "Logout": "લોગઆઉટ", "Book a Slot": "સ્લોટ બુક કરો", "Coming soon": "ટૂંક સમયમાં આવે છે", "Match coming soon": "મેચ ટૂંક સમયમાં આવે છે", "Time not set yet": "સમય હજી નક્કી નથી", "LOCKED": "લોક છે", "FREE": "મફત", "Winner": "વિજેતા", "Upcoming": "આગામી", "My Booking": "મારી બુકિંગ", "My Bookings": "મારી બુકિંગ", "Room ID": "રૂમ ID", "Password": "પાસવર્ડ", "MATCH RULES": "મેચના નિયમો", "Send": "મોકલો", "Close": "બંધ કરો", "Cancel": "રદ કરો", "Save": "સાચવો", "Search": "શોધો", "WELCOME, WARRIOR": "સ્વાગત છે, યોદ્ધા", "BOOK YOUR SLOT": "તમારો સ્લોટ બુક કરો", "NOTIFICATIONS": "સૂચનાઓ", "See Upcoming Matches": "આગામી મેચ જુઓ", "See Live Matches": "લાઇવ મેચ જુઓ", "Open Match": "મેચ ખોલો", "Match Detail": "મેચ વિગત", "Request Blue Tick": "બ્લુ ટિકની વિનંતી કરો", "Replace": "બદલો", "Cut": "કાપો", "Send Proof": "પુરાવો મોકલો"}, "pa": {"Home": "ਹੋਮ", "Matches": "ਮੈਚ", "Live": "ਲਾਈਵ", "Rankings": "ਰੈਂਕਿੰਗ", "Profile": "ਪ੍ਰੋਫਾਈਲ", "Settings": "ਸੈਟਿੰਗਾਂ", "Notifications": "ਸੂਚਨਾਵਾਂ", "Language": "ਭਾਸ਼ਾ", "Change Language": "ਭਾਸ਼ਾ ਬਦਲੋ", "MY": "ਮੇਰੀ", "PROFILE": "ਪ੍ਰੋਫਾਈਲ", "ALL MODES": "ਸਾਰੇ ਮੋਡ", "View All": "ਸਭ ਵੇਖੋ", "MAPS & ARENAS": "ਨਕਸ਼ੇ ਅਤੇ ਮੈਦਾਨ", "MATCHES": "ਮੈਚ", "TOTAL KILLS": "ਕੁੱਲ ਕਿਲ", "LEVEL": "ਲੈਵਲ", "TOTAL XP": "ਕੁੱਲ XP", "Save Profile": "ਪ੍ਰੋਫਾਈਲ ਸੇਵ ਕਰੋ", "Logout": "ਲੌਗਆਉਟ", "Book a Slot": "ਸਲਾਟ ਬੁੱਕ ਕਰੋ", "Coming soon": "ਜਲਦੀ ਆ ਰਿਹਾ ਹੈ", "Match coming soon": "ਮੈਚ ਜਲਦੀ ਆ ਰਿਹਾ ਹੈ", "Time not set yet": "ਸਮਾਂ ਅਜੇ ਤੈਅ ਨਹੀਂ", "LOCKED": "ਲਾਕ ਹੈ", "FREE": "ਮੁਫ਼ਤ", "Winner": "ਜੇਤੂ", "Upcoming": "ਆਉਣ ਵਾਲਾ", "My Booking": "ਮੇਰੀ ਬੁਕਿੰਗ", "My Bookings": "ਮੇਰੀ ਬੁਕਿੰਗ", "Room ID": "ਰੂਮ ID", "Password": "ਪਾਸਵਰਡ", "MATCH RULES": "ਮੈਚ ਦੇ ਨਿਯਮ", "Send": "ਭੇਜੋ", "Close": "ਬੰਦ ਕਰੋ", "Cancel": "ਰੱਦ ਕਰੋ", "Save": "ਸੇਵ ਕਰੋ", "Search": "ਖੋਜੋ", "WELCOME, WARRIOR": "ਜੀ ਆਇਆਂ ਨੂੰ, ਯੋਧਾ", "BOOK YOUR SLOT": "ਆਪਣਾ ਸਲਾਟ ਬੁੱਕ ਕਰੋ", "NOTIFICATIONS": "ਸੂਚਨਾਵਾਂ", "See Upcoming Matches": "ਆਉਣ ਵਾਲੇ ਮੈਚ ਵੇਖੋ", "See Live Matches": "ਲਾਈਵ ਮੈਚ ਵੇਖੋ", "Open Match": "ਮੈਚ ਖੋਲ੍ਹੋ", "Match Detail": "ਮੈਚ ਵੇਰਵਾ", "Request Blue Tick": "ਬਲੂ ਟਿਕ ਦੀ ਬੇਨਤੀ ਕਰੋ", "Replace": "ਬਦਲੋ", "Cut": "ਕੱਟੋ", "Send Proof": "ਸਬੂਤ ਭੇਜੋ"}, "kn": {"Home": "ಹೋಮ್", "Matches": "ಪಂದ್ಯಗಳು", "Live": "ಲೈವ್", "Rankings": "ರ‍್ಯಾಂಕಿಂಗ್", "Profile": "ಪ್ರೊಫೈಲ್", "Settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು", "Notifications": "ಅಧಿಸೂಚನೆಗಳು", "Language": "ಭಾಷೆ", "Change Language": "ಭಾಷೆ ಬದಲಾಯಿಸಿ", "MY": "ನನ್ನ", "PROFILE": "ಪ್ರೊಫೈಲ್", "ALL MODES": "ಎಲ್ಲಾ ಮೋಡ್‌ಗಳು", "View All": "ಎಲ್ಲವನ್ನೂ ನೋಡಿ", "MAPS & ARENAS": "ನಕ್ಷೆಗಳು & ಅರೆನಾಗಳು", "MATCHES": "ಪಂದ್ಯಗಳು", "TOTAL KILLS": "ಒಟ್ಟು ಕಿಲ್‌ಗಳು", "LEVEL": "ಮಟ್ಟ", "TOTAL XP": "ಒಟ್ಟು XP", "Save Profile": "ಪ್ರೊಫೈಲ್ ಉಳಿಸಿ", "Logout": "ಲಾಗ್ ಔಟ್", "Book a Slot": "ಸ್ಲಾಟ್ ಬುಕ್ ಮಾಡಿ", "Coming soon": "ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ", "Match coming soon": "ಪಂದ್ಯ ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ", "Time not set yet": "ಸಮಯ ಇನ್ನೂ ನಿಗದಿಯಾಗಿಲ್ಲ", "LOCKED": "ಲಾಕ್ ಆಗಿದೆ", "FREE": "ಉಚಿತ", "Winner": "ವಿಜೇತ", "Upcoming": "ಮುಂಬರುವ", "My Booking": "ನನ್ನ ಬುಕಿಂಗ್", "My Bookings": "ನನ್ನ ಬುಕಿಂಗ್‌ಗಳು", "Room ID": "ರೂಮ್ ID", "Password": "ಪಾಸ್‌ವರ್ಡ್", "MATCH RULES": "ಪಂದ್ಯದ ನಿಯಮಗಳು", "Send": "ಕಳುಹಿಸಿ", "Close": "ಮುಚ್ಚಿ", "Cancel": "ರದ್ದುಮಾಡಿ", "Save": "ಉಳಿಸಿ", "Search": "ಹುಡುಕಿ", "WELCOME, WARRIOR": "ಸ್ವಾಗತ, ಯೋಧ", "BOOK YOUR SLOT": "ನಿಮ್ಮ ಸ್ಲಾಟ್ ಬುಕ್ ಮಾಡಿ", "NOTIFICATIONS": "ಅಧಿಸೂಚನೆಗಳು", "See Upcoming Matches": "ಮುಂಬರುವ ಪಂದ್ಯಗಳನ್ನು ನೋಡಿ", "See Live Matches": "ಲೈವ್ ಪಂದ್ಯಗಳನ್ನು ನೋಡಿ", "Open Match": "ಪಂದ್ಯ ತೆರೆಯಿರಿ", "Match Detail": "ಪಂದ್ಯ ವಿವರ", "Request Blue Tick": "ಬ್ಲೂ ಟಿಕ್‌ಗಾಗಿ ವಿನಂತಿಸಿ", "Replace": "ಬದಲಾಯಿಸಿ", "Cut": "ಕತ್ತರಿಸಿ", "Send Proof": "ಪುರಾವೆ ಕಳುಹಿಸಿ"}, "ml": {"Home": "ഹോം", "Matches": "മത്സരങ്ങൾ", "Live": "ലൈവ്", "Rankings": "റാങ്കിംഗ്", "Profile": "പ്രൊഫൈൽ", "Settings": "ക്രമീകരണങ്ങൾ", "Notifications": "അറിയിപ്പുകൾ", "Language": "ഭാഷ", "Change Language": "ഭാഷ മാറ്റുക", "MY": "എന്റെ", "PROFILE": "പ്രൊഫൈൽ", "ALL MODES": "എല്ലാ മോഡുകളും", "View All": "എല്ലാം കാണുക", "MAPS & ARENAS": "മാപ്പുകളും അരീനകളും", "MATCHES": "മത്സരങ്ങൾ", "TOTAL KILLS": "ആകെ കില്ലുകൾ", "LEVEL": "ലെവൽ", "TOTAL XP": "ആകെ XP", "Save Profile": "പ്രൊഫൈൽ സേവ് ചെയ്യുക", "Logout": "ലോഗ് ഔട്ട്", "Book a Slot": "സ്ലോട്ട് ബുക്ക് ചെയ്യുക", "Coming soon": "ഉടൻ വരുന്നു", "Match coming soon": "മത്സരം ഉടൻ വരുന്നു", "Time not set yet": "സമയം ഇതുവരെ നിശ്ചയിച്ചിട്ടില്ല", "LOCKED": "ലോക്ക് ചെയ്തിരിക്കുന്നു", "FREE": "സൗജന്യം", "Winner": "വിജയി", "Upcoming": "വരാനിരിക്കുന്ന", "My Booking": "എന്റെ ബുക്കിംഗ്", "My Bookings": "എന്റെ ബുക്കിംഗുകൾ", "Room ID": "റൂം ID", "Password": "പാസ്‌വേഡ്", "MATCH RULES": "മത്സര നിയമങ്ങൾ", "Send": "അയയ്ക്കുക", "Close": "അടയ്ക്കുക", "Cancel": "റദ്ദാക്കുക", "Save": "സേവ് ചെയ്യുക", "Search": "തിരയുക", "WELCOME, WARRIOR": "സ്വാഗതം, യോദ്ധാവേ", "BOOK YOUR SLOT": "നിങ്ങളുടെ സ്ലോട്ട് ബുക്ക് ചെയ്യുക", "NOTIFICATIONS": "അറിയിപ്പുകൾ", "See Upcoming Matches": "വരാനിരിക്കുന്ന മത്സരങ്ങൾ കാണുക", "See Live Matches": "ലൈവ് മത്സരങ്ങൾ കാണുക", "Open Match": "മത്സരം തുറക്കുക", "Match Detail": "മത്സര വിശദാംശം", "Request Blue Tick": "ബ്ലൂ ടിക്കിന് അഭ്യർത്ഥിക്കുക", "Replace": "മാറ്റുക", "Cut": "മുറിക്കുക", "Send Proof": "തെളിവ് അയയ്ക്കുക"}, "or": {"Home": "ହୋମ୍", "Matches": "ମ୍ୟାଚ୍", "Live": "ଲାଇଭ୍", "Rankings": "ର‍୍ୟାଙ୍କିଂ", "Profile": "ପ୍ରୋଫାଇଲ୍", "Settings": "ସେଟିଂସ୍", "Notifications": "ବିଜ୍ଞପ୍ତି", "Language": "ଭାଷା", "Change Language": "ଭାଷା ବଦଳାନ୍ତୁ", "MY": "ମୋ", "PROFILE": "ପ୍ରୋଫାଇଲ୍", "ALL MODES": "ସମସ୍ତ ମୋଡ୍", "View All": "ସବୁ ଦେଖନ୍ତୁ", "MAPS & ARENAS": "ମାନଚିତ୍ର ଓ ଆଖାଡ଼ା", "MATCHES": "ମ୍ୟାଚ୍", "TOTAL KILLS": "ମୋଟ କିଲ୍", "LEVEL": "ଲେଭେଲ୍", "TOTAL XP": "ମୋଟ XP", "Save Profile": "ପ୍ରୋଫାଇଲ୍ ସେଭ୍ କରନ୍ତୁ", "Logout": "ଲଗ୍ ଆଉଟ୍", "Book a Slot": "ସ୍ଲଟ୍ ବୁକ୍ କରନ୍ତୁ", "Coming soon": "ଶୀଘ୍ର ଆସୁଛି", "Match coming soon": "ମ୍ୟାଚ୍ ଶୀଘ୍ର ଆସୁଛି", "Time not set yet": "ସମୟ ଏପର୍ଯ୍ୟନ୍ତ ସ୍ଥିର ହୋଇନି", "LOCKED": "ଲକ୍ ଅଛି", "FREE": "ମାଗଣା", "Winner": "ବିଜେତା", "Upcoming": "ଆସନ୍ତା", "My Booking": "ମୋ ବୁକିଂ", "My Bookings": "ମୋ ବୁକିଂ", "Room ID": "ରୁମ୍ ID", "Password": "ପାସୱାର୍ଡ", "MATCH RULES": "ମ୍ୟାଚ୍ ନିୟମ", "Send": "ପଠାନ୍ତୁ", "Close": "ବନ୍ଦ କରନ୍ତୁ", "Cancel": "ବାତିଲ କରନ୍ତୁ", "Save": "ସେଭ୍ କରନ୍ତୁ", "Search": "ଖୋଜନ୍ତୁ", "WELCOME, WARRIOR": "ସ୍ୱାଗତ, ଯୋଦ୍ଧା", "BOOK YOUR SLOT": "ଆପଣଙ୍କ ସ୍ଲଟ୍ ବୁକ୍ କରନ୍ତୁ", "NOTIFICATIONS": "ବିଜ୍ଞପ୍ତି", "See Upcoming Matches": "ଆସନ୍ତା ମ୍ୟାଚ୍ ଦେଖନ୍ତୁ", "See Live Matches": "ଲାଇଭ୍ ମ୍ୟାଚ୍ ଦେଖନ୍ତୁ", "Open Match": "ମ୍ୟାଚ୍ ଖୋଲନ୍ତୁ", "Match Detail": "ମ୍ୟାଚ୍ ବିବରଣୀ", "Request Blue Tick": "ବ୍ଲୁ ଟିକ୍ ପାଇଁ ଅନୁରୋଧ କରନ୍ତୁ", "Replace": "ବଦଳାନ୍ତୁ", "Cut": "କାଟନ୍ତୁ", "Send Proof": "ପ୍ରମାଣ ପଠାନ୍ତୁ"}, "as": {"Home": "হোম", "Matches": "মেচ", "Live": "লাইভ", "Rankings": "ৰেংকিং", "Profile": "প্ৰ’ফাইল", "Settings": "ছেটিংছ", "Notifications": "জাননী", "Language": "ভাষা", "Change Language": "ভাষা সলনি কৰক", "MY": "মোৰ", "PROFILE": "প্ৰ’ফাইল", "ALL MODES": "সকলো মোড", "View All": "সকলো চাওক", "MAPS & ARENAS": "মানচিত্ৰ আৰু আখৰা", "MATCHES": "মেচ", "TOTAL KILLS": "মুঠ কিল", "LEVEL": "লেভেল", "TOTAL XP": "মুঠ XP", "Save Profile": "প্ৰ’ফাইল ছেভ কৰক", "Logout": "লগআউট", "Book a Slot": "শ্লট বুক কৰক", "Coming soon": "সোনকালে আহি আছে", "Match coming soon": "মেচ সোনকালে আহি আছে", "Time not set yet": "সময় এতিয়াও ঠিক হোৱা নাই", "LOCKED": "লক আছে", "FREE": "বিনামূলীয়া", "Winner": "বিজয়ী", "Upcoming": "আগন্তুক", "My Booking": "মোৰ বুকিং", "My Bookings": "মোৰ বুকিং", "Room ID": "ৰুম ID", "Password": "পাছৱৰ্ড", "MATCH RULES": "মেচৰ নিয়ম", "Send": "পঠিয়াওক", "Close": "বন্ধ কৰক", "Cancel": "বাতিল কৰক", "Save": "ছেভ কৰক", "Search": "বিচাৰক", "WELCOME, WARRIOR": "স্বাগতম, যোদ্ধা", "BOOK YOUR SLOT": "আপোনাৰ শ্লট বুক কৰক", "NOTIFICATIONS": "জাননী", "See Upcoming Matches": "আগন্তুক মেচ চাওক", "See Live Matches": "লাইভ মেচ চাওক", "Open Match": "মেচ খোলক", "Match Detail": "মেচৰ বিৱৰণ", "Request Blue Tick": "ব্লু টিকৰ বাবে অনুৰোধ কৰক", "Replace": "সলনি কৰক", "Cut": "কাটক", "Send Proof": "প্ৰমাণ পঠিয়াওক"}};
+var DICT={"hi": {"Home": "होम", "Matches": "मैच", "Live": "लाइव", "Rankings": "रैंकिंग", "Profile": "प्रोफ़ाइल", "Settings": "सेटिंग्स", "Notifications": "सूचनाएँ", "Language": "भाषा", "Change Language": "भाषा बदलें", "MY": "मेरी", "PROFILE": "प्रोफ़ाइल", "ALL MODES": "सभी मोड", "View All": "सभी देखें", "MAPS & ARENAS": "मैप और अखाड़े", "MATCHES": "मैच", "TOTAL KILLS": "कुल किल", "LEVEL": "लेवल", "TOTAL XP": "कुल XP", "Save Profile": "प्रोफ़ाइल सेव करें", "Logout": "लॉगआउट", "Book a Slot": "स्लॉट बुक करें", "Coming soon": "जल्द आ रहा है", "Match coming soon": "मैच जल्द आ रहा है", "Time not set yet": "समय अभी तय नहीं", "LOCKED": "लॉक है", "FREE": "मुफ़्त", "Winner": "विजेता", "Upcoming": "आगामी", "My Booking": "मेरी बुकिंग", "My Bookings": "मेरी बुकिंग", "Room ID": "रूम ID", "Password": "पासवर्ड", "MATCH RULES": "मैच के नियम", "Send": "भेजें", "Close": "बंद करें", "Cancel": "रद्द करें", "Save": "सेव करें", "Search": "खोजें", "WELCOME, WARRIOR": "स्वागत है, योद्धा", "BOOK YOUR SLOT": "अपना स्लॉट बुक करें", "NOTIFICATIONS": "सूचनाएँ", "See Upcoming Matches": "आगामी मैच देखें", "See Live Matches": "लाइव मैच देखें", "Open Match": "मैच खोलें", "Match Detail": "मैच विवरण", "Request PGA Badge": "🦅 PGA Badge", "Replace": "बदलें", "Cut": "काटें", "Send Proof": "प्रूफ़ भेजें"}, "ur": {"Home": "ہوم", "Matches": "میچز", "Live": "لائیو", "Rankings": "رینکنگ", "Profile": "پروفائل", "Settings": "سیٹنگز", "Notifications": "اطلاعات", "Language": "زبان", "Change Language": "زبان بدلیں", "MY": "میری", "PROFILE": "پروفائل", "ALL MODES": "تمام موڈز", "View All": "سب دیکھیں", "MAPS & ARENAS": "نقشے اور میدان", "MATCHES": "میچز", "TOTAL KILLS": "کل کلز", "LEVEL": "لیول", "TOTAL XP": "کل XP", "Save Profile": "پروفائل محفوظ کریں", "Logout": "لاگ آؤٹ", "Book a Slot": "سلاٹ بک کریں", "Coming soon": "جلد آ رہا ہے", "Match coming soon": "میچ جلد آ رہا ہے", "Time not set yet": "وقت ابھی مقرر نہیں", "LOCKED": "لاک ہے", "FREE": "مفت", "Winner": "فاتح", "Upcoming": "آنے والا", "My Booking": "میری بکنگ", "My Bookings": "میری بکنگ", "Room ID": "روم ID", "Password": "پاس ورڈ", "MATCH RULES": "میچ کے قواعد", "Send": "بھیجیں", "Close": "بند کریں", "Cancel": "منسوخ کریں", "Save": "محفوظ کریں", "Search": "تلاش کریں", "WELCOME, WARRIOR": "خوش آمدید، جنگجو", "BOOK YOUR SLOT": "اپنا سلاٹ بک کریں", "NOTIFICATIONS": "اطلاعات", "See Upcoming Matches": "آنے والے میچز دیکھیں", "See Live Matches": "لائیو میچز دیکھیں", "Open Match": "میچ کھولیں", "Match Detail": "میچ کی تفصیل", "Request PGA Badge": "🦅 PGA Badge", "Replace": "بدلیں", "Cut": "کاٹیں", "Send Proof": "ثبوت بھیجیں"}, "te": {"Home": "హోమ్", "Matches": "మ్యాచ్‌లు", "Live": "లైవ్", "Rankings": "ర్యాంకింగ్‌లు", "Profile": "ప్రొఫైల్", "Settings": "సెట్టింగ్‌లు", "Notifications": "నోటిఫికేషన్‌లు", "Language": "భాష", "Change Language": "భాష మార్చండి", "MY": "నా", "PROFILE": "ప్రొఫైల్", "ALL MODES": "అన్ని మోడ్‌లు", "View All": "అన్నీ చూడండి", "MAPS & ARENAS": "మ్యాప్‌లు & అరేనాలు", "MATCHES": "మ్యాచ్‌లు", "TOTAL KILLS": "మొత్తం కిల్స్", "LEVEL": "లెవెల్", "TOTAL XP": "మొత్తం XP", "Save Profile": "ప్రొఫైల్ సేవ్ చేయండి", "Logout": "లాగ్ అవుట్", "Book a Slot": "స్లాట్ బుక్ చేయండి", "Coming soon": "త్వరలో వస్తుంది", "Match coming soon": "మ్యాచ్ త్వరలో వస్తుంది", "Time not set yet": "సమయం ఇంకా నిర్ణయించలేదు", "LOCKED": "లాక్ చేయబడింది", "FREE": "ఉచితం", "Winner": "విజేత", "Upcoming": "రాబోయే", "My Booking": "నా బుకింగ్", "My Bookings": "నా బుకింగ్‌లు", "Room ID": "రూమ్ ID", "Password": "పాస్‌వర్డ్", "MATCH RULES": "మ్యాచ్ నియమాలు", "Send": "పంపండి", "Close": "మూసివేయండి", "Cancel": "రద్దు చేయండి", "Save": "సేవ్ చేయండి", "Search": "వెతకండి", "WELCOME, WARRIOR": "స్వాగతం, యోధుడా", "BOOK YOUR SLOT": "మీ స్లాట్ బుక్ చేయండి", "NOTIFICATIONS": "నోటిఫికేషన్‌లు", "See Upcoming Matches": "రాబోయే మ్యాచ్‌లు చూడండి", "See Live Matches": "లైవ్ మ్యాచ్‌లు చూడండి", "Open Match": "మ్యాచ్ తెరవండి", "Match Detail": "మ్యాచ్ వివరాలు", "Request PGA Badge": "🦅 PGA Badge", "Replace": "మార్చండి", "Cut": "కత్తిరించండి", "Send Proof": "రుజువు పంపండి"}, "ta": {"Home": "முகப்பு", "Matches": "போட்டிகள்", "Live": "நேரலை", "Rankings": "தரவரிசை", "Profile": "சுயவிவரம்", "Settings": "அமைப்புகள்", "Notifications": "அறிவிப்புகள்", "Language": "மொழி", "Change Language": "மொழியை மாற்றவும்", "MY": "என்", "PROFILE": "சுயவிவரம்", "ALL MODES": "அனைத்து முறைகள்", "View All": "அனைத்தையும் காண்க", "MAPS & ARENAS": "வரைபடங்கள் & அரங்குகள்", "MATCHES": "போட்டிகள்", "TOTAL KILLS": "மொத்த கில்கள்", "LEVEL": "நிலை", "TOTAL XP": "மொத்த XP", "Save Profile": "சுயவிவரத்தைச் சேமிக்கவும்", "Logout": "வெளியேறு", "Book a Slot": "ஸ்லாட் பதிவு செய்க", "Coming soon": "விரைவில் வருகிறது", "Match coming soon": "போட்டி விரைவில் வருகிறது", "Time not set yet": "நேரம் இன்னும் அமைக்கப்படவில்லை", "LOCKED": "பூட்டப்பட்டது", "FREE": "இலவசம்", "Winner": "வெற்றியாளர்", "Upcoming": "வரவிருக்கும்", "My Booking": "என் பதிவு", "My Bookings": "என் பதிவுகள்", "Room ID": "அறை ID", "Password": "கடவுச்சொல்", "MATCH RULES": "போட்டி விதிகள்", "Send": "அனுப்புக", "Close": "மூடுக", "Cancel": "ரத்து செய்க", "Save": "சேமிக்கவும்", "Search": "தேடுக", "WELCOME, WARRIOR": "வரவேற்கிறோம், வீரரே", "BOOK YOUR SLOT": "உங்கள் ஸ்லாட்டைப் பதிவு செய்க", "NOTIFICATIONS": "அறிவிப்புகள்", "See Upcoming Matches": "வரவிருக்கும் போட்டிகளைக் காண்க", "See Live Matches": "நேரலை போட்டிகளைக் காண்க", "Open Match": "போட்டியைத் திறக்கவும்", "Match Detail": "போட்டி விவரம்", "Request PGA Badge": "🦅 PGA Badge", "Replace": "மாற்றவும்", "Cut": "வெட்டவும்", "Send Proof": "ஆதாரத்தை அனுப்பவும்"}, "bn": {"Home": "হোম", "Matches": "ম্যাচ", "Live": "লাইভ", "Rankings": "র‍্যাংকিং", "Profile": "প্রোফাইল", "Settings": "সেটিংস", "Notifications": "বিজ্ঞপ্তি", "Language": "ভাষা", "Change Language": "ভাষা বদলান", "MY": "আমার", "PROFILE": "প্রোফাইল", "ALL MODES": "সব মোড", "View All": "সব দেখুন", "MAPS & ARENAS": "ম্যাপ ও অ্যারেনা", "MATCHES": "ম্যাচ", "TOTAL KILLS": "মোট কিল", "LEVEL": "লেভেল", "TOTAL XP": "মোট XP", "Save Profile": "প্রোফাইল সেভ করুন", "Logout": "লগআউট", "Book a Slot": "স্লট বুক করুন", "Coming soon": "শীঘ্রই আসছে", "Match coming soon": "ম্যাচ শীঘ্রই আসছে", "Time not set yet": "সময় এখনো ঠিক হয়নি", "LOCKED": "লক করা", "FREE": "ফ্রি", "Winner": "বিজয়ী", "Upcoming": "আসন্ন", "My Booking": "আমার বুকিং", "My Bookings": "আমার বুকিং", "Room ID": "রুম ID", "Password": "পাসওয়ার্ড", "MATCH RULES": "ম্যাচের নিয়ম", "Send": "পাঠান", "Close": "বন্ধ করুন", "Cancel": "বাতিল করুন", "Save": "সেভ করুন", "Search": "খুঁজুন", "WELCOME, WARRIOR": "স্বাগতম, যোদ্ধা", "BOOK YOUR SLOT": "আপনার স্লট বুক করুন", "NOTIFICATIONS": "বিজ্ঞপ্তি", "See Upcoming Matches": "আসন্ন ম্যাচ দেখুন", "See Live Matches": "লাইভ ম্যাচ দেখুন", "Open Match": "ম্যাচ খুলুন", "Match Detail": "ম্যাচের বিবরণ", "Request PGA Badge": "🦅 PGA Badge", "Replace": "বদলান", "Cut": "কাটুন", "Send Proof": "প্রমাণ পাঠান"}, "mr": {"Home": "होम", "Matches": "सामने", "Live": "लाइव्ह", "Rankings": "रँकिंग", "Profile": "प्रोफाइल", "Settings": "सेटिंग्ज", "Notifications": "सूचना", "Language": "भाषा", "Change Language": "भाषा बदला", "MY": "माझी", "PROFILE": "प्रोफाइल", "ALL MODES": "सर्व मोड", "View All": "सर्व पहा", "MAPS & ARENAS": "नकाशे आणि मैदाने", "MATCHES": "सामने", "TOTAL KILLS": "एकूण किल", "LEVEL": "लेव्हल", "TOTAL XP": "एकूण XP", "Save Profile": "प्रोफाइल जतन करा", "Logout": "लॉगआउट", "Book a Slot": "स्लॉट बुक करा", "Coming soon": "लवकरच येत आहे", "Match coming soon": "सामना लवकरच येत आहे", "Time not set yet": "वेळ अजून ठरलेली नाही", "LOCKED": "लॉक आहे", "FREE": "मोफत", "Winner": "विजेता", "Upcoming": "आगामी", "My Booking": "माझी बुकिंग", "My Bookings": "माझी बुकिंग", "Room ID": "रूम ID", "Password": "पासवर्ड", "MATCH RULES": "सामन्याचे नियम", "Send": "पाठवा", "Close": "बंद करा", "Cancel": "रद्द करा", "Save": "जतन करा", "Search": "शोधा", "WELCOME, WARRIOR": "स्वागत आहे, योद्धा", "BOOK YOUR SLOT": "तुमचा स्लॉट बुक करा", "NOTIFICATIONS": "सूचना", "See Upcoming Matches": "आगामी सामने पहा", "See Live Matches": "लाइव्ह सामने पहा", "Open Match": "सामना उघडा", "Match Detail": "सामना तपशील", "Request PGA Badge": "🦅 PGA Badge", "Replace": "बदला", "Cut": "कापा", "Send Proof": "पुरावा पाठवा"}, "gu": {"Home": "હોમ", "Matches": "મેચ", "Live": "લાઇવ", "Rankings": "રેન્કિંગ", "Profile": "પ્રોફાઇલ", "Settings": "સેટિંગ્સ", "Notifications": "સૂચનાઓ", "Language": "ભાષા", "Change Language": "ભાષા બદલો", "MY": "મારી", "PROFILE": "પ્રોફાઇલ", "ALL MODES": "બધા મોડ", "View All": "બધું જુઓ", "MAPS & ARENAS": "નકશા અને મેદાન", "MATCHES": "મેચ", "TOTAL KILLS": "કુલ કિલ", "LEVEL": "લેવલ", "TOTAL XP": "કુલ XP", "Save Profile": "પ્રોફાઇલ સાચવો", "Logout": "લોગઆઉટ", "Book a Slot": "સ્લોટ બુક કરો", "Coming soon": "ટૂંક સમયમાં આવે છે", "Match coming soon": "મેચ ટૂંક સમયમાં આવે છે", "Time not set yet": "સમય હજી નક્કી નથી", "LOCKED": "લોક છે", "FREE": "મફત", "Winner": "વિજેતા", "Upcoming": "આગામી", "My Booking": "મારી બુકિંગ", "My Bookings": "મારી બુકિંગ", "Room ID": "રૂમ ID", "Password": "પાસવર્ડ", "MATCH RULES": "મેચના નિયમો", "Send": "મોકલો", "Close": "બંધ કરો", "Cancel": "રદ કરો", "Save": "સાચવો", "Search": "શોધો", "WELCOME, WARRIOR": "સ્વાગત છે, યોદ્ધા", "BOOK YOUR SLOT": "તમારો સ્લોટ બુક કરો", "NOTIFICATIONS": "સૂચનાઓ", "See Upcoming Matches": "આગામી મેચ જુઓ", "See Live Matches": "લાઇવ મેચ જુઓ", "Open Match": "મેચ ખોલો", "Match Detail": "મેચ વિગત", "Request PGA Badge": "🦅 PGA Badge", "Replace": "બદલો", "Cut": "કાપો", "Send Proof": "પુરાવો મોકલો"}, "pa": {"Home": "ਹੋਮ", "Matches": "ਮੈਚ", "Live": "ਲਾਈਵ", "Rankings": "ਰੈਂਕਿੰਗ", "Profile": "ਪ੍ਰੋਫਾਈਲ", "Settings": "ਸੈਟਿੰਗਾਂ", "Notifications": "ਸੂਚਨਾਵਾਂ", "Language": "ਭਾਸ਼ਾ", "Change Language": "ਭਾਸ਼ਾ ਬਦਲੋ", "MY": "ਮੇਰੀ", "PROFILE": "ਪ੍ਰੋਫਾਈਲ", "ALL MODES": "ਸਾਰੇ ਮੋਡ", "View All": "ਸਭ ਵੇਖੋ", "MAPS & ARENAS": "ਨਕਸ਼ੇ ਅਤੇ ਮੈਦਾਨ", "MATCHES": "ਮੈਚ", "TOTAL KILLS": "ਕੁੱਲ ਕਿਲ", "LEVEL": "ਲੈਵਲ", "TOTAL XP": "ਕੁੱਲ XP", "Save Profile": "ਪ੍ਰੋਫਾਈਲ ਸੇਵ ਕਰੋ", "Logout": "ਲੌਗਆਉਟ", "Book a Slot": "ਸਲਾਟ ਬੁੱਕ ਕਰੋ", "Coming soon": "ਜਲਦੀ ਆ ਰਿਹਾ ਹੈ", "Match coming soon": "ਮੈਚ ਜਲਦੀ ਆ ਰਿਹਾ ਹੈ", "Time not set yet": "ਸਮਾਂ ਅਜੇ ਤੈਅ ਨਹੀਂ", "LOCKED": "ਲਾਕ ਹੈ", "FREE": "ਮੁਫ਼ਤ", "Winner": "ਜੇਤੂ", "Upcoming": "ਆਉਣ ਵਾਲਾ", "My Booking": "ਮੇਰੀ ਬੁਕਿੰਗ", "My Bookings": "ਮੇਰੀ ਬੁਕਿੰਗ", "Room ID": "ਰੂਮ ID", "Password": "ਪਾਸਵਰਡ", "MATCH RULES": "ਮੈਚ ਦੇ ਨਿਯਮ", "Send": "ਭੇਜੋ", "Close": "ਬੰਦ ਕਰੋ", "Cancel": "ਰੱਦ ਕਰੋ", "Save": "ਸੇਵ ਕਰੋ", "Search": "ਖੋਜੋ", "WELCOME, WARRIOR": "ਜੀ ਆਇਆਂ ਨੂੰ, ਯੋਧਾ", "BOOK YOUR SLOT": "ਆਪਣਾ ਸਲਾਟ ਬੁੱਕ ਕਰੋ", "NOTIFICATIONS": "ਸੂਚਨਾਵਾਂ", "See Upcoming Matches": "ਆਉਣ ਵਾਲੇ ਮੈਚ ਵੇਖੋ", "See Live Matches": "ਲਾਈਵ ਮੈਚ ਵੇਖੋ", "Open Match": "ਮੈਚ ਖੋਲ੍ਹੋ", "Match Detail": "ਮੈਚ ਵੇਰਵਾ", "Request PGA Badge": "🦅 PGA Badge", "Replace": "ਬਦਲੋ", "Cut": "ਕੱਟੋ", "Send Proof": "ਸਬੂਤ ਭੇਜੋ"}, "kn": {"Home": "ಹೋಮ್", "Matches": "ಪಂದ್ಯಗಳು", "Live": "ಲೈವ್", "Rankings": "ರ‍್ಯಾಂಕಿಂಗ್", "Profile": "ಪ್ರೊಫೈಲ್", "Settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು", "Notifications": "ಅಧಿಸೂಚನೆಗಳು", "Language": "ಭಾಷೆ", "Change Language": "ಭಾಷೆ ಬದಲಾಯಿಸಿ", "MY": "ನನ್ನ", "PROFILE": "ಪ್ರೊಫೈಲ್", "ALL MODES": "ಎಲ್ಲಾ ಮೋಡ್‌ಗಳು", "View All": "ಎಲ್ಲವನ್ನೂ ನೋಡಿ", "MAPS & ARENAS": "ನಕ್ಷೆಗಳು & ಅರೆನಾಗಳು", "MATCHES": "ಪಂದ್ಯಗಳು", "TOTAL KILLS": "ಒಟ್ಟು ಕಿಲ್‌ಗಳು", "LEVEL": "ಮಟ್ಟ", "TOTAL XP": "ಒಟ್ಟು XP", "Save Profile": "ಪ್ರೊಫೈಲ್ ಉಳಿಸಿ", "Logout": "ಲಾಗ್ ಔಟ್", "Book a Slot": "ಸ್ಲಾಟ್ ಬುಕ್ ಮಾಡಿ", "Coming soon": "ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ", "Match coming soon": "ಪಂದ್ಯ ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ", "Time not set yet": "ಸಮಯ ಇನ್ನೂ ನಿಗದಿಯಾಗಿಲ್ಲ", "LOCKED": "ಲಾಕ್ ಆಗಿದೆ", "FREE": "ಉಚಿತ", "Winner": "ವಿಜೇತ", "Upcoming": "ಮುಂಬರುವ", "My Booking": "ನನ್ನ ಬುಕಿಂಗ್", "My Bookings": "ನನ್ನ ಬುಕಿಂಗ್‌ಗಳು", "Room ID": "ರೂಮ್ ID", "Password": "ಪಾಸ್‌ವರ್ಡ್", "MATCH RULES": "ಪಂದ್ಯದ ನಿಯಮಗಳು", "Send": "ಕಳುಹಿಸಿ", "Close": "ಮುಚ್ಚಿ", "Cancel": "ರದ್ದುಮಾಡಿ", "Save": "ಉಳಿಸಿ", "Search": "ಹುಡುಕಿ", "WELCOME, WARRIOR": "ಸ್ವಾಗತ, ಯೋಧ", "BOOK YOUR SLOT": "ನಿಮ್ಮ ಸ್ಲಾಟ್ ಬುಕ್ ಮಾಡಿ", "NOTIFICATIONS": "ಅಧಿಸೂಚನೆಗಳು", "See Upcoming Matches": "ಮುಂಬರುವ ಪಂದ್ಯಗಳನ್ನು ನೋಡಿ", "See Live Matches": "ಲೈವ್ ಪಂದ್ಯಗಳನ್ನು ನೋಡಿ", "Open Match": "ಪಂದ್ಯ ತೆರೆಯಿರಿ", "Match Detail": "ಪಂದ್ಯ ವಿವರ", "Request PGA Badge": "🦅 PGA Badge", "Replace": "ಬದಲಾಯಿಸಿ", "Cut": "ಕತ್ತರಿಸಿ", "Send Proof": "ಪುರಾವೆ ಕಳುಹಿಸಿ"}, "ml": {"Home": "ഹോം", "Matches": "മത്സരങ്ങൾ", "Live": "ലൈവ്", "Rankings": "റാങ്കിംഗ്", "Profile": "പ്രൊഫൈൽ", "Settings": "ക്രമീകരണങ്ങൾ", "Notifications": "അറിയിപ്പുകൾ", "Language": "ഭാഷ", "Change Language": "ഭാഷ മാറ്റുക", "MY": "എന്റെ", "PROFILE": "പ്രൊഫൈൽ", "ALL MODES": "എല്ലാ മോഡുകളും", "View All": "എല്ലാം കാണുക", "MAPS & ARENAS": "മാപ്പുകളും അരീനകളും", "MATCHES": "മത്സരങ്ങൾ", "TOTAL KILLS": "ആകെ കില്ലുകൾ", "LEVEL": "ലെവൽ", "TOTAL XP": "ആകെ XP", "Save Profile": "പ്രൊഫൈൽ സേവ് ചെയ്യുക", "Logout": "ലോഗ് ഔട്ട്", "Book a Slot": "സ്ലോട്ട് ബുക്ക് ചെയ്യുക", "Coming soon": "ഉടൻ വരുന്നു", "Match coming soon": "മത്സരം ഉടൻ വരുന്നു", "Time not set yet": "സമയം ഇതുവരെ നിശ്ചയിച്ചിട്ടില്ല", "LOCKED": "ലോക്ക് ചെയ്തിരിക്കുന്നു", "FREE": "സൗജന്യം", "Winner": "വിജയി", "Upcoming": "വരാനിരിക്കുന്ന", "My Booking": "എന്റെ ബുക്കിംഗ്", "My Bookings": "എന്റെ ബുക്കിംഗുകൾ", "Room ID": "റൂം ID", "Password": "പാസ്‌വേഡ്", "MATCH RULES": "മത്സര നിയമങ്ങൾ", "Send": "അയയ്ക്കുക", "Close": "അടയ്ക്കുക", "Cancel": "റദ്ദാക്കുക", "Save": "സേവ് ചെയ്യുക", "Search": "തിരയുക", "WELCOME, WARRIOR": "സ്വാഗതം, യോദ്ധാവേ", "BOOK YOUR SLOT": "നിങ്ങളുടെ സ്ലോട്ട് ബുക്ക് ചെയ്യുക", "NOTIFICATIONS": "അറിയിപ്പുകൾ", "See Upcoming Matches": "വരാനിരിക്കുന്ന മത്സരങ്ങൾ കാണുക", "See Live Matches": "ലൈവ് മത്സരങ്ങൾ കാണുക", "Open Match": "മത്സരം തുറക്കുക", "Match Detail": "മത്സര വിശദാംശം", "Request PGA Badge": "🦅 PGA Badge", "Replace": "മാറ്റുക", "Cut": "മുറിക്കുക", "Send Proof": "തെളിവ് അയയ്ക്കുക"}, "or": {"Home": "ହୋମ୍", "Matches": "ମ୍ୟାଚ୍", "Live": "ଲାଇଭ୍", "Rankings": "ର‍୍ୟାଙ୍କିଂ", "Profile": "ପ୍ରୋଫାଇଲ୍", "Settings": "ସେଟିଂସ୍", "Notifications": "ବିଜ୍ଞପ୍ତି", "Language": "ଭାଷା", "Change Language": "ଭାଷା ବଦଳାନ୍ତୁ", "MY": "ମୋ", "PROFILE": "ପ୍ରୋଫାଇଲ୍", "ALL MODES": "ସମସ୍ତ ମୋଡ୍", "View All": "ସବୁ ଦେଖନ୍ତୁ", "MAPS & ARENAS": "ମାନଚିତ୍ର ଓ ଆଖାଡ଼ା", "MATCHES": "ମ୍ୟାଚ୍", "TOTAL KILLS": "ମୋଟ କିଲ୍", "LEVEL": "ଲେଭେଲ୍", "TOTAL XP": "ମୋଟ XP", "Save Profile": "ପ୍ରୋଫାଇଲ୍ ସେଭ୍ କରନ୍ତୁ", "Logout": "ଲଗ୍ ଆଉଟ୍", "Book a Slot": "ସ୍ଲଟ୍ ବୁକ୍ କରନ୍ତୁ", "Coming soon": "ଶୀଘ୍ର ଆସୁଛି", "Match coming soon": "ମ୍ୟାଚ୍ ଶୀଘ୍ର ଆସୁଛି", "Time not set yet": "ସମୟ ଏପର୍ଯ୍ୟନ୍ତ ସ୍ଥିର ହୋଇନି", "LOCKED": "ଲକ୍ ଅଛି", "FREE": "ମାଗଣା", "Winner": "ବିଜେତା", "Upcoming": "ଆସନ୍ତା", "My Booking": "ମୋ ବୁକିଂ", "My Bookings": "ମୋ ବୁକିଂ", "Room ID": "ରୁମ୍ ID", "Password": "ପାସୱାର୍ଡ", "MATCH RULES": "ମ୍ୟାଚ୍ ନିୟମ", "Send": "ପଠାନ୍ତୁ", "Close": "ବନ୍ଦ କରନ୍ତୁ", "Cancel": "ବାତିଲ କରନ୍ତୁ", "Save": "ସେଭ୍ କରନ୍ତୁ", "Search": "ଖୋଜନ୍ତୁ", "WELCOME, WARRIOR": "ସ୍ୱାଗତ, ଯୋଦ୍ଧା", "BOOK YOUR SLOT": "ଆପଣଙ୍କ ସ୍ଲଟ୍ ବୁକ୍ କରନ୍ତୁ", "NOTIFICATIONS": "ବିଜ୍ଞପ୍ତି", "See Upcoming Matches": "ଆସନ୍ତା ମ୍ୟାଚ୍ ଦେଖନ୍ତୁ", "See Live Matches": "ଲାଇଭ୍ ମ୍ୟାଚ୍ ଦେଖନ୍ତୁ", "Open Match": "ମ୍ୟାଚ୍ ଖୋଲନ୍ତୁ", "Match Detail": "ମ୍ୟାଚ୍ ବିବରଣୀ", "Request PGA Badge": "🦅 PGA Badge", "Replace": "ବଦଳାନ୍ତୁ", "Cut": "କାଟନ୍ତୁ", "Send Proof": "ପ୍ରମାଣ ପଠାନ୍ତୁ"}, "as": {"Home": "হোম", "Matches": "মেচ", "Live": "লাইভ", "Rankings": "ৰেংকিং", "Profile": "প্ৰ’ফাইল", "Settings": "ছেটিংছ", "Notifications": "জাননী", "Language": "ভাষা", "Change Language": "ভাষা সলনি কৰক", "MY": "মোৰ", "PROFILE": "প্ৰ’ফাইল", "ALL MODES": "সকলো মোড", "View All": "সকলো চাওক", "MAPS & ARENAS": "মানচিত্ৰ আৰু আখৰা", "MATCHES": "মেচ", "TOTAL KILLS": "মুঠ কিল", "LEVEL": "লেভেল", "TOTAL XP": "মুঠ XP", "Save Profile": "প্ৰ’ফাইল ছেভ কৰক", "Logout": "লগআউট", "Book a Slot": "শ্লট বুক কৰক", "Coming soon": "সোনকালে আহি আছে", "Match coming soon": "মেচ সোনকালে আহি আছে", "Time not set yet": "সময় এতিয়াও ঠিক হোৱা নাই", "LOCKED": "লক আছে", "FREE": "বিনামূলীয়া", "Winner": "বিজয়ী", "Upcoming": "আগন্তুক", "My Booking": "মোৰ বুকিং", "My Bookings": "মোৰ বুকিং", "Room ID": "ৰুম ID", "Password": "পাছৱৰ্ড", "MATCH RULES": "মেচৰ নিয়ম", "Send": "পঠিয়াওক", "Close": "বন্ধ কৰক", "Cancel": "বাতিল কৰক", "Save": "ছেভ কৰক", "Search": "বিচাৰক", "WELCOME, WARRIOR": "স্বাগতম, যোদ্ধা", "BOOK YOUR SLOT": "আপোনাৰ শ্লট বুক কৰক", "NOTIFICATIONS": "জাননী", "See Upcoming Matches": "আগন্তুক মেচ চাওক", "See Live Matches": "লাইভ মেচ চাওক", "Open Match": "মেচ খোলক", "Match Detail": "মেচৰ বিৱৰণ", "Request PGA Badge": "🦅 PGA Badge", "Replace": "সলনি কৰক", "Cut": "কাটক", "Send Proof": "প্ৰমাণ পঠিয়াওক"}};
 var cur="en";
 try{cur=(typeof load==="function"?load("pga_lang","en"):localStorage.getItem("pga_lang"))||"en"}catch(e){}
 if(!LANGS.some(function(l){return l[0]===cur}))cur="en";
@@ -12594,29 +12591,7 @@ window.roomHTML=function(m){
 };
 /* ===== SUPPORT UID CONNECT: player message -> admin board, admin reply -> player chat ===== */
 (function(){
-  var bar=document.querySelector(".proof-bar");
-  if(bar&&!document.getElementById("supportAdminBtn")){
-    var b=document.createElement("button");
-    b.id="supportAdminBtn";b.type="button";b.className="btn btn-cyan btn-sm";
-    b.style.cssText="width:100%;margin-top:8px;min-height:44px";
-    b.textContent="💬 ADMIN KO MESSAGE BHEJO (UID se connect)";
-    bar.appendChild(b);
-    var hint=document.createElement("div");
-    hint.className="proof-warn";
-    hint.textContent="Upar chat box me apna message likho, fir ye button dabao — message tumhare UID ke saath admin board par jayega, admin ka jawab isi chat me aayega.";
-    bar.appendChild(hint);
-  }
-  document.addEventListener("click",function(e){
-    if(!e.target||e.target.id!=="supportAdminBtn")return;
-    var txt=($("#chatText")||{}).value?$("#chatText").value.trim():"";
-    if(!txt){toast("⚠️ Pehle chat box me message likho");return}
-    if(!tok()){addMsg("⚠️ Admin ko message bhejne ke liye pehle login karo, taaki message tumhare UID se connect ho.","bot");return}
-    $("#chatText").value="";
-    addMsg(txt,"me");
-    api("/api/support","POST",{message:txt}).then(function(r){
-      addMsg("✅ Message admin board par pahunch gaya (UID "+r.uid+"). Admin ka jawab yahi chat me aayega, thoda wait karo 🦅","bot");
-    }).catch(function(er){addMsg("⚠️ Message nahi gaya: "+er.message,"bot")});
-  },true);
+  /* Admin message button removed — player types in AI chat; admin connected only when admin opens this chat. */
   var seenKey="pga_support_replies_seen";
   function pollReplies(){
     if(!tok())return;
@@ -12910,7 +12885,16 @@ function api(p,o){o=o||{};o.headers=Object.assign({'Content-Type':'application/j
 function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function toast(t){var d=document.createElement('div');d.className='pga-toast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},4500)}
 function slide(title,html){closeSlide();var d=document.createElement('div');d.className='pga-slide';d.id='pgaSlide';d.innerHTML='<button class="pga-btn" onclick="document.getElementById(\'pgaSlide\').remove()">← Back</button><h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">'+esc(title)+'</h2>'+html;document.body.appendChild(d);return d}
-function closeSlide(){var d=document.getElementById('pgaSlide');if(d)d.remove()}
+function closeSlide(){presenceOff();var d=document.getElementById('pgaSlide');if(d)d.remove()}
+var presenceUid='',presenceTimer=null;
+function presenceOff(){if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null}if(presenceUid&&atok()){var u=presenceUid;presenceUid='';api('/api/admin/presence',{admin:true,method:'POST',body:JSON.stringify({uid:u,open:false}),keepalive:true}).catch(function(){})}}
+function presenceOn(uid){presenceOff();presenceUid=String(uid);function beat(){api('/api/admin/presence',{admin:true,method:'POST',body:JSON.stringify({uid:presenceUid,open:true})}).catch(function(){})}beat();presenceTimer=setInterval(beat,2000)}
+window.__pgaPresenceOff=presenceOff;
+var adminPresent=null;
+function pollPresence(){if(!tok()||document.hidden)return;api('/api/support/presence').then(function(j){var c=!!j.connected;window.__adminPresent=c;
+ if(adminPresent!==null&&c!==adminPresent){injectChat(c?'👑 Admin connected':'👑 Admin disconnected');toast(c?'👑 Admin connected':'👑 Admin disconnected')}
+ adminPresent=c;var el=document.getElementById('chatStatus');if(el&&c){el.textContent='👑 Admin connected';el.style.color='var(--gold)'}else if(el&&!c&&/Admin connected/.test(el.textContent)){el.textContent='● Online — instant replies';el.style.color='var(--green)'}
+ if(window.paintChatStatus)paintChatStatus()}).catch(function(){})}
 window.__pgaToast=toast;
 /* notifications: bell + chat, 1s poll */
 var lastNotifs=[];
@@ -12928,8 +12912,8 @@ var discRe=/(admin.*(disconnect|leave|band|hatao)|disconnect.*admin)/i;
 document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var el=e.target;if(!/INPUT|TEXTAREA/.test(el.tagName))return;var v=el.value||'';if(!v.trim())return;
  var typing=document.createElement('div');typing.className='pga-toast';typing.innerHTML='PGA AI typing <span class="pga-typing"><i></i><i></i><i></i></span>';document.body.appendChild(typing);setTimeout(function(){typing.remove()},1400);
  setTimeout(function(){if(discRe.test(v)){joined=false;localStorage.setItem('pga_admin_joined','0');injectChat('Admin disconnected.');toast('Admin disconnected.')}
- else if(joinRe.test(v)){if(joined){injectChat('Admin is already joined with you. Please send your message.');toast('Admin is already joined. Send your message.')}
- else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Admin joined. Send your message, photo or video.');toast('✅ Admin joined');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(){})}}},1500)},true);
+ else if(joinRe.test(v)){if(joined){injectChat('Your message is already with the admin. Please send your message.');toast('Message already with admin')}
+ else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message sent to admin. Admin connected will show when admin opens your chat.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(){})}}},1500)},true);
 /* banner 16:9 default eagle */
 function bannerUI(){if(document.getElementById('pgaBannerBox'))return;var host=[].slice.call(document.querySelectorAll('*')).find(function(e){return e.children.length===0&&/PROFILE PHOTO|PFP|Profile/i.test(e.textContent||'')});if(!host)return;var box=document.createElement('div');box.className='pga-card';box.id='pgaBannerBox';box.innerHTML='<b>🖼️ Profile Banner (16:9)</b><div id="pgaBannerPrev" style="aspect-ratio:16/9;background:#0b1226 url(eagle.jpg) center/contain no-repeat;border-radius:14px;margin:8px 0"></div><input type="file" accept="image/*" id="pgaBannerFile" class="pga-in"><button class="pga-btn" id="pgaBannerSave">Save Banner</button> <button class="pga-btn" id="pgaBannerClear">Default Eagle</button>';host.parentElement.appendChild(box);
  api('/api/me').then(function(j){if(j.account&&j.account.banner)document.getElementById('pgaBannerPrev').style.backgroundImage='url('+j.account.banner+')';document.getElementById('pgaBannerPrev').style.backgroundSize='cover'}).catch(function(){});
@@ -12940,12 +12924,12 @@ setInterval(bannerUI,2000);
 /* admin Telegram-type PGA Chats */
 function adminBtn(){var row=document.getElementById('pgaChatsRow'),b=document.getElementById('pgaChatsBtn');if(!row||!b)return;b.onclick=openChats;row.classList.toggle('hidden',!atok())}
 adminBtn();setInterval(adminBtn,800);
-function openChats(){var d=slide('🦅 PGA Chats','<input class="pga-in" id="pgaChatSearch" placeholder="Search PGAID / UID / Name"><div id="pgaChatList">Loading…</div>');
+function openChats(){presenceOff();var d=slide('🦅 PGA Chats','<input class="pga-in" id="pgaChatSearch" placeholder="Search PGAID / UID / Name"><div id="pgaChatList">Loading…</div>');
  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];renderChatList('');
   document.getElementById('pgaChatSearch').oninput=function(e){renderChatList(e.target.value)}}).catch(function(e){document.getElementById('pgaChatList').textContent=e.message})}
 function renderChatList(q){q=String(q||'').toLowerCase();var list=(window.__pgaAcc||[]).filter(function(a){return !q||JSON.stringify(a).toLowerCase().includes(q)});
  document.getElementById('pgaChatList').innerHTML=list.map(function(a){var n=(window.__pgaTickets||[]).filter(function(t){return String(t.uid)===String(a.uid)}).length;return '<div class="pga-card" onclick="window.__pgaOpenThread(\''+a.uid+'\')" style="cursor:pointer"><span class="pga-uid">'+esc(a.pgaid)+' · UID '+esc(a.uid)+'</span> <b>'+esc(a.ign||a.name)+'</b>'+(a.badge?' 🦅':'')+(a.blueTick?' ✔️':'')+'<div>'+n+' messages · tap to open chat</div></div>'}).join('')||'<div class="pga-card">No player found.</div>'}
-window.__pgaOpenThread=function(uid){var a=(window.__pgaAcc||[]).find(function(x){return String(x.uid)===String(uid)})||{};var ts=(window.__pgaTickets||[]).filter(function(t){return String(t.uid)===String(uid)}).reverse();
+window.__pgaOpenThread=function(uid){presenceOn(uid);var a=(window.__pgaAcc||[]).find(function(x){return String(x.uid)===String(uid)})||{};var ts=(window.__pgaTickets||[]).filter(function(t){return String(t.uid)===String(uid)}).reverse();
  var html='<div class="pga-uid">'+esc(a.pgaid||'')+' · UID '+esc(uid)+' · '+esc(a.ign||a.name||'')+'</div><div id="pgaThread">'+ts.map(function(t){return '<div class="pga-bubble" data-tid="'+t.id+'"><span class="pga-uid">UID '+esc(t.uid)+'</span><div>'+esc(t.message)+'</div>'+(t.proof?'<div>📎 proof</div>':'')+'<button class="pga-btn" onclick="window.__pgaDelTicket('+t.id+')">✕</button></div>'+(t.adminReply?'<div class="pga-bubble pga-mine" data-tid="'+t.id+'"><span class="pga-red">'+esc(t.adminReply)+'</span></div>':'')}).join('')+'</div><div id="pgaQuote"></div><input class="pga-in" id="pgaReply" placeholder="Type a message…"><input type="file" accept="image/*,video/*" id="pgaReplyFile" class="pga-in"><button class="pga-btn" id="pgaSend">➤ Send</button>';
  slide('💬 '+(a.ign||uid),html);
  document.querySelectorAll('#pgaThread .pga-bubble').forEach(function(el){var x=0;el.addEventListener('touchstart',function(e){x=e.touches[0].clientX},{passive:true});el.addEventListener('touchend',function(e){if(e.changedTouches[0].clientX-x>60){document.getElementById('pgaQuote').innerHTML='<div class="pga-card">↩ Replying: '+esc(el.textContent.slice(0,120))+'</div>';document.getElementById('pgaReply').focus()}})});
@@ -12953,7 +12937,7 @@ window.__pgaOpenThread=function(uid){var a=(window.__pgaAcc||[]).find(function(x
   function send(proof){api('/api/admin/message',{admin:true,method:'POST',body:JSON.stringify({uid:uid,message:msg,proofData:proof||''})}).then(function(){toast('✅ Sent — player bell + chat me jayega');openChats()}).catch(function(e){toast(e.message)})}
   if(f){var r=new FileReader();r.onload=function(){send(r.result)};r.readAsDataURL(f)}else send('')}};
 window.__pgaDelTicket=function(id){api('/api/admin/tickets/delete',{admin:true,method:'POST',body:JSON.stringify({id:id})}).then(function(){toast('✅ Deleted');openChats()}).catch(function(e){toast(e.message)})};
-pollNotif();pollMe();setInterval(function(){pollNotif();pollMe()},1000);
+pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollMe();pollPresence()},1000);
 })();
 </script>
 </body>
