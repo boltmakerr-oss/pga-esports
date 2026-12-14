@@ -1,0 +1,120 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PGA ESPORTS</title><style>
+*{box-sizing:border-box}html{background:#07050d}body{margin:0;font-family:system-ui,Arial;background:#07050d;color:#fff;min-height:100dvh}
+.bg{position:fixed;inset:0;height:100lvh;pointer-events:none;background:url(eagle.jpg) center/cover;opacity:.35;z-index:-2}.shade{position:fixed;inset:0;height:100lvh;pointer-events:none;background:linear-gradient(#0008,#07050dee);z-index:-1}
+#splash{position:fixed;inset:0;display:grid;place-items:center;background:#000c;z-index:50;text-align:center;transition:.6s}
+#splash img{width:150px;border-radius:24px;box-shadow:0 0 60px #f00a;animation:slam .8s}@keyframes slam{from{transform:scale(2);opacity:0}}
+h1{letter-spacing:2px;text-shadow:0 0 24px #ffcf3f}.wrap{position:relative;z-index:1;max-width:560px;margin:auto;padding:16px 14px 110px}
+.card{background:#151022e8;border:1px solid #ffcf3f55;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 0 24px #000}
+input,textarea,select{position:relative;z-index:2;width:100%;padding:13px;margin:6px 0;border-radius:12px;border:1px solid #ffffff33;background:#0009;color:#fff;font-size:16px}
+button{padding:13px 18px;border:0;border-radius:12px;background:linear-gradient(90deg,#ffcf3f,#ff7a00);font-weight:800;cursor:pointer}
+button.ghost{background:#ffffff1a;color:#fff}.tabs{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);gap:6px;z-index:20}
+.tabs button{background:#151022f2;color:#fff;border:1px solid #ffffff2a;padding:12px 2px;font-size:12px}.tabs button.on{background:linear-gradient(90deg,#ffcf3f,#ff7a00);color:#000;box-shadow:0 0 18px #ffcf3f}
+.slot{display:inline-block;width:31%;margin:1%;padding:12px 4px;text-align:center;border-radius:12px;background:#ffffff14;border:1px solid #ffffff2a;cursor:pointer}
+.slot.booked{background:#5a1010;color:#ffb3b3}.slot.sel{background:#ffcf3f;color:#000;font-weight:800}
+.logo{width:64px;height:64px;object-fit:cover;border-radius:16px;vertical-align:middle;cursor:pointer}
+#chatBtn{position:fixed;right:14px;bottom:92px;z-index:30;border-radius:50%;width:56px;height:56px;font-size:22px}
+#chat{position:fixed;right:10px;bottom:156px;width:min(360px,94vw);height:430px;background:#120d22f5;border:1px solid #ffcf3f66;border-radius:18px;z-index:31;display:none;flex-direction:column}
+#msgs{flex:1;overflow:auto;padding:10px}.m{margin:6px;padding:9px 12px;border-radius:14px;max-width:85%}.me{margin-left:auto;background:#fff;color:#000}.ai{background:#ffe45c;color:#000}
+.row{display:flex;gap:8px}.row input{flex:1}.small{font-size:13px;opacity:.85}.gold{color:#ffcf3f}.hide{display:none}
+</style></head><body><div class="bg"></div><div class="shade"></div>
+<div id="splash"><div><img src="eagle.jpg"><h1>PGA ESPORTS</h1><p>Welcome to PGA Esports</p><p class="small">Tap for sound</p></div></div>
+<audio id="bgm" src="bermuda.mp3" loop preload="none"></audio>
+<div class="wrap">
+<header><img class="logo" id="logo" src="eagle.jpg"> <b style="font-size:24px" id="brand">PGA ESPORTS</b> <span class="small" id="who"></span></header>
+<section id="auth" class="card">
+<h2 id="authTitle">Login</h2>
+<div id="loginBox"><input id="luid" placeholder="Game UID" inputmode="numeric"><input id="lpass" type="password" placeholder="Password">
+<button onclick="login()">LOGIN</button> <button class="ghost" onclick="showSignup()">Sign Up</button>
+<p class="small">Forgot password? Open AI chat below and type "forgot password".</p></div>
+<div id="signupBox" class="hide"><input id="suid" placeholder="Game UID *"><input id="sgmail" placeholder="Gmail *"><input id="sname" placeholder="In-game Name *"><input id="sreal" placeholder="Real Name"><input id="spass" type="password" placeholder="Password *">
+<label class="small"><input type="checkbox" id="age16" style="width:auto"> I am 16+</label><br>
+<button onclick="signup()">CREATE ACCOUNT</button> <button class="ghost" onclick="showLogin()">Login</button></div>
+<p id="authMsg" class="gold"></p></section>
+<main id="app" class="hide">
+<section data-page="all"><div class="card"><h2>🏆 FREE MATCH</h2><p>BR Bermuda · 12 Slots × 4 = 48 Players<br><b>No Prize Pool · Only Practice</b></p><p id="matchTime" class="gold"></p><p id="countdown" style="font-size:20px;font-weight:800"></p><div id="slots"></div>
+<input id="team" placeholder="Team Name *"><div id="players"></div><button onclick="book()">BOOK SLOT</button><p id="bookMsg" class="gold"></p>
+<p class="small"><b>Rules:</b> Hacker not allowed · Minimum Diamond rank · Sit only on your own slot · Extra player = permanent ban · No abuse</p></div>
+<div class="card"><h3>Locked Modes 🔒</h3><p>Solo · Clash Squad · Lone Wolf · 1v1 · 2v2 · 4v4</p></div></section>
+<section data-page="live" class="hide"><div class="card"><h2>Live</h2><div id="liveBox"></div></div></section>
+<section data-page="bookings" class="hide"><div class="card"><h2>My Booking</h2><div id="myBooking"></div></div></section>
+<section data-page="upcoming" class="hide"><div class="card"><h2>Upcoming</h2><p>CS / BR / Lone Wolf — coming soon 🔒</p></div></section>
+<section data-page="account" class="hide"><div class="card"><h2>My Profile</h2><div id="profile"></div><button class="ghost" onclick="logout()">Logout</button></div></section>
+</main>
+<section id="admin" class="card hide"><h2>👑 Admin Panel</h2><div id="adminBody"></div></section>
+</div>
+<nav class="tabs hide" id="tabs">
+<button data-t="account">Account</button><button data-t="live">Live</button><button data-t="bookings">Bookings</button><button data-t="upcoming">Upcoming</button><button data-t="all" class="on">All</button></nav>
+<button id="chatBtn" onclick="toggleChat()">🤖</button>
+<div id="chat"><div style="padding:12px"><b>PGA AI Support</b></div><div id="msgs"></div>
+<div class="row" style="padding:8px"><input id="chatIn" placeholder="Type a message..." onkeydown="if(event.key==='Enter')sendChat()"><button onclick="sendChat()">Send</button></div></div>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let token=localStorage.getItem('pga_token'),account=null,selSlot=0,adminToken=localStorage.getItem('pga_admin'),forgotStep=0,forgotData={};
+async function api(p,m='GET',b,t){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json',...(t||token?{Authorization:'Bearer '+(t||token)}:{})},body:b?JSON.stringify(b):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Error');return d}
+function killSplash(){const s=$('splash');if(s){s.style.pointerEvents='none';s.style.opacity=0;setTimeout(()=>s.remove(),650)}}setTimeout(killSplash,5000);document.addEventListener('focusin',killSplash);
+$('splash').onclick=()=>{try{const u=new SpeechSynthesisUtterance('Welcome to PGA Esports');u.rate=.85;u.pitch=.4;speechSynthesis.speak(u)}catch(e){}$('bgm').volume=.25;$('bgm').play().catch(()=>{})};
+for(let i=1;i<=4;i++)$('players').innerHTML+='<div class="row"><input id="puid'+i+'" placeholder="Player '+i+' UID *"><input id="pname'+i+'" placeholder="Player '+i+' Name *"></div>';
+function showSignup(){$('loginBox').classList.add('hide');$('signupBox').classList.remove('hide');$('authTitle').textContent='Sign Up'}
+function showLogin(){$('signupBox').classList.add('hide');$('loginBox').classList.remove('hide');$('authTitle').textContent='Login'}
+async function signup(){try{const d=await api('/api/signup','POST',{uid:$('suid').value,gmail:$('sgmail').value,name:$('sname').value,realName:$('sreal').value,password:$('spass').value,age16:$('age16').checked});token=d.token;localStorage.setItem('pga_token',token);alert('Save your Recovery Code: '+d.recoveryCode);enter(d.account)}catch(e){$('authMsg').textContent=e.message}}
+async function login(){try{const d=await api('/api/login','POST',{uid:$('luid').value,password:$('lpass').value});token=d.token;localStorage.setItem('pga_token',token);enter(d.account)}catch(e){$('authMsg').textContent=e.message}}
+async function logout(){await api('/api/logout','POST',{}).catch(()=>{});localStorage.removeItem('pga_token');location.reload()}
+function enter(a){account=a;$('auth').classList.add('hide');$('app').classList.remove('hide');$('tabs').classList.remove('hide');$('who').textContent=a.name+' '+a.tag;$('profile').innerHTML='<p><b>'+esc(a.name)+'</b> '+a.tag+'<br>UID: '+esc(a.uid)+'<br>Gmail: '+esc(a.gmail)+'<br>Matches: '+a.matches+' · XP: '+a.xp+'</p>';loadMatch();loadBooking()}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');document.querySelectorAll('[data-page]').forEach(s=>s.classList.toggle('hide',s.dataset.page!==b.dataset.t));if(b.dataset.t==='bookings')loadBooking();if(b.dataset.t==='live')loadMatch()});
+let matchTimer=null;
+async function loadMatch(){const d=await api('/api/match');
+if(!d.bookingOpen||!d.matchTime){$('matchTime').textContent='Match not announced yet. Slot booking will open when admin sets the match.';$('countdown').textContent=''}
+else{$('matchTime').textContent='Match: '+new Date(d.matchTime).toLocaleString()+' · Slot booking is OPEN';const tick=()=>{const ms=new Date(d.matchTime)-Date.now();const el=$('countdown');if(!el)return;if(ms<=0){el.textContent='Match time! Room ID is in the Bookings tab for booked teams.';return}const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),sec=Math.floor(ms%60000/1000);el.textContent='⏳ Starts in '+(h?h+'h ':'')+m+'m '+sec+'s'};clearInterval(matchTimer);tick();matchTimer=setInterval(tick,1000)}
+$('slots').innerHTML='';for(let i=1;i<=12;i++){const bk=d.booked.find(x=>x.slot===i);const el=document.createElement('span');el.className='slot'+(bk?' booked':'')+(selSlot===i?' sel':'');el.textContent=bk?'Slot '+i+' BOOKED':'Slot '+i;el.onclick=()=>{if(!bk){selSlot=i;loadMatch()}};$('slots').appendChild(el)}
+$('liveBox').innerHTML=d.booked.length?d.booked.map(x=>'<p>Slot '+x.slot+': <b>'+esc(x.team)+'</b></p>').join(''):'<p>No slots booked yet</p>'}
+async function book(){try{const md=await api('/api/match');if(!md.bookingOpen)throw new Error('Slot booking is not open yet');if(!selSlot)throw new Error('Choose a slot first');const players=[1,2,3,4].map(i=>({uid:$('puid'+i).value,name:$('pname'+i).value}));const d=await api('/api/book','POST',{slot:selSlot,team:$('team').value,players});$('bookMsg').textContent='✅ Slot '+d.slot+' booked!';loadMatch();loadBooking()}catch(e){$('bookMsg').textContent=e.message}}
+async function loadBooking(){try{const d=await api('/api/my-booking');if(!d.booking){$('myBooking').innerHTML='<p>No booking yet. Book the FREE MATCH from the All tab.</p>';return}
+$('myBooking').innerHTML='<p><b>Slot '+d.booking.slot+'</b> · '+d.booking.team+'</p><div class="card"><h3>🔐 Room ID / Password</h3>'+(d.room?'<p>Room ID: <b>'+esc(d.room.roomId)+'</b><br>Password: <b>'+esc(d.room.password)+'</b></p>':'<p>Locked. It opens here 10 minutes before the match.<br><span id="timer"></span></p>')+'</div>';
+if(d.matchTime&&!d.room){const tick=()=>{const ms=new Date(d.matchTime)-10*60000-Date.now();const el=$('timer');if(!el)return;if(ms<=0){loadBooking();return}el.textContent='Opens in: '+Math.floor(ms/60000)+'m '+(Math.floor(ms/1000)%60)+'s'};tick();setInterval(tick,1000)}}catch(e){}}
+function toggleChat(){$('chat').style.display=$('chat').style.display==='flex'?'none':'flex';if(!$('msgs').children.length)addMsg('ai','Hi! I am PGA AI Support. Ask me anything about accounts, slot booking or tournaments.')}
+function addMsg(w,t){const d=document.createElement('div');d.className='m '+w;d.textContent=t;$('msgs').appendChild(d);$('msgs').scrollTop=1e9}
+async function sendChat(){const v=$('chatIn').value.trim();if(!v)return;$('chatIn').value='';addMsg('me',v);const low=v.toLowerCase();
+ if(forgotStep===1){forgotData.uid=v;forgotStep=2;return addMsg('ai','Type your Gmail')}
+ if(forgotStep===2){forgotData.gmail=v;forgotStep=3;return addMsg('ai','Type your Recovery Code (given at signup). If you do not have it, type "no"')}
+ if(forgotStep===3){forgotData.recoveryCode=(v.toLowerCase()==='no'||v==='nahi hai')?'':v;forgotStep=4;return addMsg('ai','Type your new password')}
+ if(forgotStep===4){forgotData.newPassword=v;forgotStep=0;try{const d=await api('/api/forgot','POST',forgotData);addMsg('ai',d.reply)}catch(e){addMsg('ai',e.message)}return}
+ if(low.includes('forgot')||low.includes('password bhool')){forgotStep=1;return addMsg('ai','Type your Game UID')}
+ if(/hacker|refund|cheat/.test(low)&&!/http/.test(low))return addMsg('ai','No. Proof required — send a video proof link with details. Complaints without proof are not accepted.');
+ if(low.includes('account')||low.includes('signup')||low.includes('register'))return addMsg('ai','Tap Sign Up, enter Game UID, Gmail, in-game name and password, and tick 16+. One UID can create only one account.');
+ if(low.includes('slot')||low.includes('book'))return addMsg('ai','Open FREE MATCH in the All tab, choose an empty slot, fill team name and 4 player UIDs/names, then tap BOOK SLOT.');
+ if(low.includes('room')||low.includes('id password'))return addMsg('ai','Room ID/password is shown only to the booked team in the Bookings tab, 10 minutes before the match.');
+ if(low.includes('tournament')||low.includes('match kab'))return addMsg('ai','FREE MATCH BR Bermuda is open now: 12 slots x 4 players. Match time is shown in the All tab.');
+ if(low.includes('diamond')||low.includes('rank'))return addMsg('ai','Minimum Diamond rank is required. Hackers are not allowed.');
+ try{await api('/api/support','POST',{message:v,proof:(v.match(/https?:\S+/)||[])[0]||''})}catch(e){}
+ addMsg('ai','Got it. This has been sent to admin and you will get a reply soon. Anything else?')}
+let taps=0,tapTimer;function tapAdmin(){taps++;clearTimeout(tapTimer);tapTimer=setTimeout(()=>taps=0,6000);if(taps>=5){taps=0;openAdmin()}}
+$('logo').onclick=tapAdmin;$('brand').onclick=tapAdmin;
+async function openAdmin(){$('admin').classList.remove('hide');$('admin').scrollIntoView();
+ if(adminToken)return loadAdmin();
+ const st=await api('/api/admin/status');
+ $('adminBody').innerHTML='<input id="aid" placeholder="Admin ID"><input id="apass" type="password" placeholder="Admin Password"><button onclick="adminGo('+st.configured+')">'+(st.configured?'Admin Login':'Create First Admin')+'</button><p id="amsg" class="gold"></p>'}
+async function adminGo(configured){try{const d=await api(configured?'/api/admin/login':'/api/admin/setup','POST',{adminId:$('aid').value,password:$('apass').value});adminToken=d.token;localStorage.setItem('pga_admin',adminToken);loadAdmin()}catch(e){$('amsg').textContent=e.message}}
+async function loadAdmin(){try{const s=await api('/api/admin/stats','GET',null,adminToken);const sq=await api('/api/admin/squads','GET',null,adminToken);
+$('adminBody').innerHTML='<p>Accounts: '+s.accounts+' · Bookings: '+s.bookings+' · Admins: '+s.admins+'/3 · FPS: <span id="fps">-</span></p>'
++'<h3>Booked Squads</h3>'+(sq.squads.map(x=>'<p>Slot '+x.slot+': <b>'+esc(x.team)+'</b> (Captain '+esc(x.captain)+' · '+esc(x.captainUid)+')</p>').join('')||'<p>No bookings yet</p>')
++'<h3>Match Setup</h3><p class="small">Set date and time, press OK — slot booking opens and the client timer starts.</p><input id="mtime" type="datetime-local"><label class="small"><input type="checkbox" id="fresh" checked style="width:auto"> Fresh match (clear old bookings and room)</label><br><button onclick="setMatch()">OK — Set Match & Open Booking</button> <button class="ghost" onclick="resetMatch()">Reset Match</button>'
++'<h3>Set Room</h3><p class="small">Room ID/password is shown only to booked players, 10 minutes before the match.</p><input id="rid" placeholder="Room ID"><input id="rpass" placeholder="Room Password"><button onclick="setRoom()">Save Room</button>'
++'<h3>Account History</h3><div class="row"><input id="q" placeholder="Search name / UID / Gmail"><button onclick="searchAcc()">Search</button></div><div id="accs"></div>'
++'<h3>New Admin (max 3)</h3><input id="naid" placeholder="New Admin ID"><input id="napass" type="password" placeholder="Password"><button onclick="createAdmin()">Create Admin</button>'
++'<h3>Support Tickets & Records</h3><button onclick="loadTickets()">View Tickets</button> <button onclick="loadRecords()">View Records</button><div id="adminList"></div>'
++'<p><button class="ghost" onclick="adminLogout()">Admin Logout</button></p><p id="amsg" class="gold"></p>';
+let frames=0,last=performance.now();const loop=t=>{frames++;if(t-last>=1000){const el=$('fps');if(el)el.textContent=frames;frames=0;last=t}if($('fps'))requestAnimationFrame(loop)};requestAnimationFrame(loop);
+searchAcc()}catch(e){adminToken=null;localStorage.removeItem('pga_admin');openAdmin()}}
+async function searchAcc(){const d=await api('/api/admin/accounts?q='+encodeURIComponent($('q').value),'GET',null,adminToken);
+$('accs').innerHTML=d.accounts.map(a=>'<p><b>'+a.name+'</b> '+a.tag+' · UID '+a.uid+' · '+a.gmail+' · '+a.status+'<br><button onclick="accAction('+a.id+',\'banned\')">Ban</button> <button onclick="accAction('+a.id+',\'frozen\')">Freeze</button> <button onclick="accAction('+a.id+',\'active\')">Unban</button></p>').join('')||'<p>No accounts found</p>'}
+async function accAction(id,status){await api('/api/admin/action','POST',{accountId:id,status},adminToken);searchAcc()}
+async function setMatch(){try{if(!$('mtime').value)throw new Error('Set match date and time first');await api('/api/admin/match','POST',{matchTime:new Date($('mtime').value).toISOString(),fresh:$('fresh').checked},adminToken);$('amsg').textContent='✅ Match set. Booking is open and client timer started.';loadMatch()}catch(e){$('amsg').textContent=e.message}}
+async function resetMatch(){if(!confirm('Reset match? All bookings, room and time will be cleared.'))return;await api('/api/admin/reset-match','POST',{},adminToken);$('amsg').textContent='✅ Match reset. Booking closed.';loadMatch();loadAdmin()}
+async function setRoom(){await api('/api/admin/room','POST',{roomId:$('rid').value,password:$('rpass').value},adminToken);$('amsg').textContent='✅ Room saved'}
+async function createAdmin(){try{await api('/api/admin/create','POST',{adminId:$('naid').value,password:$('napass').value},adminToken);$('amsg').textContent='✅ Admin created'}catch(e){$('amsg').textContent=e.message}}
+async function loadTickets(){const d=await api('/api/admin/tickets','GET',null,adminToken);$('adminList').innerHTML='<h4>Tickets</h4>'+(d.tickets.map(x=>'<p>#'+x.id+' '+esc(x.msg)+' '+(x.proof?esc(x.proof):'')+' · '+esc(x.status)+'</p>').join('')||'<p>No tickets</p>')+'<h4>Password Reset Requests</h4>'+(d.resets.map(x=>'<p>UID '+esc(x.uid)+' · '+esc(x.gmail)+' · '+esc(x.status)+'</p>').join('')||'<p>No requests</p>')}
+async function loadRecords(){const d=await api('/api/admin/records','GET',null,adminToken);$('adminList').innerHTML=d.records.map(x=>'<p><b>'+esc(x.title)+'</b> · '+esc(x.detail)+' · '+esc(x.created)+'</p>').join('')||'<p>No records</p>'}
+function adminLogout(){localStorage.removeItem('pga_admin');adminToken=null;$('admin').classList.add('hide')}
+setInterval(()=>{if(account)loadMatch().catch(()=>{})},20000);
+if(token)api('/api/me').then(d=>enter(d.account)).catch(()=>{localStorage.removeItem('pga_token')});
+</script></body></html>

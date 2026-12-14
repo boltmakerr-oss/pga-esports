@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: pga-esports
+    runtime: node
+    plan: free
+    buildCommand: echo "no build needed"
+    startCommand: node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DB_PATH
+        value: /tmp/pga.db
