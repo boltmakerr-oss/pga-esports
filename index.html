@@ -1983,15 +1983,15 @@ function levelOf(xp){return Math.floor(Math.sqrt((xp||0)/100))+1}
 function xpForLevel(l){return (l-1)*(l-1)*100}
 function banInfo(u){
   if(!u||!u.ban)return null;
-  if(u.ban.type==="perm")return {type:"perm",text:"This account is PERMANENTLY BANNED. It will not open."};
-  if(u.ban.type==="freeze")return {type:"freeze",text:"This account is FROZEN — it opens only when the admin unbans it."};
+  if(u.ban.type==="perm")return {type:"perm",text:"Your account is banned permanently."+(u.ban.reason?" Reason: "+u.ban.reason:"")+" You cannot log in or create a new account with this UID or Gmail."};
+  if(u.ban.type==="freeze")return {type:"freeze",text:"Your account is banned (frozen by admin)."+(u.ban.reason?" Reason: "+u.ban.reason:"")+" You cannot log in or create a new account with this UID or Gmail until the admin removes the ban."};
   if(u.ban.until&&u.ban.until>Date.now()){
     var leftMs=u.ban.until-Date.now(),ld=Math.floor(leftMs/86400000),
         lh=Math.floor(leftMs/3600000)%24,lm=Math.floor(leftMs/60000)%60;
     return {type:"temp",until:u.ban.until,
-      text:"This account is TEMPORARILY BANNED — "+ld+" din "+lh+" ghante "+lm+
-      " minute bache hain. Ban khatam: "+new Date(u.ban.until).toLocaleString("en-IN")+
-      ". Tab tak account band rahega."};
+      text:"Your account is banned."+(u.ban.reason?" Reason: "+u.ban.reason:"")+" Ban timer: "+ld+" days "+lh+" hours "+lm+
+      " minutes left (until "+new Date(u.ban.until).toLocaleString("en-IN")+
+      "). You cannot log in or create a new account with this UID or Gmail until the ban ends."};
   }
   u.ban=null;save("pga_users",users);return null;
 }
@@ -2114,7 +2114,7 @@ function setSelectedMatch(id){
 })();
 function me(){if(sessionEmail==null)return null;
   for(var i=0;i<users.length;i++)if(String(users[i].uid)===String(sessionEmail))return users[i];return null}
-function userByUid(uid){for(var i=0;i<users.length;i++)if(String(users[i].uid)===String(uid))return users[i];return null}
+function normUidF(x){return String(x||"").replace(/\D/g,"")} function normGmailF(x){var g=String(x||"").trim().toLowerCase();var m=g.match(/^([^@]+)@(gmail\.com|googlemail\.com)$/);if(m)g=m[1].split("+")[0].replace(/\./g,"")+"@gmail.com";return g} function userByUid(uid){uid=normUidF(uid);for(var i=0;i<users.length;i++)if(normUidF(users[i].uid)===uid)return users[i];return null}
 function userByGmail(gmail){gmail=String(gmail||"").trim().toLowerCase();if(!gmail)return null;
   for(var i=0;i<users.length;i++)if(users[i].gmail&&String(users[i].gmail).trim().toLowerCase()===gmail)return users[i];return null}
 var loginStampedUid=null;
@@ -4194,7 +4194,7 @@ document.addEventListener("click",function(e){
   var proofEl=document.querySelector('[data-ban-proof="'+uid+'"]');
   var proofFile=proofEl&&proofEl.files?proofEl.files[0]:null;
   function applyBan(proof){
-    var ban={type:type,at:Date.now(),reason:reason||"Rules todne par admin ne ban kiya hai."};
+    var ban={type:type,at:Date.now(),reason:reason||"You broke the tournament rules."};
     if(proof)Object.assign(ban,proof);
     if(type==="temp"){
       var daysEl=document.querySelector('[data-ban-days="'+uid+'"]');
@@ -5530,7 +5530,7 @@ function fmtBanLeft(ms){
   var d=Math.floor(ms/86400000),h=Math.floor(ms/3600000)%24,
       m=Math.floor(ms/60000)%60,sec=Math.floor(ms/1000)%60;
   function p(n){return (n<10?"0":"")+n}
-  return d+" din  "+p(h)+":"+p(m)+":"+p(sec);
+  return d+" days  "+p(h)+":"+p(m)+":"+p(sec);
 }
 function paintBanTimer(){
   var box=$("#banTimerBox"),t=$("#banTimer");
@@ -5559,12 +5559,12 @@ window.showBanScreen=function(u){
   if(st.type==="perm"){
     title.textContent="🚫 ACCOUNT BANNED";
     text.textContent="Admin ne tumhara account PERMANENTLY BAN kar diya hai. "+
-      "Ye account ab nahi khulega.";
+      "Your account is banned permanently. You cannot log in or create a new account with this UID or Gmail.";
     until.textContent="UID "+u.uid+" · "+(u.ign||u.name||"");
   }else if(st.type==="freeze"){
     title.textContent="🧊 ACCOUNT FROZEN";
     text.textContent="Admin ne tumhara account FREEZE kar diya hai. "+
-      "Admin unban karega tabhi account khulega.";
+      "Your account is banned. It will open only when the admin removes the ban.";
     until.textContent="UID "+u.uid+" · "+(u.ign||u.name||"");
   }else{
     title.textContent="🚫 ACCOUNT BANNED";

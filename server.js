@@ -54,7 +54,7 @@ const TURSO_SCHEMA=[
 `CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
 `CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT,room_qr TEXT)`,
 `ALTER TABLE admins ADD COLUMN name TEXT`,`ALTER TABLE admins ADD COLUMN last_login TEXT`,`ALTER TABLE matches ADD COLUMN room_qr TEXT`,`ALTER TABLE tickets ADD COLUMN uid TEXT`,`ALTER TABLE tickets ADD COLUMN ign TEXT`,`ALTER TABLE tickets ADD COLUMN admin_reply TEXT`,`ALTER TABLE tickets ADD COLUMN replied_at TEXT`,`ALTER TABLE tickets ADD COLUMN reply_by TEXT`,
-`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
+`CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_uid ON accounts(uid)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_gmail ON accounts(gmail)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id)`];
 const encVal=v=>v==null?{type:'null'}:typeof v==='number'?(Number.isInteger(v)?{type:'integer',value:String(v)}:{type:'float',value:v}):typeof v==='bigint'?{type:'integer',value:String(v)}:{type:'text',value:String(v)};
 const decVal=v=>!v||v.type==='null'?null:v.type==='integer'||v.type==='float'?Number(v.value):v.value;
@@ -133,6 +133,7 @@ async function initDb(){
   }catch(e){console.error('Turso init fail, local DB se chal raha hai:',e.message)}
  }else console.log('TURSO env nahi hai: local SQLite mode (redeploy par data ud sakta hai)');
  journalOn=true;
+ dedupeAccounts();
  seedOwnerAdmin();
  seedMatch();
 }
@@ -143,6 +144,48 @@ const hash=p=>{const s=crypto.randomBytes(16).toString('hex');return s+':'+crypt
 const verify=(p,h)=>{if(!h||!h.includes(':'))return false;const[s,x]=h.split(':');return crypto.timingSafeEqual(Buffer.from(x,'hex'),crypto.scryptSync(p,s,64))};
 const tok=()=>crypto.randomBytes(32).toString('hex');
 const now=()=>new Date().toISOString();
+/* Ek UID + ek Gmail = sirf EK account. UID digits-only, Gmail canonical
+   (dots/+tag/case/spaces se duplicate nahi banega). */
+const normUid=x=>String(x||'').replace(/\D/g,'');
+const normGmail=x=>{let g=String(x||'').trim().toLowerCase();const m=g.match(/^([^@]+)@(gmail\.com|googlemail\.com)$/);
+ if(m)g=m[1].split('+')[0].replace(/\./g,'')+'@gmail.com';return g};
+function banMessage(a){
+ const reason=(a&&a.ban_reason)||'You broke the tournament rules.';
+ if(a&&a.ban_type==='perm')return 'Your account is banned permanently. Reason: '+reason+' You cannot log in or create a new account with this UID or Gmail.';
+ if(a&&a.ban_type==='freeze')return 'Your account is banned (frozen by admin). Reason: '+reason+' You cannot log in or create a new account with this UID or Gmail until the admin removes the ban.';
+ const ms=a&&a.ban_until?Math.max(0,new Date(a.ban_until).getTime()-Date.now()):0;
+ const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),mn=Math.floor(ms%3600000/60000);
+ return 'Your account is banned. Reason: '+reason+' Ban timer: '+d+' days '+h+' hours '+mn+' minutes left'+(a&&a.ban_until?' (until '+new Date(a.ban_until).toLocaleString('en-IN')+')':'')+'. You cannot log in or create a new account with this UID or Gmail until the ban ends.'}
+/* Purane duplicate accounts merge: banned wala record jeetega, baki delete.
+   Fir unique index database level par duplicate rokega. */
+function dedupeAccounts(){
+ try{
+  const rows=db.prepare('SELECT * FROM accounts ORDER BY id').all();
+  const parent=new Map(rows.map(r=>[r.id,r.id]));
+  const find=x=>{while(parent.get(x)!==x){parent.set(x,parent.get(parent.get(x)));x=parent.get(x)}return x};
+  const union=(a,b)=>{a=find(a);b=find(b);if(a!==b)parent.set(b,a)};
+  const byUid={},byGmail={};
+  for(const r of rows){const u=normUid(r.uid),g=normGmail(r.gmail);
+   if(u){if(byUid[u])union(byUid[u],r.id);else byUid[u]=r.id}
+   if(g){if(byGmail[g])union(byGmail[g],r.id);else byGmail[g]=r.id}}
+  const groups={};for(const r of rows){const k=find(r.id);(groups[k]=groups[k]||[]).push(r)}
+  const rank=r=>r.ban_type==='perm'?0:r.status!=='active'?1:r.ban_type?2:3;
+  for(const g of Object.values(groups)){
+   g.sort((a,b)=>rank(a)-rank(b)||a.id-b.id);const keep=g[0];
+   for(const dup of g.slice(1)){
+    try{db.prepare('UPDATE OR IGNORE bookings SET captain_id=? WHERE captain_id=?').run(keep.id,dup.id)}catch(e){}
+    db.prepare('DELETE FROM bookings WHERE captain_id=?').run(dup.id);
+    db.prepare('DELETE FROM sessions WHERE account_id=?').run(dup.id);
+    db.prepare('UPDATE tickets SET account_id=? WHERE account_id=?').run(keep.id,dup.id);
+    db.prepare('UPDATE proofs SET account_id=? WHERE account_id=?').run(keep.id,dup.id);
+    db.prepare('DELETE FROM accounts WHERE id=?').run(dup.id);
+    console.log('Duplicate account merged: #'+dup.id+' -> #'+keep.id+' (UID '+keep.uid+')');}
+   const u=normUid(keep.uid),gm=normGmail(keep.gmail);
+   if(u&&u!==keep.uid)db.prepare('UPDATE accounts SET uid=? WHERE id=?').run(u,keep.id);
+   if(gm&&gm!==keep.gmail)db.prepare('UPDATE accounts SET gmail=? WHERE id=?').run(gm,keep.id);}
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_uid ON accounts(uid);CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_gmail ON accounts(gmail);');
+ }catch(e){console.error('dedupeAccounts',e)}}
+
 /* Main owner admin: UID fixed, password sirf scrypt hash me seed hai (plain kahin nahi).
    Env PGA_OWNER_PASSWORD set ho to wahi password hash update ho jata hai. */
 const OWNER_ADMIN_ID='PGA-OWNER-01';
@@ -228,36 +271,32 @@ const server=http.createServer(async(req,res)=>{
   const b=req.method==='POST'?await body(req):{};
   if(b.__tooBig)return send(res,413,{error:'Proof file is too large. Send a smaller photo/clip.'});
   if(!['/api/signup','/api/login','/api/logout','/api/me','/api/matches','/api/match','/api/forgot'].includes(p)&&!p.startsWith('/api/admin/')){
-    const ba=auth(req);if(ba&&ba.status!=='active')return send(res,403,{error:'Your account is banned.',account:pub(ba)});}
+    const ba=auth(req);if(ba&&ba.status!=='active')return send(res,403,{error:banMessage(ba),banned:true,account:pub(ba)});}
   if(p==='/api/signup'&&req.method==='POST'){
-   const{uid,gmail,name,realName,password,age16}=b;
+   const name=b.name,realName=b.realName,password=b.password,age16=b.age16;
+   const uid=normUid(b.uid),gmail=normGmail(b.gmail);
    if(!uid||!gmail||!name||!password)return send(res,400,{error:'UID, Gmail, name and password are required'});
    if(age16===false)return send(res,400,{error:'Please confirm you are 16+'});
-   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(gmail)))return send(res,400,{error:'Enter a valid Gmail address'});
-   const dupUid=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(uid)));
-   if(dupUid)return send(res,409,{error:dupUid.status!=='active'?'🚫 This account is BANNED — naya account nahi banega. Login karke ban reason + timer dekho.':'This UID is already registered. Please log in.',account:dupUid.status!=='active'?pub(dupUid):undefined});
-   const dupGmail=expireBan(db.prepare('SELECT * FROM accounts WHERE gmail=?').get(String(gmail).toLowerCase()));
-   if(dupGmail)return send(res,409,{error:dupGmail.status!=='active'?'🚫 This account is BANNED — naya account nahi banega. Login karke ban reason + timer dekho.':'This Gmail is already registered. Please log in.',account:dupGmail.status!=='active'?pub(dupGmail):undefined});
+   if(!/^\d{4,20}$/.test(uid))return send(res,400,{error:'Enter a valid numeric Free Fire UID'});
+   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(gmail))return send(res,400,{error:'Enter a valid Gmail address'});
+   const dupUid=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid));
+   if(dupUid)return send(res,409,{error:dupUid.status!=='active'?banMessage(dupUid):'This UID is already registered. One UID can have only one account. Please log in instead.',banned:dupUid.status!=='active',account:dupUid.status!=='active'?pub(dupUid):undefined});
+   const dupGmail=expireBan(db.prepare('SELECT * FROM accounts WHERE gmail=?').get(gmail));
+   if(dupGmail)return send(res,409,{error:dupGmail.status!=='active'?banMessage(dupGmail):'This Gmail is already registered. One Gmail can have only one account. Please log in instead.',banned:dupGmail.status!=='active',account:dupGmail.status!=='active'?pub(dupGmail):undefined});
    const recovery='PGA-'+crypto.randomBytes(4).toString('hex').toUpperCase();
-   const r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created) VALUES(?,?,?,?,?,?,?)').run(String(uid),String(gmail).toLowerCase(),name,realName||'',hash(password),hash(recovery),now());
+   let r;
+   try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created) VALUES(?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',hash(password),hash(recovery),now());}
+   catch(e){if(/UNIQUE/i.test(e.message))return send(res,409,{error:'This UID or Gmail is already registered. One UID and one Gmail can have only one account. Please log in instead.'});throw e}
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('New player registered: '+name+' (UID '+uid+')',now());
    return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid)),recoveryCode:recovery});
   }
   if(p==='/api/login'&&req.method==='POST'){
    if(rate('login:'+b.uid))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
-   const idf=String(b.uid||b.gmail||'').trim();
-   let a=db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=?').get(idf,idf.toLowerCase());
-   if(!a||!verify(b.password||'',a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong UID/Gmail or password'})}
-   if(a.ban_type==='temp'&&a.ban_until&&new Date(a.ban_until)<new Date()){db.prepare("UPDATE accounts SET status='active',ban_type=NULL,ban_until=NULL WHERE id=?").run(a.id);a=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id)}
-   a=expireBan(a);if(a.status!=='active'){
-     const reason=a.ban_reason||'Rules todne par admin ne ban kiya hai.';
-     let msg;
-     if(a.ban_type==='perm')msg='🚫 This account is permanently banned. Reason: '+reason+' Ye account nahi khulega.';
-     else if(a.ban_type==='freeze')msg='🚫 This account is frozen by admin. Reason: '+reason;
-     else{const ms=a.ban_until?new Date(a.ban_until).getTime()-Date.now():0;
-       const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),mn=Math.floor(ms%3600000/60000);
-       msg='🚫 This account is banned temporarily. Reason: '+reason+' ⏳ Ban timer: '+d+' din '+h+' ghante '+mn+' minute bache hain ('+new Date(a.ban_until).toLocaleString('en-IN')+' tak).';}
-     return send(res,403,{error:msg,banned:true,account:pub(a)});}
+   const raw=String(b.uid||b.gmail||'').trim();
+   const idf=raw.includes('@')?normGmail(raw):normUid(raw);
+   let a=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=?').get(idf,idf));
+   if(a&&a.status!=='active')return send(res,403,{error:banMessage(a),banned:true,account:pub(a)});
+   if(!a||!verify(b.password||'',a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong UID/Gmail or password. If you already registered, log in with the same UID/Gmail — do not sign up again.'})}
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,a.id,now());
    return send(res,200,{token:t,account:pub(a)});
@@ -332,7 +371,7 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{uid:String(a.uid),tickets:rows.map(t=>({id:t.id,uid:t.uid||String(a.uid),ign:t.ign||a.name,message:t.msg,status:t.status,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||''}))});
   }
   if(p==='/api/forgot'&&req.method==='POST'){
-   const a=b.gmail?db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(String(b.uid||''),String(b.gmail).toLowerCase()):db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(b.uid||''));
+   const a=b.gmail?db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(normUid(b.uid),normGmail(b.gmail)):db.prepare('SELECT * FROM accounts WHERE uid=?').get(normUid(b.uid));
    if(!a)return send(res,404,{error:'Account not found. Check UID/Gmail.'});
    if(b.recoveryCode&&verify(b.recoveryCode,a.recovery)&&b.newPassword){
      db.prepare('UPDATE accounts SET pass=? WHERE id=?').run(hash(b.newPassword),a.id);
@@ -383,9 +422,10 @@ const server=http.createServer(async(req,res)=>{
      db.prepare('DELETE FROM admins WHERE id=?').run(target.id);
      return send(res,200,{ok:true,removed:pubAdmin(target),count:db.prepare('SELECT COUNT(*) c FROM admins').get().c,max:MAX_ADMINS})}
    if(p==='/api/admin/accounts'){
-     const q='%'+(u.searchParams.get('q')||'')+'%';
-     const rows=db.prepare('SELECT * FROM accounts WHERE name LIKE ? OR uid LIKE ? OR gmail LIKE ? ORDER BY id DESC').all(q,q,q);
-     return send(res,200,{accounts:rows.map(pub),total:rows.length});
+     const rawQ=String(u.searchParams.get('q')||'').trim();
+     const q='%'+rawQ+'%',qd='%'+normUid(rawQ)+'%',qg='%'+normGmail(rawQ)+'%';
+     const rows=db.prepare('SELECT * FROM accounts WHERE name LIKE ? OR real_name LIKE ? OR uid LIKE ? OR uid LIKE ? OR gmail LIKE ? OR gmail LIKE ? ORDER BY id DESC').all(q,q,q,qd,q,qg);
+     return send(res,200,{accounts:rows.map(r=>pub(expireBan(r))),total:rows.length});
    }
    if(p==='/api/admin/action'&&req.method==='POST'){
      const map={perm:'banned',banned:'banned',freeze:'frozen',frozen:'frozen',temp:'banned',active:'active'};
@@ -397,7 +437,7 @@ const server=http.createServer(async(req,res)=>{
        if(proof.proofData&&String(proof.proofData).length>14000000)return send(res,413,{error:'Ban proof file is too large.'});}
      if(map[b.status]==='active')db.prepare('UPDATE accounts SET status=?,ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_proof=NULL,ban_at=NULL WHERE id=?').run(map[b.status],b.accountId);
      else db.prepare('UPDATE accounts SET status=?,ban_type=?,ban_until=?,ban_reason=?,ban_proof=?,ban_at=? WHERE id=?')
-       .run(map[b.status],type,until,String(b.reason||'Rules todne par admin ne ban kiya hai.').slice(0,160),proof?JSON.stringify(proof):null,now(),b.accountId);
+       .run(map[b.status],type,until,String(b.reason||'You broke the tournament rules.').slice(0,160),proof?JSON.stringify(proof):null,now(),b.accountId);
      /* session rakho: client 3s poll me turant ban screen+logout dekhega; server guard banned actions block karta hai */
      db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('Admin action: account #'+b.accountId+' -> '+(type||'unbanned'),now());
      return send(res,200,{ok:true,status:map[b.status],banType:type,until});
