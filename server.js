@@ -699,7 +699,7 @@ const server=http.createServer(async(req,res)=>{
      if(replyProof&&!/^data:(image|video)\//.test(replyProof))return send(res,400,{error:'Send a photo/video file.'});
      if(replyProof.length>14000000)return send(res,413,{error:'Photo is too large. Send a smaller photo.'});
      if(!uid)return send(res,400,{error:'Enter the player UID.'});
-     if(!message&&replyProof)message='📎 Admin ne photo bheja';
+     if(!message&&replyProof)message='📎 Admin ne photo/video bheja';
      if(!message)return send(res,400,{error:'Write a message first.'});
      const acc=db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
      if(!acc)return send(res,404,{error:'This UID is not registered on the server. Only a registered UID can receive admin messages.'});
@@ -718,7 +718,7 @@ const server=http.createServer(async(req,res)=>{
      const replyProof=String(b.proofData||b.replyProof||'');
      if(replyProof&&!/^data:(image|video)\//.test(replyProof))return send(res,400,{error:'Send a photo/video file.'});
      if(replyProof.length>14000000)return send(res,413,{error:'Photo is too large. Send a smaller photo.'});
-     if(!reply&&replyProof)reply='📎 Admin ne photo bheja';
+     if(!reply&&replyProof)reply='📎 Admin ne photo/video bheja';
      if(!reply)return send(res,400,{error:'Reply likho'});
      db.prepare("UPDATE tickets SET admin_reply=?,replied_at=?,reply_by=?,status='replied',reply_proof=? WHERE id=?")
        .run(reply,now(),adm.admin_id,replyProof,t.id);

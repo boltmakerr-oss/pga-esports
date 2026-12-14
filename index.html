@@ -2883,7 +2883,7 @@ body{top:0!important}
       <div class="admin-box goldbox">
         <h3>🤖 AI ASSISTANT BOARD — DATABASE CHECK</h3>
         <p style="color:var(--muted);font-weight:700;margin:0 0 14px">Custom room ke <b style="color:var(--gold)">4-6 screenshot ek saath</b> upload karo — AI sirf <b style="color:var(--green)">player naam / UID</b> padhega, baaki sab ignore. <b style="color:var(--gold)">Stylish / similar naam chalega</b> (Ravan stylish, Ravan7, Ravan1 — main part match = sahi). Har <b style="color:var(--green)">slot wise ✅ tick / ❌ galat</b> milega. Galat pic lag jaye to <b>✕ Cut</b> karke <b>🔄 Replace</b> kar do. Profile pic bhejo to naam + UID dono pakdega, UID na ho to sirf naam se check hoga.</p>
-        <label class="proof-btn">📸 ROOM SCREENSHOT UPLOAD KARO (4-6 PIC)
+        <label class="proof-btn">📸 ROOM SCREENSHOT UPLOAD KARO (MAX 6 PIC)
           <input type="file" id="aiShotFile" accept="image/*" multiple class="hidden"></label>
         <div id="aiShotPreview" style="margin-top:12px"></div>
         <div class="field" style="margin-top:14px"><label>Player Naam / IGN / UID paste karo (ek line me ek naam, ya comma se alag)</label>
@@ -2900,8 +2900,8 @@ body{top:0!important}
         <div class="field"><label>1) Unregistered banda ka naam *</label><input id="kickName" placeholder="e.g. UnknownPlayer123" autocomplete="off"></div>
         <div class="field"><label>2) Us bande ka ID / UID (optional)</label><input id="kickUid" inputmode="numeric" placeholder="ID ho to likho, na ho to khali chhodo" autocomplete="off"></div>
         <div class="field"><label>3) Captain ka registered ID — PGAID / UID / IGN</label><input id="kickCaptain" placeholder="PGAID #10001 / UID / Captain IGN" autocomplete="off"></div>
-        <label class="proof-btn">📸 KICK SCREENSHOT LAGAO (PROOF)
-          <input type="file" id="kickShotFile" accept="image/*" class="hidden"></label>
+        <label class="proof-btn">📸 KICK SCREENSHOT LAGAO — MAX 6 PIC (NAAM AUTO DETECT)
+          <input type="file" id="kickShotFile" accept="image/*" multiple class="hidden"></label>
         <div id="kickShotPreview" class="hidden" style="margin-top:11px"></div>
         <div class="err" id="kickErr"></div><div class="okmsg" id="kickOk"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
@@ -9723,6 +9723,12 @@ function addRoomShotFiles(files){
   var list=Array.prototype.slice.call(files||[])
     .filter(function(f){return /^image\//.test(f.type)});
   if(!list.length)return;
+  var roomLeft=Math.max(0,6-roomShots.length);
+  if(!roomLeft){if(typeof toast==="function")toast("⚠️ Max 6 screenshot lag chuke hain — pehle ✕ Cut karke jagah banao");return}
+  if(list.length>roomLeft){
+    if(typeof toast==="function")toast("⚠️ Ek baar me max 6 screenshot — pehle "+roomLeft+" pic lagayi");
+    list=list.slice(0,roomLeft);
+  }
   var queue=Promise.resolve();
   list.forEach(function(file){
     var shot={id:++roomShotSeq,file:file,fileName:file.name,
@@ -10122,7 +10128,9 @@ window.renderKickList=function(){
       '<div class="kv"><span>Kick time</span><b>'+esc(fmtTime(k.at))+'</b></div>'+
       (cap?'<div style="font-weight:900;margin-top:8px;color:'+(capBan?"#ff8296":"var(--green)")+'">'+
         esc(banStatusLine(cap).split("\n")[0])+'</div>':"")+
-      (k.screenshot?'<img class="kick-shot" src="'+k.screenshot+'" alt="Kick screenshot proof">':
+      ((k.screenshots&&k.screenshots.length)?k.screenshots.map(function(src,si){
+          return '<img class="kick-shot" src="'+src+'" alt="Kick screenshot proof '+(si+1)+'">'}).join(""):
+        k.screenshot?'<img class="kick-shot" src="'+k.screenshot+'" alt="Kick screenshot proof">':
         '<div style="color:var(--muted);font-weight:800;margin-top:8px">📸 Screenshot attached nahi hai.</div>')+
       '<div class="kick-actions">'+
       (cap&&!capBan?'<button class="btn btn-red btn-sm" data-kick-ban="'+k.id+'" type="button">🧊 Captain FREEZE Karo</button>':"")+
@@ -10158,6 +10166,7 @@ function saveKickRecord(banCaptain){
       captainPgaSeq:cap?(cap.pgaSeq||String(cap.pgaid||"").replace(/\D/g,"")):"",
       reason:reason,
       screenshot:pendingKickShot?pendingKickShot.proofData:"",
+      screenshots:(window.__pgaKickShots||[]).map(function(x){return x.proofData}),
       captainBanned:!!banCaptain,bannedAt:banCaptain?Date.now():0};
     var list=loadKicks();list.unshift(rec);saveKicks(list);
     renderKickList();
@@ -10168,7 +10177,7 @@ function saveKickRecord(banCaptain){
     toast(banCaptain?"🧊 Captain FREEZE ho gaya — "+rec.captainIgn:"🚪 Kick record save ho gaya");
     ["kickName","kickUid","kickCaptain"]
       .forEach(function(id){document.getElementById(id).value=""});
-    pendingKickShot=null;renderKickShotPreview();
+    pendingKickShot=null;if(window.__pgaKickShots)window.__pgaKickShots=[];if(window.__pgaKickNames)window.__pgaKickNames=[];renderKickShotPreview();
   }
   if(!banCaptain){finish(kickFormCaptain());return}
   /* FREEZE server par pakka — pehle local-only tha, isliye captain freeze
@@ -12761,8 +12770,10 @@ window.renderSupportBoard=function(){
        (t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>':"")+
        (t.adminReply?'<div class="support-msg admin"><b style="color:#ffe082">👑 Admin</b>\n'+esc(t.adminReply)+'</div>':"")+
        (t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
-       '<div style="display:flex;gap:8px;margin-top:8px"><input data-support-reply="'+t.id+'" placeholder="Reply likho…" style="flex:1">'+
-       '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div></div>';
+       '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input data-support-reply="'+t.id+'" placeholder="Reply likho… (photo ke saath bhi)" style="flex:1;min-width:180px">'+
+       '<label class="btn btn-cyan btn-sm" style="cursor:pointer">📎 Photo/Video<input type="file" data-support-board-file="'+t.id+'" accept="image/*,video/*" class="hidden"></label>'+
+       '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div>'+
+       '<div data-support-board-chip="'+t.id+'" style="font-weight:800;color:var(--gold);margin-top:6px"></div></div>';
    }).join(""):'<p style="color:var(--muted);font-weight:700">Abhi koi support message nahi aaya.</p>');
 };
 (function(){
@@ -12780,7 +12791,9 @@ function adminMessageToUid(uid,text,okEl,errEl,fileEl){
   var file=(fileEl&&fileEl.files&&fileEl.files[0])||
     (document.getElementById("supportPhoto")&&document.getElementById("supportPhoto").files[0]);
   var proofP=file?(typeof fileToProof==="function"?fileToProof(file):Promise.resolve(null)):Promise.resolve(null);
-  return proofP.then(function(proof){
+  return proofP.catch(function(er){
+    if(errEl)errEl.textContent="⚠️ "+er.message;toast("⚠️ "+er.message);throw er;
+  }).then(function(proof){
   return api("/api/admin/message","POST",{uid:String(uid||"").replace(/\D/g,""),message:text,
     proofData:(proof&&proof.proofData)||""},true)
   return api("/api/admin/message","POST",{uid:String(uid||"").replace(/\D/g,""),message:text},true)
@@ -12801,7 +12814,7 @@ document.addEventListener("click",function(e){
     var err=$("#supportErr"),ok=$("#supportOk");
     if(err)err.textContent="";if(ok)ok.textContent="";
     if(!/^\d{4,20}$/.test(uid)){if(err)err.textContent="⚠️ Enter a valid player UID.";return}
-    if(!text){if(err)err.textContent="⚠️ Write a message first.";return}
+    if(!text&&!($("#supportPhoto")&&$("#supportPhoto").files&&$("#supportPhoto").files[0])){if(err)err.textContent="⚠️ Message likho ya photo/video lagao — dono saath bhi bhej sakte ho.";return}
     adminMessageToUid(uid,text,ok,err).then(function(){
       if($("#supportText"))$("#supportText").value="";if($("#supportPhoto"))$("#supportPhoto").value="";
       if(window.renderAdminSupport)renderAdminSupport();
@@ -12829,12 +12842,20 @@ document.addEventListener("click",function(e){
   var id=btn.dataset.supportSend;
   var inp=document.querySelector('[data-support-reply="'+id+'"]');
   var reply=inp?inp.value.trim():"";
-  if(!reply){toast("⚠️ Reply likho");return}
-  api("/api/admin/tickets/reply","POST",{id:parseInt(id,10),reply:reply},true)
-  .then(function(r){
-    toast("💬 Reply bhej diya — UID "+(r.uid||"")+" ki chat me pahunch jayega");
+  var fileEl=document.querySelector('[data-support-board-file="'+id+'"]');
+  var file=fileEl&&fileEl.files?fileEl.files[0]:null;
+  if(!reply&&!file){toast("⚠️ Reply likho ya photo/video lagao");return}
+  btn.disabled=true;
+  (file&&window.__pgaMediaData?window.__pgaMediaData(file):Promise.resolve(""))
+  .then(function(data){
+    return api("/api/admin/tickets/reply","POST",
+      {id:parseInt(id,10),reply:reply,proofData:data||""},true);
+  }).then(function(r){
+    toast("💬 Reply bhej diya"+(file?" — text + photo/video saath me":"")+" — UID "+(r.uid||"")+" ki chat me pahunch jayega");
+    if(inp)inp.value="";if(fileEl)fileEl.value="";
     return window.__pgaAdminSync();
-  }).catch(function(er){toast("⚠️ "+er.message)});
+  }).catch(function(er){toast("⚠️ Send nahi hua: "+er.message+" — text/photo wahi hai, dobara Reply dabao")})
+  .then(function(){btn.disabled=false});
 },true);
 window.renderAdminSupport=function(){
   var box=$("#adSupport");if(!box||!adminUnlocked)return;
@@ -13769,6 +13790,437 @@ window.__pgaRefreshThread=function(force){
 setInterval(function(){
  if(!document.hidden&&document.getElementById('pgaThread'))window.__pgaRefreshThread(false);
 },1200);
+})();
+</script>
+<script id="pga-attach-fix">
+/* ===== CHAT PHOTO/VIDEO + TEXT SAATH + ROOM BLACKLIST 6 SCREENSHOT =====
+   Abdullah order 2026-12-15:
+   - Chat me photo/video choose karke text ke saath EK hi message me
+     jayega (admin PGA Chats + player PGA Chats). Photo compress hokar
+     jati hai taaki badi phone photo par send fail na ho (pehle raw
+     photo jaati thi, isliye text+photo saath me atak jata tha).
+     Video max 10MB, bada ho to saaf error, text/photo gayab nahi hoga.
+   - Room Kick / blacklist: ek baar me MAX 6 screenshot attach honge,
+     naam auto detect (OCR) — naam mandatory, UID optional. Detect
+     naam chip par tap karke ya auto (unregistered wala) kick form me
+     bhar jayega; booked squad mile to captain ID bhi auto. Phir
+     bas 🧊 Kick + Captain FREEZE dabana hai. */
+(function(){'use strict';
+function tok(){return localStorage.getItem('pga_api_token')||''}
+function atok(){return localStorage.getItem('pga_admin_token')||''}
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(t){if(window.__pgaToast)return __pgaToast(t);if(typeof window.toast==='function')return window.toast(t)}
+function apiPost(p,body,admin){
+ var h={'Content-Type':'application/json'};var t=admin?atok():tok();
+ if(t)h.Authorization='Bearer '+t;
+ return fetch(p,{method:'POST',headers:h,body:JSON.stringify(body)})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){
+   if(!r.ok)throw new Error(j.error||'Server error');return j})});
+}
+/* photo compress (max 1280px JPEG) / video max 10MB — text ke saath jayega */
+window.__pgaMediaData=function(file){
+ return new Promise(function(resolve,reject){
+  if(!file)return resolve('');
+  if(/^image\//.test(file.type)){
+   var img=new Image(),url=URL.createObjectURL(file);
+   img.onload=function(){
+    try{
+     function make(maxW,q){
+      var scale=Math.min(1,maxW/Math.max(img.width||maxW,img.height||maxW));
+      var cv=document.createElement('canvas');
+      cv.width=Math.max(1,Math.round((img.width||maxW)*scale));
+      cv.height=Math.max(1,Math.round((img.height||maxW)*scale));
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      return cv.toDataURL('image/jpeg',q);
+     }
+     var data=make(1280,0.82);
+     if(data.length>3500000)data=make(900,0.7);
+     URL.revokeObjectURL(url);
+     if(data&&data.length>100)resolve(data);
+     else reject(new Error('Photo read nahi hui — dusri photo lagao'));
+    }catch(e){URL.revokeObjectURL(url);reject(new Error('Photo read nahi hui — dusri photo lagao'))}
+   };
+   img.onerror=function(){URL.revokeObjectURL(url);reject(new Error('Photo read nahi hui — dusri photo lagao'))};
+   img.src=url;
+  }else if(/^video\//.test(file.type)){
+   if(file.size>10000000)return reject(new Error('Video 10MB se bada hai — chhota clip bhejo (text saath me jayega)'));
+   var r=new FileReader();
+   r.onload=function(){resolve(r.result)};
+   r.onerror=function(){reject(new Error('Video read nahi hua — dobara lagao'))};
+   r.readAsDataURL(file);
+  }else reject(new Error('Sirf photo ya video chalega'));
+ });
+};
+function mediaHTML(data){
+ if(!data)return'';
+ if(/^data:image\//.test(data))return '<img src="'+data+'" alt="Chat photo">';
+ if(/^data:video\//.test(data))return '<video controls playsinline src="'+data+'"></video>';
+ return '';
+}
+function quoteHTML(q){
+ return (q&&q.text)?'<div class="pga-quotebox">↩ <b>'+esc(q.who||'')+'</b><br>'+esc(q.text)+'</div>':'';
+}
+/* choose ki hui file ka chip (naam + ✕ hatao) — send se pehle dikhega */
+function paintChip(input){
+ if(!input||!input.id)return;
+ var chip=document.getElementById(input.id+'Chip');
+ var f=input.files&&input.files[0];
+ if(!f){if(chip)chip.remove();return}
+ if(!chip){
+  chip=document.createElement('div');chip.id=input.id+'Chip';
+  chip.style.cssText='display:flex;align-items:center;gap:8px;background:linear-gradient(160deg,rgba(255,216,77,.16),rgba(13,23,48,.96));border:1.5px solid #ffd84d;border-radius:13px;padding:8px 11px;margin:7px 0;color:#fff;font-weight:800;font-size:13px';
+  input.parentNode.insertBefore(chip,input.nextSibling);
+ }
+ chip.innerHTML='<span style="flex:1;min-width:0;word-break:break-all">📎 '+esc(f.name)+
+  ' ('+(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB')+
+  ') — text ke saath jayega</span>'+
+  '<button type="button" title="File hatao" style="flex:none;width:34px;height:34px;border-radius:10px;border:1.5px solid #ff2d55;background:#3b0714;color:#ff8296;font-size:15px;font-weight:900;cursor:pointer">✕</button>';
+ chip.querySelector('button').onclick=function(){input.value='';paintChip(input)};
+}
+document.addEventListener('change',function(e){
+ var id=e.target&&e.target.id;
+ if(id==='pgaReplyFile'||id==='pgaMyFile'||id==='supportPhoto')paintChip(e.target);
+ if(e.target&&e.target.dataset&&e.target.dataset.supportBoardFile){
+  var chip=document.querySelector('[data-support-board-chip="'+e.target.dataset.supportBoardFile+'"]');
+  var f=e.target.files&&e.target.files[0];
+  if(chip)chip.textContent=f?('📎 '+f.name+' — reply text ke saath jayega'):'';
+ }
+});
+
+/* ---------- ADMIN PGA Chats: text + photo/video ek saath ---------- */
+document.addEventListener('click',function(e){
+ if(!e.target||e.target.id!=='pgaSend')return;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ var btn=e.target,inp=document.getElementById('pgaReply'),
+     fi=document.getElementById('pgaReplyFile');
+ var msg=inp?inp.value.trim():'';
+ var f=fi&&fi.files?fi.files[0]:null;
+ if(!msg&&!f){toast('⚠️ Message likho ya photo/video lagao');if(inp)inp.focus();return}
+ if(btn.disabled)return;
+ btn.disabled=true;var old=btn.textContent;btn.textContent='➤ Sending…';
+ var q=window.__pgaQuote||{};
+ (f?window.__pgaMediaData(f):Promise.resolve('')).then(function(data){
+  var th=document.getElementById('pgaThread'),opt=null;
+  if(th){
+   opt=document.createElement('div');
+   opt.className='pga-bubble adminb pga-mine';
+   opt.innerHTML='<span class="pga-who">👑 Admin</span>'+quoteHTML(q)+
+    '<span class="pga-msg">'+esc(msg)+'</span>'+mediaHTML(data)+
+    '<span class="pga-when">➤ sending…</span>';
+   th.appendChild(opt);opt.scrollIntoView({block:'end'});
+  }
+  return apiPost('/api/admin/message',
+   {uid:window.__pgaThreadUid,message:msg,proofData:data||'',
+    quote:q.text||'',quoteWho:q.who||''},true)
+  .then(function(){
+   if(inp)inp.value='';if(fi){fi.value='';paintChip(fi)}
+   if(window.__pgaClearQuote)window.__pgaClearQuote();
+   toast('✅ Sent — text'+(data?' + photo/video':'')+' player chat + bell me gaya');
+   if(window.__pgaRefreshThread)window.__pgaRefreshThread(true);
+  }).catch(function(er){if(opt)opt.remove();throw er});
+ }).catch(function(er){
+  toast('⚠️ Send nahi hua: '+er.message+' — text/photo wahi hai, dobara Send dabao');
+ }).then(function(){btn.disabled=false;btn.textContent=old});
+},true);
+
+/* ---------- PLAYER PGA Chats: photo/video wala option + text saath ---------- */
+setInterval(function(){
+ var send=document.getElementById('pgaMySend');
+ if(!send||document.getElementById('pgaMyFile'))return;
+ var fi=document.createElement('input');
+ fi.type='file';fi.id='pgaMyFile';fi.accept='image/*,video/*';fi.className='pga-in';
+ send.parentNode.insertBefore(fi,send);
+},600);
+function playerSend(){
+ var btn=document.getElementById('pgaMySend'),
+     inp=document.getElementById('pgaMyReply'),
+     fi=document.getElementById('pgaMyFile');
+ var msg=inp?inp.value.trim():'';
+ var f=fi&&fi.files?fi.files[0]:null;
+ if(!msg&&!f){toast('⚠️ Message likho ya photo/video lagao');if(inp)inp.focus();return}
+ if(!tok()){toast('Pehle login karo');return}
+ if(btn&&btn.disabled)return;
+ if(btn){btn.disabled=true;btn.textContent='➤ Sending…'}
+ var q=window.__pgaQuote||{};
+ (f?window.__pgaMediaData(f):Promise.resolve('')).then(function(data){
+  var box=document.getElementById('pgaMyThread'),opt=null;
+  var pn=(typeof me==='function'&&me()&&(me().ign||me().name))||'Player';
+  if(box){
+   opt=document.createElement('div');
+   opt.className='pga-bubble player pga-mine';
+   opt.innerHTML='<span class="pga-who">'+esc(pn)+'</span>'+quoteHTML(q)+
+    '<span class="pga-msg">'+esc(msg)+'</span>'+mediaHTML(data)+
+    '<span class="pga-when">➤ sending…</span>';
+   box.appendChild(opt);opt.scrollIntoView({block:'end'});
+  }
+  return apiPost('/api/support',
+   {message:msg,proofData:data||'',quote:q.text||'',quoteWho:q.who||''},false)
+  .then(function(){
+   if(inp)inp.value='';if(fi){fi.value='';paintChip(fi)}
+   if(window.__pgaClearQuote)window.__pgaClearQuote();
+   toast('✅ Message admin ko gaya'+(data?' — text + photo/video saath me':''));
+  }).catch(function(er){if(opt)opt.remove();throw er});
+ }).catch(function(er){
+  toast('⚠️ Send nahi hua: '+er.message+' — text/photo wahi hai, dobara Send dabao');
+ }).then(function(){if(btn){btn.disabled=false;btn.textContent='➤ Send'}});
+}
+document.addEventListener('click',function(e){
+ if(!e.target||e.target.id!=='pgaMySend')return;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ playerSend();
+},true);
+document.addEventListener('keydown',function(e){
+ if(e.target&&e.target.id==='pgaMyReply'&&e.key==='Enter'){
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  playerSend();
+ }
+},true);
+
+/* ---------- ROOM KICK / BLACKLIST: max 6 screenshot + naam detect ---------- */
+window.__pgaKickShots=[];   /* {proofType,proofData,proofName} */
+window.__pgaKickNames=[];   /* {name,uid,status,captainUid} */
+function syncPendingKickShot(){
+ try{pendingKickShot=window.__pgaKickShots[0]||null}catch(e){}
+}
+function kickNameStatus(name){
+ try{
+  if(typeof allBookedPlayers==='function'&&typeof pgaBestNameMatch==='function'){
+   var best=pgaBestNameMatch(name,allBookedPlayers());
+   if(typeof pgaNameOk==='function'&&pgaNameOk(best)){
+    var cap=(best.candidate.booking.players||[])[0]||{};
+    return {status:'booked',captainUid:String(cap.uid||''),
+            captainIgn:cap.ign||'',slot:best.candidate.booking.slot};
+   }
+  }
+  if(typeof users!=='undefined'&&typeof pgaBestNameMatch==='function'){
+   var rb=pgaBestNameMatch(name,users.map(function(u){return{name:u.ign,user:u}}));
+   if(typeof pgaNameOk==='function'&&pgaNameOk(rb))
+    return {status:'registered',captainUid:'',uid:String(rb.candidate.user.uid||'')};
+  }
+ }catch(e){}
+ return {status:'unregistered',captainUid:''};
+}
+function addKickNames(list){
+ var seen={};
+ window.__pgaKickNames.forEach(function(n){
+  seen[String(n.name).toLowerCase().replace(/[^a-z0-9]/g,'')]=1});
+ (list||[]).forEach(function(n){
+  var name=String(n.name||'').trim();
+  var key=name.toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(name.length<2||seen[key])return;
+  seen[key]=1;
+  var st=kickNameStatus(name);
+  window.__pgaKickNames.push({name:name,uid:String(n.uid||st.uid||''),
+   status:st.status,captainUid:st.captainUid||'',
+   captainIgn:st.captainIgn||'',slot:st.slot||''});
+ });
+}
+function autoFillKickForm(){
+ var nameEl=document.getElementById('kickName'),
+     uidEl=document.getElementById('kickUid'),
+     capEl=document.getElementById('kickCaptain');
+ if(!nameEl)return;
+ var names=window.__pgaKickNames;
+ var pick=names.filter(function(n){return n.status==='unregistered'})[0]||names[0];
+ if(pick&&!nameEl.value.trim()){
+  nameEl.value=pick.name;
+  if(uidEl&&pick.uid&&!uidEl.value.trim())uidEl.value=pick.uid;
+ }
+ var booked=names.filter(function(n){return n.captainUid})[0];
+ if(booked&&capEl&&!capEl.value.trim())capEl.value=booked.captainUid;
+}
+function renderKickShots(){
+ var box=document.getElementById('kickShotPreview');if(!box)return;
+ /* purana single-shot rasta (AI check se) aaya ho to use bhi list me lo */
+ try{
+  if(!window.__pgaKickShots.length&&typeof pendingKickShot!=='undefined'&&
+     pendingKickShot&&pendingKickShot.proofData)
+   window.__pgaKickShots=[pendingKickShot];
+ }catch(e){}
+ var shots=window.__pgaKickShots;
+ if(!shots.length&&!window.__pgaKickNames.length){
+  box.innerHTML='';box.classList.add('hidden');return;
+ }
+ var chips=window.__pgaKickNames.map(function(n,i){
+  var tag=n.status==='booked'?'✅ booked'+(n.slot?' Slot '+n.slot:'')
+        :n.status==='registered'?'🟡 registered':'❌ unregistered';
+  var col=n.status==='booked'?'#22c55e':n.status==='registered'?'#ffd84d':'#ff2d55';
+  return '<button type="button" data-kick-name-chip="'+i+'" title="Tap karke kick form me bharo" '+
+   'style="border:1.5px solid '+col+';background:rgba(7,13,32,.92);color:#fff;border-radius:99px;'+
+   'padding:7px 12px;font-weight:900;font-size:13px;cursor:pointer">'+esc(n.name)+
+   (n.uid?' · UID '+esc(n.uid):'')+' <span style="color:'+col+'">'+tag+'</span></button>';
+ }).join('');
+ box.innerHTML=
+  '<div style="color:var(--green);font-weight:900;margin-bottom:8px">✅ OK — '+
+  shots.length+'/6 screenshot lag gaya. Naam auto detect ho raha hai — '+
+  'naam mandatory hai, UID na ho to bhi chalega.</div>'+
+  '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:9px">'+
+  shots.map(function(s,i){
+   return '<div style="position:relative"><img src="'+s.proofData+'" alt="Kick screenshot '+(i+1)+
+    '" style="width:100%;max-height:170px;object-fit:contain;border-radius:12px;border:1.5px solid rgba(255,45,85,.55)">'+
+    '<button type="button" data-kick-shot-cut="'+i+'" title="Ye pic hatao" '+
+    'style="position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:10px;'+
+    'border:1.5px solid #ff2d55;background:#3b0714;color:#ff8296;font-size:15px;font-weight:900;cursor:pointer">✕</button>'+
+    '<div style="color:var(--muted);font-weight:800;font-size:12px;margin-top:4px;word-break:break-all">📸 '+
+    esc(s.proofName||('Pic '+(i+1)))+'</div></div>';
+  }).join('')+'</div>'+
+  (chips?'<div style="font-weight:900;margin:11px 0 7px">🤖 Detect naam (tap karke form me bharo):</div>'+
+   '<div style="display:flex;gap:7px;flex-wrap:wrap">'+chips+'</div>':'')+
+  '<div class="kick-actions" style="margin-top:11px">'+
+  (shots.length<6?'<button class="btn btn-cyan btn-sm" id="kickShotMore" type="button">➕ Aur Screenshot Lagao ('+shots.length+'/6)</button>':'')+
+  '<button class="btn btn-red btn-sm" id="kickShotCutAll" type="button">✕ Saari Pic Cut</button></div>';
+ box.classList.remove('hidden');
+ syncPendingKickShot();
+}
+window.renderKickShotPreview=renderKickShots;
+window.__pgaRenderKickShots=renderKickShots;
+
+var OCR_STOP={room:1,scoreboard:1,bermuda:1,battle:1,royale:1,classic:1,casual:1,
+ ammo:1,limit:1,throwable:1,vehicles:1,waiting:1,invite:1,friends:1,spectator:1,
+ list:1,team:1,info:1,advanced:1,gallery:1,overview:1,role:1,history:1,weapon:1,
+ album:1,honor:1,score:1,wishlist:1,profile:1,free:1,fire:1,max:1,english:1,
+ heroic:1,emblem:1,rusher:1,live:1,host:1,tap:1,reply:1,players:1,player:1,
+ slot:1,custom:1,match:1,ready:1,start:1,settings:1,chat:1,voice:1,mic:1,
+ kick:1,ban:1,blacklist:1,screenshot:1,proof:1,uid:1,pga:1,esports:1,arena:1,
+ level:1,rank:1,diamond:1,heroic2:1,grandmaster:1,master:1,platinum:1,gold:1};
+function extractKickNames(text){
+ var out=[],uidFound='';
+ String(text||'').split(/\n+/).forEach(function(line){
+  var uidM=line.match(/(?:UID[:\s]*)?(\d{8,12})/i);
+  if(uidM&&!uidFound)uidFound=uidM[1];
+  var clean=line.replace(/UID[:\s]*\d+/ig,'').trim();
+  var tokens=clean.split(/[^A-Za-z0-9@._-]+/).filter(function(w){
+   var core=w.toLowerCase().replace(/[^a-z0-9]/g,'');
+   return core.length>=3&&/[a-z]/i.test(w)&&!OCR_STOP[core]&&!/^\d+$/.test(core);
+  });
+  if(tokens.length===1)out.push({name:tokens[0]});
+  else if(tokens.length>1&&tokens.length<=3)
+   out.push({name:tokens.join(' ')});
+ });
+ if(out.length&&uidFound)out[0].uid=uidFound;
+ return out.slice(0,24);
+}
+window.__pgaExtractKickNames=extractKickNames;
+var tessPromise=null;
+function loadTess(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(tessPromise)return tessPromise;
+ tessPromise=new Promise(function(resolve,reject){
+  var sc=document.createElement('script');
+  sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  sc.onload=function(){window.Tesseract?resolve(window.Tesseract):reject(new Error('ocr'))};
+  sc.onerror=function(){reject(new Error('ocr'))};
+  document.head.appendChild(sc);
+  setTimeout(function(){if(!window.Tesseract)reject(new Error('ocr-timeout'))},15000);
+ }).catch(function(e){tessPromise=null;throw e});
+ return tessPromise;
+}
+function ocrKickShot(shot){
+ return loadTess().then(function(T){
+  return T.recognize(shot.proofData,'eng');
+ }).then(function(r){
+  var names=extractKickNames(r&&r.data&&r.data.text);
+  if(names.length){
+   addKickNames(names);autoFillKickForm();renderKickShots();
+  }
+  return names.length;
+ }).catch(function(){return 0});
+}
+function attachKickFiles(files){
+ var list=Array.prototype.slice.call(files||[])
+  .filter(function(f){return /^image\//.test(f.type)});
+ if(!list.length){toast('⚠️ Screenshot photo lagao');return Promise.resolve()}
+ var room=Math.max(0,6-window.__pgaKickShots.length);
+ if(!room){toast('⚠️ Max 6 screenshot lag chuke hain — pehle ✕ Cut karke jagah banao');return Promise.resolve()}
+ if(list.length>room){
+  toast('⚠️ Ek baar me max 6 screenshot — pehle '+room+' pic lagayi');
+  list=list.slice(0,room);
+ }
+ var queue=Promise.resolve(),added=[];
+ list.forEach(function(file){
+  queue=queue.then(function(){
+   return window.__pgaMediaData(file).then(function(data){
+    var shot={proofType:'image',proofData:data,proofName:file.name};
+    window.__pgaKickShots.push(shot);added.push(shot);
+    renderKickShots();
+   }).catch(function(er){toast('⚠️ '+file.name+': '+er.message)});
+  });
+ });
+ return queue.then(function(){
+  renderKickShots();
+  var box=document.getElementById('kickShotPreview');
+  if(box)box.scrollIntoView({behavior:'smooth',block:'nearest'});
+  toast('✅ OK — '+window.__pgaKickShots.length+'/6 screenshot lag gaya, naam detect ho raha hai…');
+  var ocrQ=Promise.resolve(),found=0;
+  added.forEach(function(shot){
+   ocrQ=ocrQ.then(function(){return ocrKickShot(shot)}).then(function(n){found+=n});
+  });
+  return ocrQ.then(function(){
+   renderKickShots();autoFillKickForm();
+   if(found)toast('🤖 '+window.__pgaKickNames.length+' naam detect — ❌ unregistered wala form me bhar diya, captain ID check karke 🧊 FREEZE dabao');
+   else toast('⚠️ Naam auto-read nahi hua — screenshot dekh kar naam khud likh do (naam mandatory, UID optional), phir 🧊 FREEZE dabao');
+  });
+ });
+}
+window.__pgaAttachKickFiles=attachKickFiles;
+document.addEventListener('change',function(e){
+ if(!e.target||e.target.id!=='kickShotFile')return;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ var files=e.target.files;e.target.value='';
+ attachKickFiles(files);
+},true);
+document.addEventListener('click',function(e){
+ if(!e.target||!e.target.closest)return;
+ var cut=e.target.closest('[data-kick-shot-cut]');
+ if(cut){
+  window.__pgaKickShots.splice(parseInt(cut.dataset.kickShotCut,10),1);
+  renderKickShots();toast('✕ Pic cut kar di — ab dusri laga sakte ho');return;
+ }
+ if(e.target.id==='kickShotMore'){
+  var f=document.getElementById('kickShotFile');if(f)f.click();return;
+ }
+ if(e.target.id==='kickShotCutAll'||e.target.id==='kickShotCut'){
+  window.__pgaKickShots=[];window.__pgaKickNames=[];
+  syncPendingKickShot();renderKickShots();
+  toast('✕ Saari pic cut kar di');return;
+ }
+ if(e.target.id==='kickShotReplace'){
+  var f2=document.getElementById('kickShotFile');if(f2)f2.click();return;
+ }
+ var chip=e.target.closest('[data-kick-name-chip]');
+ if(chip){
+  var n=window.__pgaKickNames[parseInt(chip.dataset.kickNameChip,10)];
+  if(!n)return;
+  var nameEl=document.getElementById('kickName'),
+      uidEl=document.getElementById('kickUid'),
+      capEl=document.getElementById('kickCaptain');
+  if(nameEl)nameEl.value=n.name;
+  if(uidEl)uidEl.value=n.uid||'';
+  if(capEl&&n.captainUid)capEl.value=n.captainUid;
+  toast('🚪 Form bhar gaya — '+n.name+(n.captainUid?' · captain ID bhi lag gaya':' · captain ka registered ID likho')+', phir 🧊 FREEZE dabao');
+  return;
+ }
+ /* AI check se Kick Record dabaye to room screenshot (max 6) + naam yahan bhi */
+ var fill=e.target.closest('[data-kick-fill]');
+ if(fill){
+  setTimeout(function(){
+   var shots=(window.__roomShots||[]).slice(0,6);
+   var names=[];
+   shots.forEach(function(s){
+    (s.slotGroups||[]).forEach(function(g){
+     g.forEach(function(nm){if(nm&&nm.trim())names.push({name:nm.trim()})});
+    });
+    if(s.profileName)names.push({name:s.profileName,uid:s.profileUid||''});
+   });
+   if(fill.dataset.kickName)names.unshift({name:fill.dataset.kickName,
+    uid:fill.dataset.kickUid||''});
+   addKickNames(names);
+   var files=shots.map(function(s){return s.file}).filter(Boolean);
+   if(files.length&&!window.__pgaKickShots.length)attachKickFiles(files);
+   else{renderKickShots();autoFillKickForm()}
+  },350);
+ }
+},true);
 })();
 </script>
 </body>
