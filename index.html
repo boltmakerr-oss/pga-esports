@@ -1122,8 +1122,8 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
   padding:10px 2px;margin:10px 0}
 .support-msg{max-width:88%;padding:10px 12px;border-radius:15px;font-weight:700;line-height:1.42;
   white-space:pre-line;word-break:break-word}
-.support-msg.user{align-self:flex-start;background:rgba(0,229,255,.12);border:1px solid var(--line)}
-.support-msg.admin{align-self:flex-end;background:linear-gradient(90deg,var(--gold2),var(--gold));color:#1a1000}
+.support-msg.user{align-self:flex-start;background:#d9fdd3;color:#111;border-bottom-left-radius:5px}
+.support-msg.admin{align-self:flex-end;background:#fff;color:#111;border-bottom-right-radius:5px}
 .support-msg.ai{align-self:flex-start;background:rgba(255,255,255,.07);border:1px dashed rgba(147,164,200,.45)}
 .support-msg img,.support-msg video{width:100%;max-height:260px;object-fit:contain;border-radius:12px;
   background:#000;display:block;margin-top:8px}
@@ -8414,17 +8414,16 @@ function deliverAdminReplies(announceEmpty){
   th.messages.forEach(function(msg){
     if(msg.from==="admin"&&!msg.delivered){
       msg.delivered=true;delivered++;
-      addMsg("👑 ADMIN REPLY (UID "+u.uid+"):\n"+msg.text,"bot");
-      if(msg.proofData||msg.proofClipId)addProofMsg(msg,"📎 Admin proof");
     }
   });
   if(delivered){
     th.unreadUser=0;saveSupportThreads(all);paintSupportBadge();
+    addMsg("💬 Admin ne message bheja hai — wo 🦅 PGA Chats me show hoga, AI chat ke neeche wala 🦅 PGA Chats button kholo.","bot");
   }else if(announceEmpty){
     var lastAdmin=null;
     th.messages.forEach(function(msg){if(msg.from==="admin")lastAdmin=msg});
-    if(lastAdmin)addMsg("👑 Last admin reply:\n"+lastAdmin.text+"\n\nTo send a new message, write Talk to Admin.","bot");
-    else addMsg("⏳ Your message is on the admin board — Wait for Admin Reply. It will appear here as soon as the admin replies.","bot");
+    if(lastAdmin)addMsg("💬 Admin ka message 🦅 PGA Chats me hai — AI chat ke neeche wala 🦅 PGA Chats button khol kar dekho.\nTo send a new message, write Talk to Admin.","bot");
+    else addMsg("⏳ Your message is on the admin board — wait for the reply. ℹ️ Admin ka message 🦅 PGA Chats me show hoga (AI chat ke neeche wala button).","bot");
   }
   return delivered;
 }
@@ -8461,7 +8460,7 @@ window.handleChat=function(v){
     var uid=supportFlow.uid;
     supportFlow=null;
     addSupportMessage(uid,"user",raw);
-    addMsg("✅ Your message has reached the admin board with UID "+uid+".\n⏳ Wait for Admin Reply — it will appear in this AI chat as soon as the admin replies.\nTo send proof, use the 📎 SEND PROOF PHOTO / VIDEO button now.","bot");
+    addMsg("✅ Your message has reached the admin board with UID "+uid+".\nℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga — AI chat ke neeche wala 🦅 PGA Chats button khol kar dekho, AI chat me admin ka message nahi aayega.\nTo send proof, use the 📎 SEND PROOF PHOTO / VIDEO button now.","bot");
     return;
   }
   if(/talk to admin|admin se baat|admin support|customer support|support chahiye|admin ko message/.test(q)){
@@ -8469,7 +8468,7 @@ window.handleChat=function(v){
     if(u){
       supportFlow={step:"message",uid:String(u.uid)};
       window.__supportGuestUid=String(u.uid);
-      addMsg("👑 Admin support connected — UID "+u.uid+" ("+u.ign+").\nWrite the message you want to send the admin. If it is about a ban/warning/proof, write the details and send proof with the 📎 button.","bot");
+      addMsg("👑 Talk to Admin — UID "+u.uid+" ("+u.ign+").\nWrite the message you want to send the admin. If it is about a ban/warning/proof, write the details and send proof with the 📎 button.\nℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga — AI chat ke neeche wala 🦅 PGA Chats button khol kar dekho.","bot");
     }else{
       supportFlow={step:"uid",uid:null};
       addMsg("👑 For admin support, first write your Free Fire UID. Your message will go to the admin board with that UID.","bot");
@@ -9079,9 +9078,6 @@ window.paintChatStatus=function(){
   if(left>0){
     el.textContent="✅ You have talked to the admin — again after "+fmtWait(left);
     el.style.color="var(--gold)";
-  }else if(window.__adminPresent){
-    el.textContent="👑 Admin connected";
-    el.style.color="var(--gold)";
   }else{
     el.textContent="● Online — instant replies";
     el.style.color="var(--green)";
@@ -9153,11 +9149,10 @@ deliverAdminReplies=function(announceEmpty){
       if(left>0)
         addMsg("✅ You have talked to the admin.\nYou can Talk to Admin again after "+fmtWait(left)+". Till then, ask the AI if you need anything else 🦅","bot");
       else if(lastAdmin)
-        addMsg("👑 Last admin reply:\n"+clientSafeAdminText(lastAdmin.text)+
-          "\n\nTo send a new message, write Talk to Admin.","bot");
+        addMsg("💬 Admin ka message 🦅 PGA Chats me hai — AI chat ke neeche wala 🦅 PGA Chats button khol kar dekho.\nTo send a new message, write Talk to Admin.","bot");
       else{
         showAdminTyping(true,"👑 Admin typing");
-        addMsg("⏳ Your message is on the admin board — wait for the reply. It will appear here as soon as it arrives.","bot");
+        addMsg("⏳ Your message is on the admin board — wait for the reply. ℹ️ Admin ka message 🦅 PGA Chats me show hoga (AI chat ke neeche wala button).","bot");
       }
     }
     paintChatStatus();return 0;
@@ -9175,17 +9170,13 @@ deliverAdminReplies=function(announceEmpty){
     th2.messages.forEach(function(msg){
       if((msg.from==="admin"||msg.from==="ai")&&!msg.delivered){
         msg.delivered=true;delivered++;
-        if(msg.from==="admin"){
-          hadAdmin=true;
-          addMsg("👑 ADMIN REPLY (UID "+u.uid+"):\n"+clientSafeAdminText(msg.text),"bot");
-        }else{
-          addMsg(clientSafeAdminText(msg.text),"bot");
-        }
-        if(msg.proofData||msg.proofClipId)addProofMsg(msg,"📎 Admin proof");
+        if(msg.from==="admin"){hadAdmin=true}
+        else{addMsg(clientSafeAdminText(msg.text),"bot")}
       }
     });
     if(delivered){
       th2.unreadUser=0;saveSupportThreads(all2);paintSupportBadge();
+      if(hadAdmin)addMsg("💬 Admin ne message bheja hai — wo 🦅 PGA Chats me show hoga, AI chat ke neeche wala 🦅 PGA Chats button kholo.","bot");
       if(hadAdmin&&adminCooldownLeft()>0){
         addMsg("✅ Done — you have talked to the admin.\nYou can Talk to Admin again after 5 hours. Till then, ask the AI if you need anything else, I will help instantly 🦅","bot");
       }
@@ -9208,7 +9199,7 @@ window.handleChat=function(v){
     }
     if(adminWaitingReply()&&!(typeof supportFlow!=="undefined"&&supportFlow)){
       showAdminTyping(true,"👑 Admin typing");
-      addMsg("👑 Your message is with the admin — wait for the reply. It will appear in this chat as soon as it arrives.","bot");
+      addMsg("👑 Your message is with the admin — wait for the reply. ℹ️ Admin ka message 🦅 PGA Chats me show hoga (AI chat ke neeche wala button), AI chat me nahi.","bot");
       paintChatStatus();return;
     }
   }
@@ -12650,14 +12641,11 @@ window.roomHTML=function(m){
           var firstEver=!localStorage.getItem(seenKey);
           seen[t.id]=t.adminReply+"|"+(t.replyProof?"photo":"");changed=true;
           if(fresh||!firstEver){
-            if(typeof addMsg==="function"){
-              addMsg("👑 Admin reply (UID "+t.uid+"):\n"+t.adminReply,"bot");
-              if(t.replyProof&&/^data:image\//.test(t.replyProof)&&typeof addProofMsg==="function")
-                addProofMsg({proofType:"image",proofData:t.replyProof},"👑 Admin photo");
-              else if(t.replyProof&&/^data:video\//.test(t.replyProof)&&typeof addProofMsg==="function")
-                addProofMsg({proofType:"video",proofData:t.replyProof},"👑 Admin video");
-            }
-            toast("💬 Admin ka reply aaya — AI chat kholo");
+            /* admin ka message AI chat me NAHI — sirf PGA Chats me show hoga */
+            if(typeof addMsg==="function")
+              addMsg("💬 Admin ne message bheja hai — wo 🦅 PGA Chats me show hoga, AI chat ke neeche wala 🦅 PGA Chats button kholo.","bot");
+            toast("💬 Admin ka message aaya — PGA Chats kholo");
+            if(window.__pgaChatsBadge)window.__pgaChatsBadge();
           }
         }
       });
@@ -12701,10 +12689,10 @@ window.renderSupportBoard=function(){
      return '<div class="complaint-row"><div style="font-weight:900">🆔 UID '+esc(t.uid||"—")+
        (t.ign?' · '+esc(t.ign):"")+' <span style="color:var(--muted);font-size:12.5px">'+
        esc(t.createdAt?fmtTime(t.createdAt):"")+'</span></div>'+
-       ((t.message||t.msg)&&t.message!=="Admin message"&&t.msg!=="Admin message"?'<div class="support-msg user" style="color:#fff;font-weight:700">'+esc(t.message||t.msg)+'</div>':"")+
+       ((t.message||t.msg)&&t.message!=="Admin message"&&t.msg!=="Admin message"?'<div class="support-msg user">'+esc(t.message||t.msg)+'</div>':"")+
        (t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
        (t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>':"")+
-       (t.adminReply?'<div class="support-msg admin" style="color:#ff4d6d;font-weight:900;border-left:3px solid #ff2d55;padding-left:8px">'+esc(t.adminReply)+'</div>':"")+
+       (t.adminReply?'<div class="support-msg admin"><b style="color:#b45309">👑 Admin</b>\n'+esc(t.adminReply)+'</div>':"")+
        (t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
        '<div style="display:flex;gap:8px;margin-top:8px"><input data-support-reply="'+t.id+'" placeholder="Reply likho…" style="flex:1">'+
        '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div></div>';
@@ -12909,8 +12897,15 @@ header img,.logo img{filter:drop-shadow(0 0 14px #ff2d55) drop-shadow(0 4px 6px 
 .pga-btn{background:linear-gradient(90deg,#ff2d55,#ff7a00);color:#fff;border:0;border-radius:12px;padding:11px 16px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(255,45,85,.5)}
 .pga-in{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #ff2d55;background:#0b1226;color:#fff;margin:6px 0}
 .pga-uid{color:#ffd84d;font-weight:900}.pga-red{color:#ff3b57;font-weight:800}
-.pga-bubble{max-width:82%;padding:10px 13px;border-radius:16px;margin:8px 0;background:#1e293b;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.45)}
-.pga-mine{margin-left:auto;background:linear-gradient(160deg,#3b0714,#1e293b);border:1px solid #ff2d55}
+.pga-bubble{width:fit-content;max-width:82%;padding:10px 13px;border-radius:16px;margin:8px 0;background:#fff;color:#111;box-shadow:0 8px 20px rgba(0,0,0,.45);line-height:1.45;word-break:break-word;white-space:pre-line}
+.pga-bubble.player{background:#d9fdd3;color:#111;border-bottom-left-radius:5px}
+.pga-bubble.adminb{background:#fff;color:#111;border-bottom-right-radius:5px}
+.pga-bubble .pga-who{display:block;font-size:11.5px;font-weight:900;letter-spacing:.3px;margin-bottom:3px}
+.pga-bubble.player .pga-who{color:#128c4a}
+.pga-bubble.adminb .pga-who{color:#b45309}
+.pga-bubble .pga-when{display:block;font-size:11px;font-weight:700;color:#667781;margin-top:4px;text-align:right}
+.pga-bubble img,.pga-bubble video{max-width:100%;border-radius:12px;margin-top:6px}
+.pga-mine{margin-left:auto}
 .pga-toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100001;background:#16040a;border:1.5px solid #ffd84d;color:#fff;border-radius:14px;padding:12px 16px;font-weight:800;box-shadow:0 0 24px rgba(255,216,77,.6);max-width:92vw}
 .pga-typing{display:inline-flex;gap:4px}.pga-typing i{width:7px;height:7px;border-radius:50%;background:#ff2d55;animation:pgaB 1s infinite}.pga-typing i:nth-child(2){animation-delay:.15s}.pga-typing i:nth-child(3){animation-delay:.3s}
 @keyframes pgaB{50%{transform:translateY(-5px);opacity:.4}}
@@ -12939,16 +12934,16 @@ function presenceOff(){if(presenceTimer){clearInterval(presenceTimer);presenceTi
 function presenceOn(uid){presenceOff();var m=chatMarks();if(m.disc)delete m.disc[String(uid)];if(m.dismissed)delete m.dismissed[String(uid)];saveChatMarks(m);presenceUid=String(uid);function beat(){api('/api/admin/presence',{admin:true,method:'POST',body:JSON.stringify({uid:presenceUid,open:true})}).catch(function(){})}beat();presenceTimer=setInterval(beat,2000)}
 window.__pgaPresenceOff=presenceOff;
 var adminPresent=null;
-function pollPresence(){if(!tok()||document.hidden)return;api('/api/support/presence').then(function(j){var c=!!j.connected;window.__adminPresent=c;
- if(adminPresent!==null&&c!==adminPresent){injectChat(c?'👑 Admin connected':'👑 Admin disconnected');toast(c?'👑 Admin connected':'👑 Admin disconnected')}
- adminPresent=c;var el=document.getElementById('chatStatus');if(el&&c){el.textContent='👑 Admin connected';el.style.color='var(--gold)'}else if(el&&!c&&/Admin connected/.test(el.textContent)){el.textContent='● Online — instant replies';el.style.color='var(--green)'}
- if(window.paintChatStatus)paintChatStatus()}).catch(function(){})}
+function pollPresence(){/* AI chat me Admin connected/disconnected kabhi nahi dikhega —
+   admin ka message sirf PGA Chats me show hota hai (Abdullah order 2026-12-15) */
+ var el=document.getElementById('chatStatus');
+ if(el&&/Admin (connected|connecting|disconnected)/.test(el.textContent)){el.textContent='● Online — instant replies';el.style.color='var(--green)'}}
 window.__pgaToast=toast;
 /* notifications: bell + chat, 1s poll */
 var lastNotifs=[];
 function openNotifs(){var html=lastNotifs.length?lastNotifs.map(function(n){return '<div class="pga-card"><b style="color:#ffd84d">'+esc(n.title||'PGA ESPORTS')+'</b><div class="pga-red">'+esc(n.text)+'</div><small>'+esc(n.created||'')+'</small></div>'}).join(''):'<div class="pga-card">No notifications yet.</div>';slide('🔔 Notifications',html);if(lastNotifs[0]){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen)}}
 /* purana notification handler band — ek hi side-slide panel (pga-notif-fix) chalega */
-function pollNotif(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){lastNotifs=j.notifications||[];var fresh=lastNotifs.filter(function(n){return n.id>seen});if(fresh.length&&seen){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA')+': '+n.text);injectChat('👑 Admin: '+n.text)});seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}else if(lastNotifs[0]&&!seen){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}}).catch(function(){})}
+function pollNotif(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){lastNotifs=j.notifications||[];var fresh=lastNotifs.filter(function(n){return n.id>seen});if(fresh.length&&seen){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA ESPORTS')+': '+n.text)});seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}else if(lastNotifs[0]&&!seen){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}}).catch(function(){})}
 function injectChat(t){var c=document.querySelector('#chatPanel .chat-body,#chatMessages,.chat-messages,.support-thread');if(c){var d=document.createElement('div');d.className='pga-bubble';d.innerHTML='<span class="pga-red">'+esc(t)+'</span>';c.appendChild(d);c.scrollTop=c.scrollHeight}}
 /* instant ban/badge/PGAID via /api/me 1s */
 var lastMe='';
@@ -12959,9 +12954,9 @@ var joinRe=/(admin.*(join|connect|bulao|jodo|chahiye)|join.*admin|एडमि�
 var discRe=/(admin.*(disconnect|leave|band|hatao)|disconnect.*admin)/i;
 document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var el=e.target;if(!/INPUT|TEXTAREA/.test(el.tagName))return;var v=el.value||'';if(!v.trim())return;
  var typing=document.createElement('div');typing.className='pga-toast';typing.innerHTML='PGA AI typing <span class="pga-typing"><i></i><i></i><i></i></span>';document.body.appendChild(typing);setTimeout(function(){typing.remove()},1400);
- setTimeout(function(){if(discRe.test(v)){joined=false;localStorage.setItem('pga_admin_joined','0');injectChat('Admin disconnected.');toast('Admin disconnected.')}
- else if(joinRe.test(v)){if(joined){injectChat('Your message is already with the admin. Please send your message.');toast('Message already with admin')}
- else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message sent to admin. Admin connected will show when admin opens your chat.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(){})}}},1500)},true);
+ setTimeout(function(){if(discRe.test(v)){joined=false;localStorage.setItem('pga_admin_joined','0');injectChat('✅ Okay warrior. Jab chaho 👑 Talk to Admin likh kar admin ko message bhej sakte ho — admin ka reply 🦅 PGA Chats me show hoga.')}
+ else if(joinRe.test(v)){if(joined){injectChat('ℹ️ Tumhara message admin ke paas hai. Admin jab message karega to wo yahan AI chat me nahi, neeche 🦅 PGA Chats me show hoga — wahi khol kar dekho.')}
+ else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message admin ko bhej diya. ℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga (AI chat ke neeche wala button) — AI chat me admin ka message nahi aayega.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(){})}}},1500)},true);
 /* banner 16:9 default eagle */
 function bannerUI(){if(document.getElementById('pgaBannerBox'))return;var host=[].slice.call(document.querySelectorAll('*')).find(function(e){return e.children.length===0&&/PROFILE PHOTO|PFP|Profile/i.test(e.textContent||'')});if(!host)return;var box=document.createElement('div');box.className='pga-card';box.id='pgaBannerBox';box.innerHTML='<b>🖼️ Profile Banner (16:9)</b><div id="pgaBannerPrev" style="aspect-ratio:16/9;background:#0b1226 url(eagle.jpg) center/contain no-repeat;border-radius:14px;margin:8px 0"></div><input type="file" accept="image/*" id="pgaBannerFile" class="pga-in"><button class="pga-btn" id="pgaBannerSave">Save Banner</button> <button class="pga-btn" id="pgaBannerClear">Default Eagle</button>';host.parentElement.appendChild(box);
  api('/api/me').then(function(j){if(j.account&&j.account.banner)document.getElementById('pgaBannerPrev').style.backgroundImage='url('+j.account.banner+')';document.getElementById('pgaBannerPrev').style.backgroundSize='cover'}).catch(function(){});
@@ -12998,7 +12993,7 @@ function renderChatList(q){var searching=!!String(q||'').trim();q=String(q||'').
 window.__pgaDismissChat=function(uid){var m=chatMarks();m.dismissed=m.dismissed||{};m.dismissed[String(uid)]=Date.now();saveChatMarks(m);
  var inp=document.getElementById('pgaChatSearch');if(inp)inp.value='';renderChatList('');toast('✕ Chat list se hataya — search karke wapas la sakte ho')};
 window.__pgaOpenThread=function(uid){presenceOn(uid);var a=(window.__pgaAcc||[]).find(function(x){return String(x.uid)===String(uid)})||{};var ts=(window.__pgaTickets||[]).filter(function(t){return String(t.uid)===String(uid)}).reverse();
- var html='<div class="pga-uid">'+esc(a.pgaid||'')+' · UID '+esc(uid)+' · '+esc(a.ign||a.name||'')+'</div><div id="pgaThread">'+ts.map(function(t){return '<div class="pga-bubble" data-tid="'+t.id+'"><span class="pga-uid">UID '+esc(t.uid)+'</span><div>'+esc(t.message)+'</div>'+(t.proof?'<div>📎 proof</div>':'')+'<button class="pga-btn" onclick="window.__pgaDelTicket('+t.id+')">✕</button></div>'+(t.adminReply?'<div class="pga-bubble pga-mine" data-tid="'+t.id+'"><span class="pga-red">'+esc(t.adminReply)+'</span></div>':'')}).join('')+'</div><div id="pgaQuote"></div><input class="pga-in" id="pgaReply" placeholder="Type a message…"><input type="file" accept="image/*,video/*" id="pgaReplyFile" class="pga-in"><button class="pga-btn" id="pgaSend">➤ Send</button>';
+ var html='<div class="pga-uid">'+esc(a.pgaid||'')+' · UID '+esc(uid)+' · '+esc(a.ign||a.name||'')+'</div><div id="pgaThread">'+ts.map(function(t){var out='';if(t.message&&t.message!=='Admin message')out+='<div class="pga-bubble player" data-tid="'+t.id+'"><span class="pga-who">'+esc(a.ign||a.name||'Player')+' · '+esc(a.pgaid||'')+' · UID '+esc(t.uid)+'</span>'+esc(t.message)+(t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof">':t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'"></video>':t.proof?'<div>📎 proof</div>':'')+'<span class="pga-when">'+esc(t.createdAt?new Date(t.createdAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+' <button type="button" title="Delete" onclick="window.__pgaDelTicket('+t.id+')" style="background:none;border:0;color:#c0392b;font-weight:900;cursor:pointer">✕</button></span></div>';if(t.adminReply)out+='<div class="pga-bubble adminb pga-mine" data-tid="'+t.id+'"><span class="pga-who">👑 Admin</span>'+esc(t.adminReply)+(t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo">':t.replyProof&&/^data:video\//.test(t.replyProof)?'<video controls playsinline src="'+t.replyProof+'"></video>':'')+'<span class="pga-when">'+esc(t.repliedAt?new Date(t.repliedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+'</span></div>';return out}).join('')+'</div><div id="pgaQuote"></div><input class="pga-in" id="pgaReply" placeholder="Type a message…"><input type="file" accept="image/*,video/*" id="pgaReplyFile" class="pga-in"><button class="pga-btn" id="pgaSend">➤ Send</button>';
  slide('💬 '+(a.ign||uid),html);
  document.querySelectorAll('#pgaThread .pga-bubble').forEach(function(el){var x=0;el.addEventListener('touchstart',function(e){x=e.touches[0].clientX},{passive:true});el.addEventListener('touchend',function(e){if(e.changedTouches[0].clientX-x>60){document.getElementById('pgaQuote').innerHTML='<div class="pga-card">↩ Replying: '+esc(el.textContent.slice(0,120))+'</div>';document.getElementById('pgaReply').focus()}})});
  document.getElementById('pgaSend').onclick=function(){var msg=document.getElementById('pgaReply').value.trim();var f=document.getElementById('pgaReplyFile').files[0];
@@ -13032,7 +13027,7 @@ document.addEventListener('click',function(e){
  api('/api/admin/broadcast',true,{text:full,target:aud==='booked'?'booked':'all'}).then(function(r){
    b.disabled=false;
    document.getElementById('bcTitle').value='';document.getElementById('bcText').value='';
-   if(ok)ok.textContent='✅ Notification bhej diya — '+r.sent+' ID par gaya. Player ke 🔔 bell + AI chat me dikhega.';
+   if(ok)ok.textContent='✅ Notification bhej diya — '+r.sent+' ID par gaya. Har player ke 🔔 bell notification panel me add ho gaya (PGA ESPORTS title, red message).';
    toast('📣 Broadcast gaya — '+r.sent+' ID par');
    setTimeout(poll,300);
  }).catch(function(er){b.disabled=false;if(err)err.textContent='⚠️ '+er.message});
@@ -13103,6 +13098,12 @@ function merged(serverRows){
          created:it.displayAt||it.at||Date.now(),kind:'local',unread:!!it.unread,
          action:it.action||'',matchId:it.matchId||'',timerTo:it.timerTo||0,
          timerLabel:it.timerLabel||'',red:isBc||isSup});
+  });
+ }catch(e){}
+ try{ /* admin ke purane message bhi bell panel me — dedupe se ek hi card */
+  (window.__pgaMineAdmin||[]).forEach(function(m){
+   push({id:'mine-'+m.id,title:'Admin message',text:String(m.text||'').trim(),
+         created:m.at||Date.now(),kind:'admin',unread:false,red:true});
   });
  }catch(e){}
  out.sort(function(a,b){return (new Date(b.created).getTime()||0)-(new Date(a.created).getTime()||0)});
@@ -13227,7 +13228,7 @@ if(typeof pushAdminNotif==='function'&&!pushAdminNotif.__srv){
     if(extra.audience==='booked')body.target='booked';
     else if(Array.isArray(extra.uids)&&extra.uids.length)body.uids=extra.uids.map(String);
     else body.target='all';
-    api('/api/admin/broadcast',true,body).then(function(){setTimeout(poll,300)}).catch(function(){});
+    api('/api/admin/broadcast',true,body).then(function(){setTimeout(poll,300)}).catch(function(er){toast('⚠️ Notification server par nahi gaya: '+er.message+' — admin login check karke dobara bhejo')});
    }
   }catch(e){}
   return r;
@@ -13427,6 +13428,131 @@ setInterval(function(){
  cards.forEach(function(c){var at=+c.getAttribute('data-acc-at')||0;if(at&&now-at>120000)expired=true});
  if(expired&&typeof renderAdminNotifs==='function')renderAdminNotifs();
 },1000);
+})();
+</script>
+
+<script id="pga-chats-fix">
+/* ===== PGA CHATS player side + AI saaf (Abdullah order 2026-12-15) =====
+   - AI chat me Admin connected/connecting/typing kabhi nahi.
+   - Admin ka message AI chat me nahi, sirf PGA Chats me show hoga.
+   - PGA Chats button AI ke andar sabko dikhega: player ko apna admin
+     thread, admin ko saari chats list (purana admin wala rasta).
+   - Bubble reference style: player green ek side, admin WHITE dusri
+     side upar "👑 Admin" label ke saath. */
+(function(){'use strict';
+function tok(){return localStorage.getItem('pga_api_token')||''}
+function atok(){return localStorage.getItem('pga_admin_token')||''}
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function api(p,body){var h={'Content-Type':'application/json'};var t=tok();if(t)h.Authorization='Bearer '+t;
+ return fetch(p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
+function toast(t){if(window.__pgaToast)return __pgaToast(t)}
+/* Admin typing wala nakli row AI me band */
+window.showAdminTyping=function(){var o=document.getElementById('adminTypingRow');if(o)o.remove()};
+/* chatStatus par connected text aaye to turant saaf */
+setInterval(function(){var el=document.getElementById('chatStatus');
+ if(el&&/Admin (connected|connecting|disconnected|typing)/.test(el.textContent)){
+  el.textContent='● Online — instant replies';el.style.color='var(--green)'}},700);
+
+var seenAdminKey='pga_chats_seen_admin';
+function seenAdmin(){try{return JSON.parse(localStorage.getItem(seenAdminKey)||'{}')}catch(e){return{}}}
+function myTickets(cb){
+ if(!tok())return cb([]);
+ api('/api/support/mine').then(function(r){cb(r.tickets||[])}).catch(function(){cb([])});
+}
+/* bell panel ke liye admin message list + PGA Chats badge count */
+window.__pgaMineAdmin=[];
+window.__pgaChatsBadge=function(){
+ myTickets(function(ts){
+  var seen=seenAdmin(),unread=0,mine=[];
+  ts.forEach(function(t){if(t.adminReply){mine.push({id:t.id,text:t.adminReply,at:t.repliedAt||t.createdAt||Date.now()});
+   if(!seen[t.id+'|'+t.adminReply])unread++}});
+  window.__pgaMineAdmin=mine;
+  var b=document.getElementById('pgaChatsCount');
+  if(b){b.textContent=unread>9?'10+':String(unread);b.style.display=unread?'inline-flex':'none'}
+ });
+};
+setInterval(function(){if(tok()&&!document.hidden)window.__pgaChatsBadge()},5000);
+setTimeout(window.__pgaChatsBadge,1200);
+
+function fmtT(ms){try{return ms?new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}catch(e){return''}}
+function proofHTML(data,alt){
+ if(!data)return'';
+ if(/^data:image\//.test(data))return '<img src="'+data+'" alt="'+esc(alt)+'">';
+ if(/^data:video\//.test(data))return '<video controls playsinline src="'+data+'"></video>';
+ return '<div>📎 proof</div>';
+}
+function threadHTML(ts){
+ var items=[];
+ ts.slice().reverse().forEach(function(t){
+  if(t.message&&t.message!=='Admin message')
+   items.push('<div class="pga-bubble player pga-mine"><span class="pga-who">👤 Tum</span>'+esc(t.message)+proofHTML(t.proof,'Mera proof')+'<span class="pga-when">'+esc(fmtT(t.createdAt))+'</span></div>');
+  if(t.adminReply)
+   items.push('<div class="pga-bubble adminb"><span class="pga-who">👑 Admin</span>'+esc(t.adminReply)+proofHTML(t.replyProof,'Admin photo')+'<span class="pga-when">'+esc(fmtT(t.repliedAt))+'</span></div>');
+ });
+ return items.length?items.join(''):
+  '<div class="pga-card">Abhi admin se koi chat nahi hai.<br>Neeche message likh kar bhejo, ya AI chat me <b>👑 Talk to Admin</b> likho.<br>ℹ️ Admin jab message karega to wo yahi <b>🦅 PGA Chats</b> me show hoga.</div>';
+}
+function openMyChats(){
+ var old=document.getElementById('pgaMyChats');if(old)old.remove();
+ var d=document.createElement('div');d.className='pga-slide';d.id='pgaMyChats';d.style.zIndex='100003';
+ d.innerHTML='<button class="pga-btn" id="pgaMyChatsBack" type="button">← Back</button>'+
+  '<h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">🦅 PGA Chats</h2>'+
+  '<div class="pga-card" style="font-size:13.5px">ℹ️ Admin jab message karega to wo yahi <b>🦅 PGA Chats</b> me show hoga — AI chat me admin ka message nahi aata. Admin ka message <b>white bubble</b> me upar <b>👑 Admin</b> likha aayega, tumhara message dusri side green bubble me.</div>'+
+  '<div id="pgaMyThread">Loading…</div>'+
+  '<input class="pga-in" id="pgaMyReply" placeholder="Admin ko message likho…" autocomplete="off">'+
+  '<button class="pga-btn" id="pgaMySend" type="button">➤ Send</button>';
+ document.body.appendChild(d);
+ document.getElementById('pgaMyChatsBack').onclick=function(){d.remove()};
+ function load(){
+  var box=document.getElementById('pgaMyThread');if(!box)return;
+  if(!tok()){box.innerHTML='<div class="pga-card">Pehle login karo, phir admin se chat yahan dikhegi. Bina login ke AI chat me <b>👑 Talk to Admin</b> likh kar apna UID do.</div>';return}
+  myTickets(function(ts){
+   var box2=document.getElementById('pgaMyThread');if(!box2)return;
+   box2.innerHTML=threadHTML(ts);
+   var seen=seenAdmin();
+   ts.forEach(function(t){if(t.adminReply)seen[t.id+'|'+t.adminReply]=1});
+   try{localStorage.setItem(seenAdminKey,JSON.stringify(seen))}catch(e){}
+   window.__pgaChatsBadge();
+   d.scrollTop=d.scrollHeight;
+  });
+ }
+ load();
+ var poll=setInterval(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},4000);
+ function send(){
+  var inp=document.getElementById('pgaMyReply');var v=(inp.value||'').trim();if(!v)return;
+  if(!tok())return toast('Pehle login karo');
+  inp.value='';
+  api('/api/support',{message:v}).then(function(){toast('✅ Message admin ko gaya');load()})
+   .catch(function(e){toast('⚠️ '+e.message);inp.value=v});
+ }
+ document.getElementById('pgaMySend').onclick=send;
+ document.getElementById('pgaMyReply').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();send()}});
+}
+window.__pgaOpenMyChats=openMyChats;
+
+/* PGA Chats row: player ko bhi dikhe, info line + count badge ke saath.
+   Admin token ho to purana admin list wala button hi rahega. */
+function paintRow(){
+ var row=document.getElementById('pgaChatsRow'),b=document.getElementById('pgaChatsBtn');
+ if(!row||!b)return;
+ if(!document.getElementById('pgaChatsInfo')){
+  var info=document.createElement('div');info.id='pgaChatsInfo';
+  info.style.cssText='font-size:12.5px;font-weight:800;color:#aebadd;padding:6px 2px 0;line-height:1.45';
+  info.innerHTML='ℹ️ Admin jab message karega to wo <b style="color:#ffd84d">🦅 PGA Chats</b> me show hoga — AI chat me nahi.';
+  row.appendChild(info);
+ }
+ if(atok()){row.classList.remove('hidden');
+  if(b.dataset.mode==='player'){b.dataset.mode='admin';b.textContent='🦅 PGA Chats — tap to open all chats'}
+  return} /* admin: list wala rasta purana */
+ row.classList.remove('hidden');
+ if(b.dataset.mode!=='player'){
+  b.dataset.mode='player';
+  b.innerHTML='🦅 PGA Chats — Admin ke message yahan <span id="pgaChatsCount" style="display:none;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#ff1638;color:#fff;font-size:12.5px;font-weight:900;border:2px solid #fff;margin-left:6px">0</span>';
+ }
+ b.onclick=openMyChats;
+}
+paintRow();setInterval(paintRow,600);
 })();
 </script>
 </body>

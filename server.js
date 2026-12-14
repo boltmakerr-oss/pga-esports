@@ -218,6 +218,7 @@ function seedOwnerAdmin(){
  }
  db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run('owner_pass_version',OWNER_PASS_VERSION);
 }
+const playerNotif=(accId,text,kind)=>{try{db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(String(text).slice(0,500),now(),accId,kind||'admin','PGA ESPORTS')}catch(e){}};
 const pubAdmin=a=>a?{id:a.id,adminId:a.admin_id,name:a.name||(a.main?'PGA OWNER':a.admin_id),main:!!a.main,role:a.main?'owner':'admin',createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null}:null;
 const getSet=(k,d='')=>{const r=db.prepare('SELECT v FROM settings WHERE k=?').get(k);return r?r.v:d};
 const setSet=(k,v)=>db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k,String(v));
@@ -528,6 +529,11 @@ const server=http.createServer(async(req,res)=>{
        .run(map[b.status],type,until,String(b.reason||'You broke the tournament rules.').slice(0,160),proof?JSON.stringify(proof):null,now(),b.accountId);
      /* session rakho: client 3s poll me turant ban screen+logout dekhega; server guard banned actions block karta hai */
      db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('Admin action: '+targetAcc.name+' (UID '+targetAcc.uid+') -> '+(type==='temp'?'banned '+(parseInt(b.days)||7)+' days':type||'unbanned')+(b.reason?' · '+String(b.reason).slice(0,80):''),now());
+     playerNotif(targetAcc.id,map[b.status]==='active'
+       ?'✅ Your account is active again — welcome back, '+(targetAcc.name||'Warrior')+'! Play clean and Booyah is yours.'
+       :(type==='freeze'?'🧊 Your account is FROZEN by the admin. ':'🚫 Your account is BANNED by the admin'+(type==='temp'?' for '+(parseInt(b.days)||7)+' days':'')+'. ')
+         +'Reason: '+String(b.reason||'You broke the tournament rules.').slice(0,160)
+         +' Talk to Admin from AI Support / PGA Chats with your PGAID + UID.','admin');
      return send(res,200,{ok:true,status:map[b.status],banType:type,until,account:pub(expireBan(db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId)))});
    }
    if(p==='/api/admin/warning'&&req.method==='POST'){
@@ -538,6 +544,7 @@ const server=http.createServer(async(req,res)=>{
      const at=now(),until=new Date(Date.now()+86400000).toISOString();
      db.prepare('UPDATE accounts SET warning_text=?,warning_at=?,warning_until=? WHERE id=?').run(text,at,until,acc.id);
      db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('⚠️ 1-day warning sent to '+acc.name+' (UID '+acc.uid+')',now());
+     playerNotif(acc.id,'⚠️ ADMIN WARNING (1 day): '+text,'admin');
      return send(res,200,{ok:true,warning:{text,at:new Date(at).getTime(),until:new Date(until).getTime()}});
    }
    if(p==='/api/admin/proofs'&&req.method==='GET'){
@@ -583,6 +590,8 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/matches'&&req.method==='POST'){const r=saveMatch(b,null);if(r.error)return send(res,400,{error:r.error});
      db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match created',r.match.name+' at '+(r.match.match_time||'time not set'),now());
      db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('🏆 New match created: '+r.match.name,now());
+     for(const pa of db.prepare('SELECT id,name FROM accounts').all())
+       playerNotif(pa.id,'🏆 New match: '+r.match.name+' — match box Home/Matches me aa gaya hai, slot book karo '+(pa.name||'Warrior')+'!','broadcast');
      return send(res,200,{ok:true,match:pubMatch(r.match,null,true)})}
    if((p==='/api/admin/matches/update'||p==='/api/admin/match')&&req.method==='POST'){
      const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
@@ -654,6 +663,9 @@ const server=http.createServer(async(req,res)=>{
      if(!reply)return send(res,400,{error:'Reply likho'});
      db.prepare("UPDATE tickets SET admin_reply=?,replied_at=?,reply_by=?,status='replied',reply_proof=? WHERE id=?")
        .run(reply,now(),adm.admin_id,replyProof,t.id);
+     const racc=t.account_id?db.prepare('SELECT * FROM accounts WHERE id=?').get(t.account_id)
+       :db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(t.uid||''));
+     if(racc)playerNotif(racc.id,reply,'admin');
      return send(res,200,{ok:true,id:t.id,uid:t.uid||'',adminReply:reply,replyProof})}
    if(p==='/api/admin/records'){const q='%'+(u.searchParams.get('q')||'')+'%';return send(res,200,{records:db.prepare('SELECT * FROM records WHERE title LIKE ? OR detail LIKE ? OR created LIKE ? ORDER BY id DESC').all(q,q,q)})}
    if(p==='/api/admin/clips'&&req.method==='GET')return send(res,200,{clips:db.prepare('SELECT * FROM clips ORDER BY id DESC').all()});
@@ -663,7 +675,7 @@ const server=http.createServer(async(req,res)=>{
 
    if(p==='/api/admin/broadcast'&&req.method==='POST'){const text=String(b.text||b.message||'').trim().slice(0,500);if(!text)return send(res,400,{error:'Write a notification first'});let targets=[];if(Array.isArray(b.uids)&&b.uids.length){const seenU=new Set();for(const u of b.uids){const key=String(u);if(seenU.has(key))continue;seenU.add(key);const t=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(key,key);if(t)targets.push(t)}}else if(b.target==='booked')targets=db.prepare('SELECT DISTINCT a.* FROM accounts a JOIN bookings bk ON bk.captain_id=a.id').all();else if(b.accountId||b.pgaid||b.uid){const t=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(t)targets=[t]}else targets=db.prepare('SELECT * FROM accounts').all();for(const t of targets){const msg=text.replace(/\{name\}/gi,t.ign||t.name||'Warrior').replace(/\{ign\}/gi,t.ign||t.name||'Warrior').replace(/\{pgaid\}/gi,t.pgaid||'');db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(msg,now(),t.id,b.kind==='bot'?'bot':'broadcast','PGA ESPORTS')}return send(res,200,{ok:true,sent:targets.length})}
    if(p==='/api/admin/winner'&&req.method==='POST'){const w=b.winner||b;setSet('winner',JSON.stringify(w));const players=w.players||[];for(const pl of players){const a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||''),String(pl.pgaid||''));if(a){const k=parseInt(pl.kills)||0;db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id)}}db.prepare('INSERT INTO notifications(text,created,kind,title) VALUES(?,?,?,?)').run('🏆 BOOYAH Winner: '+(w.team||w.name||'Winner'),now(),'winner','Winner');return send(res,200,{ok:true,winner:w})}
-   if(p==='/api/admin/badge'&&req.method==='POST'){const a=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(!a)return send(res,404,{error:'Account not found'});const on=(b.approve!==undefined?!!b.approve:(b.give!==undefined?!!b.give:!!b.on));db.prepare('UPDATE accounts SET badge=?,blue_tick=?,badge_status=? WHERE id=?').run(on?1:0,on?1:0,on?'approved':(b.reject?'rejected':'removed'),a.id);return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
+   if(p==='/api/admin/badge'&&req.method==='POST'){const a=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(!a)return send(res,404,{error:'Account not found'});const on=(b.approve!==undefined?!!b.approve:(b.give!==undefined?!!b.give:!!b.on));db.prepare('UPDATE accounts SET badge=?,blue_tick=?,badge_status=? WHERE id=?').run(on?1:0,on?1:0,on?'approved':(b.reject?'rejected':'removed'),a.id);playerNotif(a.id,on?('Congratulations '+(a.name||'Warrior')+'! The admin watched your gameplay and gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings. '+(a.pgaid||'')):('Warrior, the admin has removed your PGA Badge. '+(a.pgaid||'')),'bot');return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
    if(p==='/api/admin/tickets/delete'&&req.method==='POST'){db.prepare('DELETE FROM tickets WHERE id=?').run(b.id);return send(res,200,{ok:true})}
    if(p==='/api/admin/factory-reset'&&req.method==='POST'){
      if(!adm.main)return send(res,403,{error:'Only the owner admin can factory reset'});
