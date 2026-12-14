@@ -12931,5 +12931,68 @@ window.__pgaDelTicket=function(id){api('/api/admin/tickets/delete',{admin:true,m
 pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollMe();pollPresence()},1000);
 })();
 </script>
+
+<script id="pga-notif-fix">
+(function(){'use strict';
+function tok(){return localStorage.getItem('pga_api_token')||''}
+function atok(){return localStorage.getItem('pga_admin_token')||''}
+function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function api(p,admin,body){var h={'Content-Type':'application/json'};var t=admin?atok():tok();if(t)h.Authorization='Bearer '+t;return fetch(p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
+function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
+/* BROADCAST FIX: button ab server ko bhejega (pehle sirf local tha) */
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('#bcSendBtn');if(!b)return;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ var title=(document.getElementById('bcTitle')||{}).value||'';
+ var text=((document.getElementById('bcText')||{}).value||'').trim();
+ var aud=(document.getElementById('bcAudience')||{}).value||'all';
+ var err=document.getElementById('bcErr'),ok=document.getElementById('bcOk');
+ if(err)err.textContent='';if(ok)ok.textContent='';
+ if(!atok()){if(err)err.textContent='🔒 Pehle admin login karo.';return}
+ if(text.length<3){if(err)err.textContent='⚠️ Message likho.';return}
+ var full=(title.trim()?title.trim()+' — ':'')+text;
+ b.disabled=true;
+ api('/api/admin/broadcast',true,{text:full,target:aud==='booked'?'booked':'all'}).then(function(r){
+   b.disabled=false;
+   document.getElementById('bcTitle').value='';document.getElementById('bcText').value='';
+   if(ok)ok.textContent='✅ Notification bhej diya — '+r.sent+' ID par gaya. Player ke 🔔 bell + AI chat me dikhega.';
+   toast('📣 Broadcast gaya — '+r.sent+' ID par');
+ }).catch(function(er){b.disabled=false;if(err)err.textContent='⚠️ '+er.message});
+},true);
+/* festival quick-send: naam ke saath har ID ko */
+setInterval(function(){
+ var btn=document.getElementById('bcSendBtn');
+ if(!btn||document.getElementById('bcFest'))return;
+ var d=document.createElement('div');d.id='bcFest';d.style.cssText='margin-top:10px;display:flex;gap:6px;flex-wrap:wrap';
+ d.innerHTML='<b style="width:100%">🎉 Festival wish (naam ke saath sab ID ko):</b>'+['Happy Eid Mubarak','Happy Holi','Happy Diwali','Happy Christmas','Happy New Year'].map(function(f){return '<button type="button" class="btn btn-ghost btn-sm" data-fest="'+f+'">'+f+'</button>'}).join('')+'<small style="width:100%;opacity:.8">Message me {name} likhoge to har player ka apna naam aayega. Upar title hamesha PGA ESPORTS rahega, message red me jayega.</small>';
+ btn.parentElement.appendChild(d);
+ d.addEventListener('click',function(e){var f=e.target.getAttribute&&e.target.getAttribute('data-fest');if(!f)return;
+   if(!atok())return toast('🔒 Pehle admin login karo');
+   api('/api/admin/broadcast',true,{text:f+', {name}! 🦅 — Team PGA ESPORTS',target:'all'}).then(function(r){toast('🎉 '+f+' gaya — '+r.sent+' ID par naam ke saath')}).catch(function(er){toast(er.message)})});
+},1500);
+/* BELL BADGE + panel: server notifications, title PGA ESPORTS / Admin message, message red */
+var seen=+(localStorage.getItem('pga_notif_seen2')||0),last=[];
+function fmt(d){try{return new Date(d).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return d||''}}
+function paint(){var bd=document.getElementById('bellBadge');if(!bd)return;var n=last.filter(function(x){return x.id>seen}).length;bd.textContent=n;bd.classList.toggle('hidden',n<=0)}
+function poll(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){
+ var rows=j.notifications||[];var fresh=rows.filter(function(x){return x.id>seen});
+ if(seen&&fresh.length){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA ESPORTS')+': '+n.text)})}
+ last=rows;paint();
+}).catch(function(){})}
+document.addEventListener('click',function(e){
+ var el=e.target.closest&&e.target.closest('#bellBtn');if(!el||!tok())return;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ api('/api/notifications').then(function(j){last=j.notifications||[];
+  var old=document.getElementById('pgaNotifSlide');if(old)old.remove();
+  var d=document.createElement('div');d.className='pga-slide';d.id='pgaNotifSlide';
+  d.innerHTML='<button class="pga-btn" onclick="document.getElementById(\'pgaNotifSlide\').remove()">← Back</button><h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">🔔 Notifications</h2>'+
+   (last.length?last.map(function(n){return '<div class="pga-card"><b style="color:#ffd84d">'+esc(n.title||'PGA ESPORTS')+'</b><div class="pga-red" style="white-space:pre-line;margin:4px 0">'+esc(n.text)+'</div><small>🕐 '+esc(fmt(n.created))+'</small></div>'}).join(''):'<div class="pga-card">No notifications yet.</div>');
+  document.body.appendChild(d);
+  if(last[0]){seen=last[0].id;localStorage.setItem('pga_notif_seen2',seen);localStorage.setItem('pga_notif_seen',seen);paint()}
+ }).catch(function(er){toast(er.message)});
+},true);
+poll();setInterval(poll,1000);
+})();
+</script>
 </body>
 </html>
