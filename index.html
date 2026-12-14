@@ -2659,6 +2659,14 @@ body{top:0!important}
       <div class="admin-box goldbox">
         <h3>🏆 WINNER BOOYAH — POINT TABLE PUBLISH KARO</h3>
         <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Aaj ke winner squad ke <b style="color:var(--gold)">chaaro player naam + kills + points</b> bharo. Publish karte hi Home par <b style="color:var(--gold)">glowing BOOYAH slide</b> chalegi, sab ID par notification jayega, aur jiska <b style="color:var(--cyan)">PGAID / UID</b> sahi milega uski <b style="color:var(--green)">ranking — kills, XP (1 kill = +10 XP, BOOYAH = +100 XP), wins aur level</b> — turant update ho jayegi. Sirf official PGA tournament ka result yahan dalo; organizer ke alag match ka XP nahi badhta.</p>
+        <div class="admin-box" style="margin:0 0 14px;border:1.5px dashed var(--gold)">
+          <h3 style="margin:2px 0 8px">📸 WINNER SCREENSHOT — AUTO DETECT</h3>
+          <p style="color:var(--muted);font-weight:700;margin:0 0 10px">Result screenshot yahan dalo — sirf <b style="color:var(--gold)">player naam + PGAID (pic me likha ho to) + kills</b> detect hoga, baaki kuch nahi. Jo player <b style="color:var(--green)">registered</b> hai uske naam ke neeche <b>✅ Registered</b> tick lag jayega (pic me mark karke bhej sakte ho, naam se bhi pakad lega) — sirf usi ki ranking badhegi, baaki 3 normal player slide par naam ke saath aayenge. <b style="color:var(--cyan)">Points rule: 1 kill = 2 points, BOOYAH placement = +12 team total me.</b></p>
+          <label style="display:flex;gap:8px;align-items:center;font-weight:900;margin:0 0 10px"><input type="checkbox" id="winShotAuto" checked style="width:22px;height:22px"> 🤖 AUTO detect ON — pic dalte hi naam/PGAID/kill/points bhar jayega (OFF = mai khud manual bharunga)</label>
+          <input type="file" id="winShotFile" accept="image/*" multiple>
+          <div id="winShotStatus" style="font-weight:800;color:var(--cyan);margin:8px 0"></div>
+          <div id="winShotPreview" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+        </div>
         <div class="grid2">
           <div class="field"><label>Winner Team Name</label><input id="winTeam" placeholder="e.g. TEAM PGA" maxlength="50" autocomplete="off"></div>
           <div class="field"><label>Match Name</label><input id="winMatch" placeholder="e.g. FREE MATCH — Bermuda Squad" maxlength="60" autocomplete="off"></div>
@@ -11543,7 +11551,8 @@ function collectWinner(){
     name=name.trim();if(!name)continue;
     players.push({name:name,ref:(($("#winRef"+i)||{}).value||"").trim(),
       kills:Math.max(0,parseInt(($("#winKills"+i)||{}).value,10)||0),
-      points:Math.max(0,parseInt(($("#winPoints"+i)||{}).value,10)||0)});
+      points:Math.max(0,parseInt(($("#winPoints"+i)||{}).value,10)||0),
+      registered:!!(($("#winReg"+i)||{}).checked)});
   }
   return {team:(($("#winTeam")||{}).value||"").trim(),
     matchName:(($("#winMatch")||{}).value||"").trim(),
@@ -11576,6 +11585,7 @@ window.fillWinnerForm=function(){
     set("#winName"+i,pl.name);set("#winRef"+i,pl.ref||(pl.uid?"PGAID #"+(pl.pgaSeq||""):""));
     set("#winKills"+i,pl.kills==null?"":pl.kills);
     set("#winPoints"+i,pl.points==null?"":pl.points);
+    var rg=$("#winReg"+i);if(rg)rg.checked=!!(pl.registered||pl.uid);
   }
 };
 function renderWinnerHistory(){
@@ -11601,7 +11611,7 @@ function publishWinner(withRanking){
   }
   var matched=[],unmatched=[];
   w.players.forEach(function(pl){
-    var acc=resolveWinnerPlayer(pl.ref,pl.name);
+    var acc=pl.registered?resolveWinnerPlayer(pl.ref,pl.name):null;
     if(acc){pl.uid=String(acc.uid);pl.pgaSeq=pgaSeqOf(acc);matched.push({pl:pl,acc:acc})}
     else unmatched.push(pl.name);
   });
@@ -12992,6 +13002,173 @@ document.addEventListener('click',function(e){
  }).catch(function(er){toast(er.message)});
 },true);
 poll();setInterval(poll,1000);
+})();
+</script>
+
+<script id="pga-winshot">
+(function(){'use strict';
+var shots=[],seq=0;
+function $(id){return document.getElementById(id)}
+function esc(x){return String(x==null?'':x).replace(/[&<>\"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function status(t){var e=$('winShotStatus');if(e)e.textContent=t}
+function autoOn(){var e=$('winShotAuto');return !e||e.checked}
+/* registered tick har player row ke neeche */
+function addRegTicks(){
+ for(var i=1;i<=4;i++){
+  if($('winReg'+i))continue;
+  var nameEl=$('winName'+i);if(!nameEl)continue;
+  var row=nameEl.closest('.win-form-row');if(!row)continue;
+  var lab=document.createElement('label');
+  lab.style.cssText='display:flex;gap:8px;align-items:center;font-weight:900;grid-column:1/-1;color:var(--green)';
+  lab.innerHTML='<input type="checkbox" id="winReg'+i+'" style="width:22px;height:22px"> ✅ Registered player hai — iski ranking (kills/XP/wins) update hogi';
+  row.appendChild(lab);
+ }
+}
+addRegTicks();setInterval(addRegTicks,1500);
+var autoBox=$('winShotAuto');
+if(autoBox){autoBox.checked=localStorage.getItem('pga_winshot_auto')!=='0';
+ autoBox.addEventListener('change',function(){localStorage.setItem('pga_winshot_auto',autoBox.checked?'1':'0');
+  status(autoBox.checked?'🤖 AUTO ON — pic dalte hi detect hoga.':'✋ AUTO OFF — pic sirf preview hogi, naam/kill tum khud manual bharo.');});}
+/* points rule: 1 kill=2, BOOYAH +12 total */
+function pointsFor(kills){return Math.max(0,+kills||0)*2}
+function recalcTotal(){
+ var sum=0,any=false;
+ for(var i=1;i<=4;i++){var n=($('winName'+i)||{}).value||'';if(n.trim()){any=true;sum+=+(($('winPoints'+i)||{}).value||0)}}
+ if(any&&$('winTotalPoints'))$('winTotalPoints').value=sum+12;
+}
+document.addEventListener('input',function(e){
+ if(!autoOn())return;
+ var m=/^winKills([1-4])$/.exec(e.target.id||'');if(!m)return;
+ var p=$('winPoints'+m[1]);if(p)p.value=pointsFor(e.target.value);
+ recalcTotal();
+});
+var STOP={booyah:1,winner:1,win:1,kills:1,kill:1,points:1,point:1,pts:1,team:1,match:1,rank:1,total:1,squad:1,player:1,damage:1,survival:1,score:1,scoreboard:1,result:1,results:1,bermuda:1,battle:1,royale:1,classic:1,free:1,fire:1,registered:1,register:1,pga:1,esports:1,placement:1,headshot:1,assists:1,assist:1,revive:1,heal:1,top:1};
+function parseWinnerText(text){
+ var lines=String(text||'').split(/\n+/),players=[],pendingPga='';
+ lines.forEach(function(raw){
+  var line=String(raw||'').trim();if(!line)return;
+  var pga=(line.match(/#?\s*(10\d{3,5})\b/)||[])[1]||'';
+  var hasPgaWord=/pga\s?id/i.test(line);
+  var killM=line.match(/(\d{1,2})\s*(?:kills?|🎯)/i)||line.match(/(?:kills?|🎯)\s*[:x]?\s*(\d{1,2})/i);
+  var kills=killM?parseInt(killM[1],10):null;
+  var clean=line.replace(/pga\s?id\s*#?\s*10\d{3,5}/ig,' ').replace(/#\s*10\d{3,5}/g,' ')
+    .replace(/\d{1,2}\s*kills?/ig,' ').replace(/kills?\s*[:x]?\s*\d{1,2}/ig,' ')
+    .replace(/[✅✔☑]/g,' REGISTERED_MARK ');
+  var marked=/REGISTERED_MARK/.test(clean)||/\bregistered\b/i.test(line);
+  clean=clean.replace(/REGISTERED_MARK/g,' ');
+  /* line ke end wala number = kills (result screen par naam ke saamne) */
+  if(kills===null){var tail=clean.match(/^(.*?)[\s:.-]+(\d{1,2})\s*$/);
+   if(tail&&/[A-Za-z]/.test(tail[1])){kills=parseInt(tail[2],10);clean=tail[1];}}
+  clean=clean.replace(/^[^A-Za-z0-9@]+/,'').replace(/[^A-Za-z0-9@._\- ]+$/,'').trim();
+  var words=clean.split(/\s+/).filter(function(w){
+    var c=w.toLowerCase().replace(/[^a-z0-9]/g,'');
+    return c.length>=2&&!STOP[c]&&!/^\d+$/.test(c);});
+  var name=words.join(' ').trim();
+  if(!name||name.replace(/[^A-Za-z0-9]/g,'').length<3){
+    if(pga&&(hasPgaWord||/^#/.test(line.trim())))pendingPga=pga;
+    return;
+  }
+  if(players.some(function(pl){return pl.name.toLowerCase()===name.toLowerCase()}))return;
+  players.push({name:name,pgaid:pga||pendingPga,kills:kills==null?0:kills,marked:marked});
+  pendingPga='';
+ });
+ return players.slice(0,4);
+}
+window.__winParse=parseWinnerText;
+function accounts(){
+ var list=[];
+ try{(window.users||[]).forEach(function(u){list.push({name:u.ign||u.name,ign:u.ign,uid:String(u.uid||''),pgaSeq:(typeof pgaSeqOf==='function'?pgaSeqOf(u):u.pgaSeq)})})}catch(e){}
+ (window.__pgaAcc||[]).forEach(function(a){list.push({name:a.ign||a.name,ign:a.ign,uid:String(a.uid||''),pgaid:a.pgaid})});
+ return list;
+}
+function matchAccount(pl){
+ var accs=accounts();
+ if(pl.pgaid){
+  var byPga=accs.filter(function(a){
+    return String(a.pgaSeq||'')===String(pl.pgaid)||String(a.pgaid||'').replace(/\D/g,'')===String(pl.pgaid);})[0];
+  if(byPga)return byPga;
+ }
+ if(typeof pgaBestNameMatch==='function'&&typeof pgaNameOk==='function'){
+  var best=pgaBestNameMatch(pl.name,accs);
+  if(pgaNameOk(best))return best.candidate;
+ }
+ return null;
+}
+function fillPlayers(players){
+ var regCount=0;
+ players.forEach(function(pl,i){
+  var n=i+1,acc=matchAccount(pl);
+  if($('winName'+n))$('winName'+n).value=pl.name;
+  var ref=pl.pgaid?('PGAID #'+pl.pgaid):(acc?(acc.pgaSeq?('PGAID #'+acc.pgaSeq):(acc.pgaid||acc.uid)):'');
+  if($('winRef'+n))$('winRef'+n).value=ref;
+  if($('winKills'+n))$('winKills'+n).value=pl.kills;
+  if($('winPoints'+n))$('winPoints'+n).value=pointsFor(pl.kills);
+  var reg=!!(acc||pl.marked);
+  if($('winReg'+n))$('winReg'+n).checked=reg;
+  if(reg)regCount++;
+ });
+ recalcTotal();
+ return regCount;
+}
+function renderShots(){
+ var box=$('winShotPreview');if(!box)return;
+ box.innerHTML=shots.map(function(sh){
+  return '<div style="width:150px"><img src="'+sh.url+'" style="width:150px;height:100px;object-fit:cover;border-radius:12px;border:1.5px solid var(--gold)">'+
+  '<div style="display:flex;gap:6px;margin-top:6px"><label class="btn btn-cyan btn-sm" style="cursor:pointer">🔄 Replace<input type="file" accept="image/*" class="hidden" data-win-replace="'+sh.id+'"></label>'+
+  '<button type="button" class="btn btn-red btn-sm" data-win-cut="'+sh.id+'">✕ Cut</button></div></div>';
+ }).join('');
+}
+function ocrFile(file,url){
+ return new Promise(function(resolve,reject){
+  var img=new Image();img.onload=function(){resolve(img)};img.onerror=reject;img.src=url;
+ }).then(function(img){
+  var cv=(typeof cropCanvas==='function')?cropCanvas(img,0,0,1,1,false):null;
+  if(!cv||typeof ocrCanvas!=='function')throw new Error('ocr');
+  return ocrCanvas(cv);
+ }).then(function(data){return parseWinnerText(data.text||'')});
+}
+function processAll(){
+ renderShots();
+ if(!shots.length){status('');return}
+ if(!autoOn()){status('✋ AUTO OFF hai — pic preview ready, naam/PGAID/kill neeche khud manual bharo.');return}
+ status('📸 Screenshot padha ja raha hai — sirf naam + PGAID + kills…');
+ var all=[],queue=Promise.resolve();
+ shots.forEach(function(sh){
+  queue=queue.then(function(){return ocrFile(sh.file,sh.url).then(function(pls){
+   pls.forEach(function(pl){
+    if(all.length<4&&!all.some(function(x){return x.name.toLowerCase()===pl.name.toLowerCase()}))all.push(pl);
+   });
+  }).catch(function(){})});
+ });
+ queue.then(function(){
+  if(!all.length){status('⚠️ Naam auto nahi padha (internet/OCR band ho sakta hai ya pic saaf nahi) — naam/kill manual bhar do, registered wale par ✅ tick laga do.');return}
+  var reg=fillPlayers(all);
+  status('✅ '+all.length+' player detect hue: '+all.map(function(pl){return pl.name+' 🎯'+pl.kills}).join(' · ')+
+   ' — '+reg+' registered (ranking update hogi), baaki normal. Points rule se bhar diye (1 kill=2, BOOYAH +12 total). Galat padha ho to theek karke Publish dabao.');
+ });
+}
+document.addEventListener('change',function(e){
+ if(e.target.id==='winShotFile'){
+  var files=Array.prototype.slice.call(e.target.files||[]).filter(function(f){return /^image\//.test(f.type)});
+  e.target.value='';
+  files.forEach(function(f){shots.push({id:++seq,file:f,url:URL.createObjectURL(f)})});
+  processAll();return;
+ }
+ var rep=e.target.getAttribute&&e.target.getAttribute('data-win-replace');
+ if(rep){
+  var sh=shots.filter(function(x){return String(x.id)===rep})[0];
+  var f=e.target.files&&e.target.files[0];if(!sh||!f)return;
+  URL.revokeObjectURL(sh.url);sh.file=f;sh.url=URL.createObjectURL(f);
+  processAll();
+ }
+});
+document.addEventListener('click',function(e){
+ var cut=e.target.closest&&e.target.closest('[data-win-cut]');
+ if(!cut)return;
+ var id=cut.getAttribute('data-win-cut');
+ shots=shots.filter(function(x){if(String(x.id)===id){URL.revokeObjectURL(x.url);return false}return true});
+ processAll();
+});
 })();
 </script>
 </body>
