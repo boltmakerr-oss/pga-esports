@@ -1122,8 +1122,8 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
   padding:10px 2px;margin:10px 0}
 .support-msg{max-width:88%;padding:10px 12px;border-radius:15px;font-weight:700;line-height:1.42;
   white-space:pre-line;word-break:break-word}
-.support-msg.user{align-self:flex-start;background:#d9fdd3;color:#111;border-bottom-left-radius:5px}
-.support-msg.admin{align-self:flex-end;background:#fff;color:#111;border-bottom-right-radius:5px}
+.support-msg.user{align-self:flex-start;background:#fff;color:#111;border-bottom-left-radius:5px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.support-msg.admin{align-self:flex-end;background:linear-gradient(160deg,#22c55e,#128c4a);color:#fff;border-bottom-right-radius:5px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
 .support-msg.ai{align-self:flex-start;background:rgba(255,255,255,.07);border:1px dashed rgba(147,164,200,.45)}
 .support-msg img,.support-msg video{width:100%;max-height:260px;object-fit:contain;border-radius:12px;
   background:#000;display:block;margin-top:8px}
@@ -1704,7 +1704,8 @@ body.day #adminModal .sheet{background:linear-gradient(180deg,rgba(255,255,255,.
 body.day .notif-body{background:rgba(255,255,255,.75)}
 body.day details.notif .notif-sub{color:#26324e}
 body.day .ai-answer{background:rgba(0,150,220,.09)}
-body.day .support-msg.user{background:rgba(0,150,220,.12)}
+body.day .support-msg.user{background:#fff;color:#111}
+body.day .support-msg.admin{background:linear-gradient(160deg,#22c55e,#128c4a);color:#fff}
 body.day .support-msg.ai{background:rgba(20,27,46,.06)}
 body.day .syslog{color:#33415e}
 body.day .empty,body.day .list-count{color:var(--muted)}
@@ -1891,8 +1892,8 @@ body.day .ls-panel{background:linear-gradient(165deg,#fff7e0,#ffffff)}
 body.day .ls-thread{background:rgba(20,27,46,.05)}
 .ls-msg{max-width:90%;padding:10px 12px;border-radius:15px;font-weight:700;line-height:1.45;
   white-space:pre-line;word-break:break-word}
-.ls-msg.me{align-self:flex-end;background:linear-gradient(90deg,var(--gold2),var(--gold));color:#1a1000}
-.ls-msg.admin{align-self:flex-start;background:rgba(0,229,255,.13);border:1px solid var(--line)}
+.ls-msg.me{align-self:flex-end;background:#fff;color:#111;border-bottom-right-radius:5px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.ls-msg.admin{align-self:flex-start;background:linear-gradient(160deg,#22c55e,#128c4a);color:#fff;border-bottom-left-radius:5px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
 .ls-msg.ai{align-self:flex-start;background:rgba(255,255,255,.07);border:1px dashed rgba(147,164,200,.5)}
 .ls-msg img,.ls-msg video{width:100%;max-height:260px;object-fit:contain;border-radius:12px;
   display:block;margin-top:8px;background:#000}
@@ -8533,7 +8534,7 @@ window.renderAdminSupport=function(){
       else if(msg.proofType==="video")
         proof='<video controls playsinline data-proof-clip="'+msg.proofClipId+'"></video>';
       return '<div class="support-msg '+esc(msg.from)+'">'+
-        '<b>'+(msg.from==="admin"?"👑 Admin":msg.from==="ai"?"🤖 AI":"👤 Player")+'</b> · '+
+        '<b>'+(msg.from==="admin"?"👑 Admin":msg.from==="ai"?"🤖 AI":esc(th.ign||th.name||(u&&(u.ign||u.name))||"Player"))+'</b> · '+
         esc(fmtTime(msg.at))+'\n'+esc(msg.text)+proof+'</div>';
     }).join("");
     return '<div class="support-thread'+((th.unreadAdmin||0)?" unread":"")+'">'+
@@ -10321,7 +10322,7 @@ function renderLoginThread(announce){
     box.classList.remove("hidden");return;
   }
   var html=th.messages.slice(-30).map(function(msg){
-    var who=msg.from==="admin"?"👑 Admin":msg.from==="ai"?"🤖 AI":"👤 You";
+    var who=msg.from==="admin"?"👑 Admin":msg.from==="ai"?"🤖 AI":esc((id.account&&(id.account.ign||id.account.name))||"You");
     var cls=msg.from==="user"?"me":msg.from;
     var proof="";
     if(msg.proofType==="image"&&msg.proofData)
@@ -10532,7 +10533,7 @@ window.renderAdminSupport=function(){
       else if(msg.proofType==="video")
         proof='<video controls playsinline data-proof-clip="'+msg.proofClipId+'"></video>';
       return '<div class="support-msg '+esc(msg.from)+'">'+
-        '<b>'+(msg.from==="admin"?"👑 Admin":msg.from==="ai"?"🤖 AI":"👤 Player")+'</b> · '+
+        '<b>'+(msg.from==="admin"?"👑 Admin":msg.from==="ai"?"🤖 AI":esc(th.ign||th.name||(u&&(u.ign||u.name))||"Player"))+'</b> · '+
         esc(fmtTime(msg.at))+'\n'+esc(msg.text)+proof+'</div>';
     }).join("");
     return '<div class="support-thread'+((th.unreadAdmin||0)?" unread":"")+'">'+
@@ -12755,10 +12756,10 @@ window.renderSupportBoard=function(){
      return '<div class="complaint-row"><div style="font-weight:900">🆔 UID '+esc(t.uid||"—")+
        (t.ign?' · '+esc(t.ign):"")+' <span style="color:var(--muted);font-size:12.5px">'+
        esc(t.createdAt?fmtTime(t.createdAt):"")+'</span></div>'+
-       ((t.message||t.msg)&&t.message!=="Admin message"&&t.msg!=="Admin message"?'<div class="support-msg user">'+esc(t.message||t.msg)+'</div>':"")+
+       ((t.message||t.msg)&&t.message!=="Admin message"&&t.msg!=="Admin message"?'<div class="support-msg user"><b style="color:#b45309">'+esc(t.ign||"Player")+'</b>\n'+esc(t.message||t.msg)+'</div>':"")+
        (t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
        (t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>':"")+
-       (t.adminReply?'<div class="support-msg admin"><b style="color:#b45309">👑 Admin</b>\n'+esc(t.adminReply)+'</div>':"")+
+       (t.adminReply?'<div class="support-msg admin"><b style="color:#ffe082">👑 Admin</b>\n'+esc(t.adminReply)+'</div>':"")+
        (t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
        '<div style="display:flex;gap:8px;margin-top:8px"><input data-support-reply="'+t.id+'" placeholder="Reply likho…" style="flex:1">'+
        '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div></div>';
@@ -12856,7 +12857,7 @@ window.renderAdminSupport=function(){
     var msgs=th.items.slice().reverse().map(function(t){
       var out="";
       if(t.message&&t.message!=="Admin message")
-        out+='<div class="support-msg user"><b>👤 Player</b> · '+esc(t.createdAt?fmtTime(t.createdAt):"")+'\n'+esc(t.message)+'</div>';
+        out+='<div class="support-msg user"><b style="color:#b45309">'+esc(th.ign||"Player")+'</b> · '+esc(t.createdAt?fmtTime(t.createdAt):"")+'\n'+esc(t.message)+'</div>';
       if(t.proof&&/^data:image\//.test(t.proof))
         out+='<img src="'+t.proof+'" alt="Player proof photo" style="max-width:100%;border-radius:12px;margin:6px 0">';
       if(t.proof&&/^data:video\//.test(t.proof))
@@ -12965,10 +12966,12 @@ header img,.logo img{filter:drop-shadow(0 0 14px #ff2d55) drop-shadow(0 4px 6px 
 .pga-uid{color:#ffd84d;font-weight:900}.pga-red{color:#ff3b57;font-weight:800}
 .pga-bubble{width:fit-content;max-width:82%;padding:10px 13px;border-radius:16px;margin:8px 0;background:#fff;color:#111;box-shadow:0 8px 20px rgba(0,0,0,.45);line-height:1.45;word-break:break-word;white-space:pre-line}
 .pga-bubble.player{background:#fff;color:#111;border-bottom-left-radius:5px}
-.pga-bubble.adminb{background:#d9fdd3;color:#111;border-bottom-right-radius:5px}
+.pga-bubble.adminb{background:linear-gradient(160deg,#22c55e,#128c4a);color:#fff;border-bottom-right-radius:5px}
 .pga-bubble .pga-who{display:block;font-size:11.5px;font-weight:900;letter-spacing:.3px;margin-bottom:3px}
 .pga-bubble.player .pga-who{color:#b45309}
-.pga-bubble.adminb .pga-who{color:#128c4a}
+.pga-bubble.adminb .pga-who{color:#ffe082}
+.pga-bubble.adminb .pga-when{color:rgba(255,255,255,.85)}
+.pga-bubble.adminb .pga-quotebox{background:rgba(255,255,255,.18);border-left-color:#fff;color:#fff}
 .pga-bubble .pga-when{display:block;font-size:11px;font-weight:700;color:#667781;margin-top:4px;text-align:right}
 .pga-bubble img,.pga-bubble video{max-width:100%;border-radius:12px;margin-top:6px}
 .pga-mine{margin-left:auto}
@@ -13553,8 +13556,8 @@ function proofHTML(data,alt){
 function threadHTML(ts){
  var items=[];
  ts.slice().reverse().forEach(function(t){
-  if(t.message&&t.message!=='Admin message')
-   var __pn=(typeof me==='function'&&me()&&(me().ign||me().name))||t.ign||'Player';items.push('<div class="pga-bubble player pga-mine"><span class="pga-who">'+esc(__pn)+'</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.message)+'</span>'+proofHTML(t.proof,'Mera proof')+'<span class="pga-when">'+esc(fmtT(t.createdAt))+'</span></div>');
+  if(t.message&&t.message!=='Admin message'){
+   var __pn=t.ign||(typeof me==='function'&&me()&&(me().ign||me().name))||'Player';items.push('<div class="pga-bubble player pga-mine"><span class="pga-who">'+esc(__pn)+'</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.message)+'</span>'+proofHTML(t.proof,'Mera proof')+'<span class="pga-when">'+esc(fmtT(t.createdAt))+'</span></div>');}
   if(t.adminReply)
    items.push('<div class="pga-bubble adminb"><span class="pga-who">👑 Admin</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.adminReply)+'</span>'+proofHTML(t.replyProof,'Admin photo')+'<span class="pga-when">'+esc(fmtT(t.repliedAt))+'</span></div>');
  });
