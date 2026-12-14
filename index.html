@@ -4440,7 +4440,7 @@ function renderAccount(){
     :(u.tickRequest?"⏳ Request sent for "+pgaIdText(u)+". Once the admin approves, your blue tick + priority support will activate instantly."
     :"Only the admin gives the blue tick. Send a request — the admin will check "+pgaIdText(u)+" and verify it.");
   $("#accIgn").textContent=u.ign;
-  $("#accMeta").innerHTML=pgaIdChip(u)+'<div style="margin-top:7px">Game UID '+esc(u.uid)+' · Code <span class="codechip">'+esc(u.code)+'</span></div>';
+  $("#accMeta").innerHTML=pgaIdChip(u)+'<div style="margin-top:7px">Game UID '+esc(u.uid)+'</div>';
   $("#editIgn").value=u.ign;$("#editUid").value=u.uid;$("#editHandle").value=u.handle;
   var eg=$("#editGmail");if(eg)eg.value=u.gmail||"";
   var gn=$("#gmailNote");if(gn)gn.textContent=u.gmail
@@ -5961,7 +5961,7 @@ window.renderAdminPlayers=function(){
       '<div class="kv"><span>Signup time</span><b>'+esc(fmtTime(u.createdAt||Date.now()))+'</b></div>'+
       '<div class="kv"><span>Last login time</span><b>'+(u.lastLoginAt?esc(fmtTime(u.lastLoginAt)):"— not recorded yet")+
         (u.loginCount?' · '+u.loginCount+' logins':"")+'</b></div>'+
-      '<div class="kv"><span>Code / Level / XP</span><b>'+esc(u.code)+' · Level '+levelOf(u.xp)+' · '+u.xp+' XP · '+u.matches+' matches</b></div>'+
+      '<div class="kv"><span>Level / XP</span><b>Level '+levelOf(u.xp)+' · '+u.xp+' XP · '+u.matches+' matches</b></div>'+
       '<div style="color:'+(ban?"#ff8296":"var(--green)")+';font-weight:800;margin-top:7px">'+esc(status)+'</div>'+
       '<details class="admin-slot-details"><summary>🚫 BAN / FREEZE / WARNING / PROOF OPTIONS</summary><div style="margin-top:10px">'+
       '<div class="ban-controls">'+
@@ -12053,6 +12053,7 @@ window.__pgaMePoll=function(){
 };
 window.__pgaAdminSync=function(){
   if(!atok())return Promise.resolve();
+  var __keepPanel=window.__adminPanel||"",__sheet=document.querySelector("#adminModal .sheet"),__keepScroll=__sheet?__sheet.scrollTop:0;
   return Promise.all([api("/api/admin/accounts","GET",null,true),
     api("/api/admin/squads","GET",null,true),
     api("/api/admin/matches","GET",null,true),
@@ -12079,6 +12080,8 @@ window.__pgaAdminSync=function(){
     if(window.renderServerAdminProfile)try{renderServerAdminProfile()}catch(e){}
     if(window.renderSupportBoard)try{renderSupportBoard()}catch(e){}
     if(window.renderAdminSupport)try{renderAdminSupport()}catch(e){}
+    if(__keepPanel&&window.showAdminPanel)try{showAdminPanel(__keepPanel,true)}catch(e){}
+    var __s2=document.querySelector("#adminModal .sheet");if(__s2)__s2.scrollTop=__keepScroll;
   }).catch(function(){});
 };
 var __lastNotif=parseInt(localStorage.getItem("pga_last_notif")||"0",10)||0;
@@ -12677,10 +12680,10 @@ window.renderSupportBoard=function(){
      return '<div class="complaint-row"><div style="font-weight:900">🆔 UID '+esc(t.uid||"—")+
        (t.ign?' · '+esc(t.ign):"")+' <span style="color:var(--muted);font-size:12.5px">'+
        esc(t.createdAt?fmtTime(t.createdAt):"")+'</span></div>'+
-       '<p style="margin:6px 0;font-weight:700">'+esc(t.message||t.msg||"")+'</p>'+
+       ((t.message||t.msg)&&t.message!=="Admin message"&&t.msg!=="Admin message"?'<div class="support-msg user" style="color:#fff;font-weight:700">'+esc(t.message||t.msg)+'</div>':"")+
        (t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
        (t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>':"")+
-       (t.adminReply?'<p style="margin:6px 0;color:var(--green);font-weight:800">👑 Tumhara reply: '+esc(t.adminReply)+'</p>':"")+
+       (t.adminReply?'<div class="support-msg admin" style="color:#ff4d6d;font-weight:900;border-left:3px solid #ff2d55;padding-left:8px">'+esc(t.adminReply)+'</div>':"")+
        (t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
        '<div style="display:flex;gap:8px;margin-top:8px"><input data-support-reply="'+t.id+'" placeholder="Reply likho…" style="flex:1">'+
        '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div></div>';

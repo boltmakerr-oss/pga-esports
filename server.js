@@ -458,7 +458,7 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{ok:true,reply:'Password reset done. Please log in.'});
   }
 
-  if(p==='/api/public-state'){const winner=parseJ(getSet('winner','null'));const rankings=db.prepare('SELECT * FROM accounts WHERE status=? ORDER BY kills DESC,xp DESC LIMIT 50').all('active').map(pub);return send(res,200,{winner,rankings})}
+  if(p==='/api/public-state'){const winner=parseJ(getSet('winner','null'));const rankings=db.prepare('SELECT * FROM accounts WHERE status=? ORDER BY kills DESC,xp DESC LIMIT 50').all('active').map(a=>{const r=pub(a);delete r.gmail;delete r.realName;delete r.ban;delete r.warning;delete r.badgeStatus;delete r.status;delete r.createdAt;delete r.lastLoginAt;delete r.editedAt;return r});return send(res,200,{winner,rankings})}
   if(p==='/api/notifications'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const rows=db.prepare('SELECT * FROM notifications WHERE account_id=? OR (account_id IS NULL AND kind IN (?,?,?)) ORDER BY id DESC LIMIT 50').all(a.id,'admin','winner','client');return send(res,200,{notifications:rows})}
   if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
   if(p==='/api/profile/banner'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const d=String(b.banner||'');if(d&&(!d.startsWith('data:image/')||d.length>4000000))return send(res,400,{error:'Send a smaller 16:9 banner image'});db.prepare('UPDATE accounts SET banner=? WHERE id=?').run(d||null,a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
@@ -625,8 +625,8 @@ const server=http.createServer(async(req,res)=>{
      const acc=db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
      if(!acc)return send(res,404,{error:'This UID is not registered on the server. Only a registered UID can receive admin messages.'});
      const r=db.prepare("INSERT INTO tickets(account_id,msg,proof,created,uid,ign,admin_reply,replied_at,reply_by,status,reply_proof) VALUES(?,?,?,?,?,?,?,?,?,'replied',?)")
-       .run(acc.id,'Admin message', '',now(),String(acc.uid),acc.name,message,now(),adm.admin_id,replyProof);
-     db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(message,now(),acc.id,'admin','Admin message');db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('👑 Admin message sent to '+acc.name+' (UID '+acc.uid+'): '+message.slice(0,100),now());
+       .run(acc.id,'', '',now(),String(acc.uid),acc.name,message,now(),adm.admin_id,replyProof);
+     db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(message,now(),acc.id,'admin','PGA ESPORTS');db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('👑 Admin message sent to '+acc.name+' (UID '+acc.uid+'): '+message.slice(0,100),now());
      return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid:String(acc.uid),ign:acc.name,adminReply:message,replyProof});}
    if(p==='/api/admin/tickets'){
      const rows=db.prepare('SELECT t.*,a.uid acc_uid,a.name acc_name FROM tickets t LEFT JOIN accounts a ON a.id=t.account_id ORDER BY t.id DESC LIMIT 80').all();
