@@ -793,7 +793,7 @@ body.typing .auth-bg *,body.typing .auth-card .logo,body.typing #splash *{animat
 .match-box .mb-img{position:relative;height:74px;overflow:hidden}
 .match-box .mb-img img.bg{width:100%;height:100%;object-fit:cover;display:block;animation:heroZoom 12s ease-in-out infinite alternate}
 .match-box .mb-img .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,6,16,.15),rgba(3,6,16,.88))}
-.match-box .mb-img .badge{position:absolute;left:9px;top:9px;font-size:9.5px;padding:4px 8px;max-width:calc(100% - 56px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.match-box .mb-img .badge{position:absolute;left:9px;top:9px;font-size:9px;letter-spacing:.6px;padding:4px 7px;max-width:calc(100% - 56px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .match-box .mb-eagle{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:10px;object-fit:cover;
   border:1.5px solid rgba(255,197,49,.8);box-shadow:var(--glow-gold)}
 .match-box .mb-body{padding:10px 12px 12px}
@@ -1069,19 +1069,149 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
 .squad-unreg b{color:#ff8296!important}
 @media(prefers-reduced-motion:reduce){
   .circle3d::before,.circle3d::after,.circle3d img,.admin-panel.on{animation:none!important}}
+
+/* ===== FINAL FIXES: entrance center glow / QR / admin slots-in-boxes /
+   UID support inbox / smooth FPS ===== */
+#splash{justify-content:center;align-items:center;text-align:center}
+.splash-eagle-wrap{position:relative;width:min(72vw,330px);aspect-ratio:1;margin:0 auto;
+  display:flex;align-items:center;justify-content:center;flex:none}
+.splash-eagle-wrap::before{content:"";position:absolute;inset:4%;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,197,49,.48),rgba(255,138,0,.20) 42%,rgba(0,229,255,.12) 62%,transparent 72%);
+  filter:blur(2px);animation:splashGlow 2.2s ease-in-out infinite}
+@keyframes splashGlow{0%,100%{transform:scale(.94);opacity:.72}50%{transform:scale(1.06);opacity:1}}
+#splash .ring{left:50%;top:50%;width:92%;margin:0;transform:translate(-50%,-50%);
+  animation:ringPulseCenter 2.5s ease-in-out infinite}
+#splash .ring.r2{width:112%;animation-delay:.45s}
+@keyframes ringPulseCenter{0%,100%{transform:translate(-50%,-50%) scale(.96);opacity:.65}
+  50%{transform:translate(-50%,-50%) scale(1.03);opacity:1}}
+#splashLogo{width:76%;margin:0 auto}
+#splashTitle,#splashSub,#splashBarWrap{margin-left:auto;margin-right:auto}
+.room-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:stretch}
+.qrbox{background:linear-gradient(180deg,rgba(7,13,32,.95),rgba(7,13,32,.98));
+  border:1.5px solid rgba(0,229,255,.65);box-shadow:0 0 22px rgba(0,229,255,.25)}
+.qr-img{display:block;width:min(100%,270px);aspect-ratio:1;object-fit:contain;margin:10px auto 4px;
+  background:#fff;border:8px solid #fff;border-radius:16px;box-shadow:0 0 24px rgba(0,229,255,.35)}
+.qr-note{margin-top:12px;background:rgba(255,197,49,.10);border:1.5px solid rgba(255,197,49,.65);
+  border-radius:16px;padding:13px 15px;color:#fff3c4;font-weight:900;line-height:1.5;text-align:center}
+.qr-note b{color:var(--gold)}
+.admin-slot-details{margin-top:12px;border:1px solid rgba(0,229,255,.35);border-radius:16px;
+  background:rgba(3,6,16,.38);padding:10px}
+.admin-slot-details>summary{cursor:pointer;font-family:Orbitron;font-weight:900;letter-spacing:.6px;
+  color:var(--cyan);padding:7px 4px;list-style:none}
+.admin-slot-details>summary::-webkit-details-marker{display:none}
+.admin-slots{margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+.admin-match-box{border:1.5px solid var(--line);border-radius:18px;padding:13px;margin-bottom:12px;
+  background:linear-gradient(165deg,rgba(22,38,90,.72),rgba(7,13,32,.94))}
+.admin-match-box.editing{border-color:rgba(255,197,49,.9);box-shadow:var(--glow-gold)}
+.support-thread{border:1.5px solid var(--line);border-radius:16px;padding:13px;margin-bottom:11px;
+  background:rgba(255,255,255,.045)}
+.support-thread.unread{border-color:rgba(255,197,49,.85);box-shadow:var(--glow-gold)}
+.support-msgs{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;
+  padding:10px 2px;margin:10px 0}
+.support-msg{max-width:88%;padding:10px 12px;border-radius:15px;font-weight:700;line-height:1.42;
+  white-space:pre-line;word-break:break-word}
+.support-msg.user{align-self:flex-start;background:rgba(0,229,255,.12);border:1px solid var(--line)}
+.support-msg.admin{align-self:flex-end;background:linear-gradient(90deg,var(--gold2),var(--gold));color:#1a1000}
+.support-msg.ai{align-self:flex-start;background:rgba(255,255,255,.07);border:1px dashed rgba(147,164,200,.45)}
+.support-msg img,.support-msg video{width:100%;max-height:260px;object-fit:contain;border-radius:12px;
+  background:#000;display:block;margin-top:8px}
+.msg-proof img,.msg-proof video{width:100%;max-height:280px;object-fit:contain;border-radius:12px;
+  background:#000;display:block;margin-top:8px}
+#qrModal{position:fixed;inset:0;z-index:360;display:flex;align-items:center;justify-content:center;
+  padding:18px;background:rgba(2,4,10,.92)}
+#qrModal.hidden{display:none!important}
+#qrModal .qr-card{width:min(520px,100%);text-align:center;background:linear-gradient(180deg,#111f42,#080f24);
+  border:1.5px solid rgba(0,229,255,.65);border-radius:24px;padding:18px;box-shadow:var(--glow-cyan)}
+#qrModal img{width:min(100%,440px);aspect-ratio:1;object-fit:contain;background:#fff;
+  border:10px solid #fff;border-radius:18px}
+/* FPS: expensive glow sweep / infinite zooms only where they earn it */
+@media(max-width:899px){
+  .card::after,.admin-box::after{animation:none;opacity:.38}
+  .match-box .mb-img img.bg{animation:none}
+  .free-hero,.page-hero{animation:none}
+  .tab.on,.admin-nav-btn.on{animation:none}
+  .slot{animation-duration:.32s}
+  .auth-bg .particle{display:none}
+}
+body.perf-lite .card::after,body.perf-lite .admin-box::after,
+body.perf-lite .match-box .mb-img img.bg,body.perf-lite .splash-eagle-wrap::before{animation:none!important}
+
+/* Admin chhote band boxes: har section alag box, tap par khule, scroll kam */
+.admin-box-collapsible{padding:0!important;overflow:hidden}
+.admin-box-head{width:100%;min-height:58px;border:0;cursor:pointer;text-align:left;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 16px;color:var(--text);
+  background:linear-gradient(165deg,rgba(28,48,110,.96),rgba(9,15,34,.98));
+  font-family:Orbitron;font-weight:900;letter-spacing:.8px;font-size:15.5px;line-height:1.35}
+.admin-box-head span:first-child{background:linear-gradient(90deg,#fff3c4,var(--gold) 55%,var(--cyan));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.admin-box-chev{flex:none;width:34px;height:34px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;color:#1a1000;font-size:22px;
+  background:linear-gradient(180deg,var(--gold),var(--gold2));box-shadow:var(--glow-gold);
+  transition:transform .25s ease}
+.admin-box-collapsible.open .admin-box-chev{transform:rotate(180deg)}
+.admin-box-body{display:none;padding:15px 15px 17px}
+.admin-box-collapsible.open .admin-box-body{display:block;animation:panelIn .28s ease both}
+.admin-subbox{padding:0!important;overflow:hidden}
+.admin-subbox-head{width:100%;min-height:52px;border:0;cursor:pointer;text-align:left;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;
+  color:var(--gold);background:rgba(255,197,49,.08);
+  font-family:Orbitron;font-weight:900;letter-spacing:.7px;font-size:15px}
+.admin-subbox-body{display:none;padding:14px}
+.admin-subbox.open .admin-subbox-body{display:block}
+.admin-subbox.open .admin-box-chev{transform:rotate(180deg)}
+.admin-box-body .field{margin-bottom:10px}
+.admin-box-body .field input,.admin-box-body .field select,
+.admin-box-body .field textarea{min-height:46px;padding:10px 13px}
+
+/* ============================================================
+   ADMIN SECTION BOXES (final): sirf 7 band box dikhte hain —
+   Matches / Bookings / Accounts / Settings / Profile /
+   AI Board / Clips. Boxes ke neeche koi lamba content nahi,
+   scroll nahi. Jis box par tap karo, sirf usi section ka
+   content usi box ke ANDAR khulta hai; dusra box tap karte
+   hi pehla band. Khule box par dobara tap = band.
+   ============================================================ */
+#adminBody{padding-bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.admin-box-hint{color:var(--muted);font-weight:800;font-size:14.5px;margin:0 2px 12px}
+.admin-box-hint b{color:var(--gold)}
+.admin-section-box{border:1.5px solid var(--line);border-radius:18px;margin-bottom:10px;
+  overflow:hidden;background:linear-gradient(165deg,rgba(22,38,90,.92),rgba(9,15,34,.96));
+  box-shadow:0 12px 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1)}
+.admin-section-box.open{border-color:rgba(255,197,49,.75);
+  box-shadow:var(--glow-gold),0 14px 32px rgba(0,0,0,.5)}
+.admin-section-box>.admin-nav-btn{width:100%;flex-direction:row;justify-content:flex-start;
+  gap:13px;padding:13px 58px 13px 16px;min-height:60px;border:0;border-radius:0;
+  font-size:16.5px;letter-spacing:1px;text-align:left;color:var(--text);
+  background:linear-gradient(165deg,rgba(28,48,110,.96),rgba(9,15,34,.98))}
+.admin-section-box>.admin-nav-btn svg{width:27px;height:27px;flex:none}
+.admin-section-box>.admin-nav-btn.on{transform:none;color:#1a1000;
+  background:linear-gradient(180deg,var(--gold),var(--gold2))}
+.admin-section-box>.admin-nav-btn .anav-badge{position:static;margin-left:auto;flex:none}
+.admin-section-chev{position:absolute;right:13px;top:50%;transform:translateY(-50%);
+  width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  color:#1a1000;font-size:22px;line-height:1;
+  background:linear-gradient(180deg,var(--gold),var(--gold2));box-shadow:var(--glow-gold);
+  transition:transform .25s ease}
+.admin-section-box.open .admin-section-chev{transform:translateY(-50%) rotate(180deg)}
+.admin-section-box>.admin-panel{padding:14px 12px 2px}
+.admin-section-box>.admin-panel .admin-box{margin-bottom:12px}
+@media(min-width:900px){#adminBody{padding-bottom:22px}}
 </style>
 </head>
 <body>
 <!-- SPLASH : 5 second animation + deep male voice -->
 <div id="splash">
-  <div class="ring r2"></div><div class="ring"></div>
-  <img id="splashLogo" class="logo-tap" draggable="false" role="button" tabindex="0" aria-label="PGA logo" src="eagle.jpg" alt="PGA Esports eagle logo">
+  <div class="splash-eagle-wrap">
+    <div class="ring r2"></div><div class="ring"></div>
+    <img id="splashLogo" class="logo-tap" draggable="false" role="button" tabindex="0" aria-label="PGA logo" src="eagle.jpg" alt="PGA Esports eagle logo">
+  </div>
   <div id="splashTitle" class="brand-tap">PGA ESPORTS</div>
   <div id="splashSub">FREE FIRE TOURNAMENTS</div>
   <div id="splashBarWrap"><div id="splashBar"></div></div>
 </div>
-<audio id="welcomeAudio" src="welcome-voice.mp3" preload="auto"></audio>
-<audio id="bgMusic" src="bermuda.mp3" preload="auto" loop></audio>
+<audio id="welcomeAudio" src="welcome-voice.mp3" preload="metadata"></audio>
+<audio id="bgMusic" src="bermuda.mp3" preload="none" loop></audio>
 
 <!-- LOGIN : clean, login only -->
 <main id="authView" class="hidden">
@@ -1435,17 +1565,18 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
     <button class="iconbtn x" id="adminClose" type="button" aria-label="Close">✕</button>
     <div class="admin-head"><div class="circle3d"><img src="eagle.jpg" alt="PGA eagle logo"></div><div><h2>👑 ADMIN PANEL</h2><div class="sub" id="adminHeadSub">PGA ESPORTS · OWNER ONLY</div></div></div>
     <div id="adminPinBox" class="admin-box goldbox" style="text-align:center;padding-top:24px"><div class="circle3d big"><img src="eagle.jpg" alt="PGA eagle logo"></div>
-      <p style="color:var(--muted);font-weight:700" id="adminPinHint">Apni Admin ID + password dalo. Ek baar login = is device par update ke baad bhi login rahega, logout tak dobara nahi mangega.</p>
-      <div class="field"><label>Admin ID</label><input id="adminIdInput" autocomplete="username" value="PGA-OWNER-01" placeholder="PGA-OWNER-01"></div>
-      <div class="field"><label>Admin Password</label><div class="pw-wrap"><input id="adminPin" type="password" autocomplete="current-password" placeholder="Admin password"><button class="pw-eye" type="button" data-eye="adminPin" aria-label="Show password">👁️</button></div></div>
+      <p style="color:var(--muted);font-weight:700" id="adminPinHint">Enter Admin UID + Password. Ek baar is device par login ho gaya to update/refresh ke baad bhi login rahega — logout tak dobara nahi mangega.</p>
+      <div class="field"><label>Admin UID</label><input id="adminUid" autocomplete="username" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Enter Admin UID"></div>
+      <div class="field"><label>Admin Password</label><div class="pw-wrap"><input id="adminPin" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter Admin Password"><button class="pw-eye" type="button" data-eye="adminPin" aria-label="Show password">👁️</button></div></div>
       <div class="err" id="adminPinErr"></div>
-      <button class="btn btn-gold" id="adminPinBtn" type="button">🔓 Open Panel</button>
+      <button class="btn btn-gold" id="adminPinBtn" type="button">🔓 Open Admin Panel</button>
     </div>
     <div id="adminBody" class="hidden">
       <div class="admin-toprow"><span class="admin-who"><img src="eagle.jpg" alt=""><span id="adminWho">👑 OWNER</span></span>
       <button class="btn btn-ghost btn-sm" id="adminLogoutTop" type="button" style="margin-left:auto">🚪 Admin Logout</button>
 </div>
-      <section class="admin-panel on" data-panel="matches">
+      <p class="admin-box-hint">👆 Jis <b>box</b> par tap karoge, sirf usi ka content <b>box ke andar</b> khulega.</p>
+      <section class="admin-panel" data-panel="matches">
       <div class="admin-box goldbox">
       <h3 style="letter-spacing:1px;margin:16px 0 6px">🏆 MATCHES — CREATE / MANAGE (5-6+ LIVE + UPCOMING)</h3>
       <p style="color:var(--muted);font-weight:700;margin:0 0 10px">Har match ka apna chhota box Live / Upcoming me dikhega. Naam kuch bhi likho — <b style="color:var(--gold)">FREE MATCH, CUSTOM WAR, kuch bhi</b>. Mode Solo / Duo / Squad select karo, date-time set karo — timer khud chalega. <b style="color:var(--gold)">Room ID + Password sirf booked bande ko</b> dikhega, match se 10 minute pehle unlock hoga.</p>
@@ -1470,11 +1601,14 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
           <input id="nmTime" type="datetime-local" aria-label="New match date and time"></div>
         <div class="grid2">
           <div class="field"><label>Room ID (sirf booked ko dikhega)</label><input id="nmRoom" aria-label="New match Room ID" placeholder="Enter Room ID" autocomplete="off"></div>
-          <div class="field"><label>Room QR Code photo (screenshot se, sirf booked ko)</label><input id="nmQr" type="file" accept="image/*" aria-label="New match Room QR photo"></div>
           <div class="field"><label>Room Password</label><input id="nmPass" aria-label="New match Room Password" placeholder="Enter password" autocomplete="off"></div>
           <div class="field"><label>Entry Price ₹ (FREE type = 0)</label><input id="nmPrice" aria-label="New match entry price" inputmode="numeric" placeholder="0"></div>
           <div class="field"><label>Prize Pool ₹ (0 = none)</label><input id="nmPrize" aria-label="New match prize pool" inputmode="numeric" placeholder="0"></div>
         </div>
+        <div class="field"><label>Custom Room QR Code Screenshot (optional — Room ID ke bagal booked players ko dikhega)</label>
+          <label class="proof-btn">📷 QR SCREENSHOT UPLOAD KARO
+            <input type="file" id="nmQrFile" accept="image/*" class="hidden"></label>
+          <div id="nmQrPreview" style="margin-top:10px"></div></div>
         <div class="err" id="nmErr"></div><div class="okmsg" id="nmOk"></div>
         <button class="btn btn-gold" id="nmCreateBtn" type="button">➕ Create Match — Live/Upcoming me box dikhega</button>
       </div>
@@ -1520,8 +1654,12 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
         <div class="field"><label>Current Room ID (admin enters it — booked teams see it 10 min before the match)</label><input id="adRoom" placeholder="Enter Room ID" autocomplete="off"></div>
         <div class="field"><label>Current Room Password</label><input id="adPass" placeholder="Enter password" autocomplete="off"></div>
       </div>
-      <div class="field"><label>Room QR Code photo (screenshot upload — Room ID ke bagal me booked ko dikhega)</label><input id="adQr" type="file" accept="image/*" aria-label="Room QR photo"><div id="adQrPreview" style="margin-top:8px"></div></div>
       <div id="adRoomStatus" style="color:var(--muted);font-weight:700;margin:-2px 0 12px"></div>
+      <div class="field"><label>Custom Room QR Code Screenshot (Room ID ke bagal dikhega — sirf booked players ko, unlock time par)</label>
+        <label class="proof-btn">📷 QR SCREENSHOT UPLOAD / CHANGE KARO
+          <input type="file" id="adQrFile" accept="image/*" class="hidden"></label>
+        <div id="adQrPreview" style="margin-top:10px"></div>
+        <button class="btn btn-red btn-sm hidden" id="adQrRemove" type="button" style="margin-top:10px">🗑 QR Remove Karo</button></div>
       <div class="grid2">
         <div class="field"><label>Tournament Entry Price ₹ (0 = FREE MATCH)</label><input id="adPrice" inputmode="numeric" placeholder="0"></div>
         <div class="field"><label>Prize Pool ₹ (future ready — 0 = none yet)</label><input id="adPrize" inputmode="numeric" placeholder="0"></div>
@@ -1634,16 +1772,16 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
         </div>
       </div>
       <div class="admin-box">
-        <h3>👑 ALL ADMINS — MAX 4 (OWNER + 3)</h3>
+        <h3>👑 ALL ADMINS — MAX 4 (MAIN ADMIN + 3)</h3>
         <div id="admList"></div>
         <div id="admCreateBox">
-          <p style="color:var(--muted);font-weight:700;margin:4px 0 12px">Owner <b style="color:var(--gold)">3 aur admin</b> bana sakta hai (total max 4, 5th nahi banega). Naya admin apni Admin ID + password se panel kholega — matches, bookings, accounts sab sambhal sakega, lekin <b style="color:var(--gold)">naya admin banana / hatana sirf Owner</b> kar sakta hai.</p>
+          <p style="color:var(--muted);font-weight:700;margin:4px 0 12px">Owner <b style="color:var(--gold)">3 aur admin</b> bana sakta hai — total <b style="color:var(--gold)">max 4 admin</b>, 5th admin create nahi hoga. Naya admin apne <b style="color:var(--gold)">Admin UID + Password</b> se panel kholega — matches, bookings, accounts sab sambhal sakega, lekin <b style="color:var(--gold)">naya admin banana / hatana sirf Owner</b> kar sakta hai.</p>
           <div class="grid2">
-            <div class="field"><label>New Admin ID</label><input id="newAdminId" placeholder="e.g. PGA-ADMIN-02" maxlength="32" autocomplete="off"></div>
             <div class="field"><label>New Admin Name</label><input id="newAdminName" placeholder="e.g. Rahul — Match Manager" maxlength="40" autocomplete="off"></div>
+            <div class="field"><label>New Admin UID (khali chhoda to auto ban jayega)</label><input id="newAdminUid" placeholder="e.g. PGA-ADMIN-02" maxlength="32" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
             <div class="field"><label>New Admin Password (kam se kam 6 character)</label>
-              <div class="pw-wrap"><input id="newAdminPin" type="password" autocomplete="new-password" placeholder="Admin password">
-              <button class="pw-eye" type="button" data-eye="newAdminPin" aria-label="Show PIN">👁️</button></div></div>
+              <div class="pw-wrap"><input id="newAdminPin" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter password">
+              <button class="pw-eye" type="button" data-eye="newAdminPin" aria-label="Show password">👁️</button></div></div>
           </div>
           <div class="err" id="admCreateErr"></div><div class="okmsg" id="admCreateOk"></div>
           <button class="btn btn-gold" id="newAdminBtn" type="button">➕ Create Admin</button>
@@ -1657,10 +1795,10 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
           <button class="btn btn-cyan btn-sm" id="ownerNameBtn" type="button">Save</button></div></div>
         <div class="grid2">
           <div class="field"><label>Current Password</label>
-            <div class="pw-wrap"><input id="curPin" type="password" autocomplete="off" placeholder="••••">
+            <div class="pw-wrap"><input id="curPin" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Current password">
             <button class="pw-eye" type="button" data-eye="curPin" aria-label="Show PIN">👁️</button></div></div>
           <div class="field"><label>New Password (kam se kam 6 character)</label>
-            <div class="pw-wrap"><input id="newPin" type="password" autocomplete="off" placeholder="••••••">
+            <div class="pw-wrap"><input id="newPin" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="New password">
             <button class="pw-eye" type="button" data-eye="newPin" aria-label="Show PIN">👁️</button></div></div>
         </div>
         <div class="err" id="pinChangeErr"></div><div class="okmsg" id="pinChangeOk"></div>
@@ -1670,12 +1808,12 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
         <h3>🛡️ SECURITY LAYERS</h3>
         <ul class="security-list">
           <li><b>1.</b><span><b>Hidden entry</b> — panel ka koi button/link customer ko nahi dikhta, tap par koi notification bhi nahi aata.</span></li>
-          <li><b>2.</b><span><b>Server hashed password</b> — har admin ka password server par scrypt hash me save hai, browser/client me koi admin hash nahi hai.</span></li>
-          <li><b>3.</b><span><b>Rate-limit lock</b> — galat try par server rate-limit lock, brute-force band.</span></li>
-          <li><b>4.</b><span><b>Owner control</b> — max 4 admin (Owner + 3), naya admin banana/hatana sirf Owner. Admin hatate hi uska login turant band.</span></li>
-          <li><b>5.</b><span><b>Account protection</b> — player password bhi hashed, ban/freeze, recovery code hashed, Room ID sirf booked ko.</span></li>
+          <li><b>2.</b><span><b>Admin UID + hashed password</b> — pehli baar koi bhi apna password set karke panel nahi khol sakta. Har admin ka password salted SHA-256 hash me hai, asli password page me likha nahi milta.</span></li>
+          <li><b>3.</b><span><b>Rate-limit lock</b> — 5 galat password par panel 5 minute ke liye lock, brute-force band.</span></li>
+          <li><b>4.</b><span><b>Owner control</b> — max 4 admin total (Owner + 3), 5th admin create block, naya admin banana/hatana sirf Owner. Admin hatate hi uska login turant band.</span></li>
+          <li><b>5.</b><span><b>Account protection</b> — player password bhi hashed, ban/freeze, recovery code hashed, Room ID + QR sirf booked ko. Ek device par admin/client login update ke baad bhi rehta hai, logout tak.</span></li>
         </ul>
-        <p style="color:var(--muted);font-weight:700;margin:12px 0 0">Note: admin account server database me hai — dusre phone par bhi wahi Admin ID + password chalega, update ke baad login nahi badlega.</p>
+        <p style="color:var(--muted);font-weight:700;margin:12px 0 0">Note: abhi data isi phone/browser me save hai. Final server lagne par yehi admin dusre phone par bhi sync honge aur security server-side hogi.</p>
       </div>
       <div class="admin-box">
       <button class="btn btn-ghost" id="adminLogoutBtn" type="button" style="width:100%;margin-top:10px">🚪 Admin Logout (password needed again)</button>
@@ -1695,6 +1833,18 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
         <button class="btn btn-gold" id="aiAnalyzeBtn" type="button">🤖 AI CHECK KARO — Booked / Unregistered</button>
         <div id="aiSummary" style="margin-top:14px"></div>
         <div id="aiResults"></div>
+      </div>
+      <div class="admin-box goldbox">
+        <h3>👑 CUSTOMER SUPPORT — UID SE CONNECT</h3>
+        <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Player AI chat se <b style="color:var(--gold)">Talk to Admin</b> karega to uska message yahan uski <b style="color:var(--gold)">UID</b> ke saath aayega. Yahan se reply bhejo — reply player ke AI chat me dikhega. Tum khud bhi kisi UID par pehle message bhej sakte ho.</p>
+        <div class="grid2">
+          <div class="field"><label>Player UID</label><input id="supportUid" inputmode="numeric" placeholder="e.g. 1234567890" autocomplete="off"></div>
+          <div class="field"><label>Message to Player</label><input id="supportText" placeholder="Admin message likho…" autocomplete="off"></div>
+        </div>
+        <div class="err" id="supportErr"></div><div class="okmsg" id="supportOk"></div>
+        <button class="btn btn-gold" id="supportSendBtn" type="button">📩 UID Par Message Bhejo</button>
+        <h3 style="letter-spacing:1px;margin:20px 0 10px">📥 SUPPORT INBOX <span id="supportBadge"></span></h3>
+        <div id="adSupport"></div>
       </div>
       <div class="admin-box">
         <h3>💬 AI SE PUCHO — DATABASE SAWAL</h3>
@@ -1731,7 +1881,7 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
       </section>
 
       <nav id="adminNav" aria-label="Admin panels"><div class="anav-inner">
-        <button class="admin-nav-btn on" type="button" data-admin-panel="matches" aria-label="Matches panel">
+        <button class="admin-nav-btn" type="button" data-admin-panel="matches" aria-label="Matches panel">
           <svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7M10 17h4l.7 3H9.3z"/></svg>Matches
           <span class="anav-badge hidden" id="anavMatchesBadge">0</span></button>
         <button class="admin-nav-btn" type="button" data-admin-panel="bookings" aria-label="Bookings panel">
@@ -1795,9 +1945,9 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
 <div id="banScreen" class="hidden" role="alertdialog" aria-label="Account banned">
   <div class="ban-card">
     <div class="circle3d big"><img src="eagle.jpg" alt="PGA eagle"></div>
-    <div class="ban-title" id="banTitle">🚫 ACCOUNT BANNED</div>
-    <p class="ban-sub" id="banText">Admin ne tumhara account ban kar diya hai.</p>
-    <div class="ban-timer hidden" id="banTimerBox"><span id="banTimer">0d 00:00:00</span><span>BAN KHATAM HONE ME BAKI TIME</span></div>
+    <div class="ban-title" id="banTitle">🚫 This account is banned</div>
+    <p class="ban-sub" id="banText">This account is banned temporarily.</p>
+    <div class="ban-timer hidden" id="banTimerBox"><span id="banTimer">0d 00:00:00</span><span>TIME LEFT — DAYS / HOURS / MINUTES / SECONDS</span></div>
     <div class="ban-until" id="banUntil"></div>
     <div class="ban-reason hidden" id="banReason"></div>
     <div class="ban-proof hidden" id="banProof"></div>
@@ -1828,21 +1978,22 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
     </div>
   </div>
 </div>
+<div id="qrModal" class="hidden" role="dialog" aria-label="Room QR code">
+  <div class="qr-card">
+    <button class="iconbtn x" id="qrClose" type="button" aria-label="Close QR" style="float:right">✕</button>
+    <h2 style="letter-spacing:1px;margin-bottom:6px">📷 ROOM QR CODE</h2>
+    <p style="color:var(--muted);font-weight:800;margin:0 0 12px">QR scan karke custom room join karo. Screenshot le lo taaki dusre phone se scan ho jaye.</p>
+    <img id="qrModalImg" alt="Custom room QR code">
+    <div class="qr-note" id="qrModalNote"></div>
+  </div>
+</div>
 <div class="toast hidden" id="toast"></div>
 <script>
 "use strict";
-/* ===== FRESH RESET (one time): clear all old data so signup + admin
-   first-time PIN setup start completely fresh on every device ===== */
-try{
-  if(!localStorage.getItem("pga_fresh_reset_v2")){
-    Object.keys(localStorage).forEach(function(k){
-      if(k.indexOf("pga_")===0)localStorage.removeItem(k);
-    });
-    if(window.indexedDB){try{indexedDB.deleteDatabase("pga-clips")}catch(e){}
-      try{indexedDB.deleteDatabase("pga-social")}catch(e){}}
-    localStorage.setItem("pga_fresh_reset_v2","1");
-  }
-}catch(e){}
+/* ===== PERMANENT DEVICE DATA =====
+   Update/refresh par account, client login, admin login, ban history,
+   matches, bookings aur support kabhi reset nahi hote. Purana one-time
+   fresh-reset hata diya gaya hai — stable keys hamesha wahi rahenge. */
 /* ===== BLACK PAGE FIX: while typing (keyboard open), heavy animated
    background layers pause/hide so low-end phones never black out ===== */
 document.addEventListener("focusin",function(e){
@@ -1862,29 +2013,40 @@ document.addEventListener("focusout",function(){
 });
 function isTyping(){
   var a=document.activeElement;
-  return !!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"));
+  if(!a||!(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"))
+    return false;
+  /* chhupa hua purana focused field timer na roke */
+  return !!(a.getClientRects&&a.getClientRects().length);
 }
 var $=function(s){return document.querySelector(s)};
 var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 var memStore={}; /* storage blocked/private mode me bhi isi session me sab chale */
+var CRITICAL_KEYS={pga_users:1,pga_session:1,pga_admin_session:1,pga_admins:1,
+  pga_matches:1,pga_settings:1,pga_bookings:1,pga_ban_history:1,
+  pga_support_threads:1,pga_admin_notifs:1,pga_complaints:1};
 function load(k,d){var v=null;
   try{v=localStorage.getItem(k)}catch(e){}
+  if((v==null||v===""||v==="null"||v==="[]")&&CRITICAL_KEYS[k]){
+    try{var bk=localStorage.getItem(k+"_backup");
+      if(bk&&bk!=="null"&&bk!=="[]")v=bk}catch(e){}
+  }
   if(v==null||v==="")v=memStore[k];
   if(v==null||v==="")return d;
   try{return JSON.parse(v)}catch(e){return v} /* old raw-format values also work, never wipe */
 }
 function save(k,v){try{memStore[k]=JSON.stringify(v)}catch(e){}
   try{localStorage.setItem(k,JSON.stringify(v));
-    if(k==="pga_users"&&v&&v.length)localStorage.setItem("pga_users_backup",JSON.stringify(v));
-    if(k==="pga_session"&&v)localStorage.setItem("pga_session_backup",JSON.stringify(v));
+    /* critical data ka backup mirror — khali/null se backup kabhi overwrite nahi */
+    if(CRITICAL_KEYS[k]&&v!=null&&!(Array.isArray(v)&&!v.length))
+      localStorage.setItem(k+"_backup",JSON.stringify(v));
   }catch(e){}
   if((k==="pga_settings"||k==="pga_bookings")&&window.__matchesReady&&typeof matches!=="undefined"&&matches&&matches.length){
     if(k==="pga_bookings"){var sm=matchById(selectedMatchId);
       if(sm){sm.bookings=Array.isArray(v)?v:[];bookings=sm.bookings}}
     persistMatches();
   }}
-function removeKey(k){delete memStore[k];try{localStorage.removeItem(k)}catch(e){}}
+function removeKey(k){delete memStore[k];try{localStorage.removeItem(k);localStorage.removeItem(k+"_backup")}catch(e){}}
 function toast(t){var el=$("#toast");
   if(!el.classList.contains("hidden")&&el.textContent===t)return;
   el.textContent=t;el.classList.remove("hidden");clearTimeout(el._t);
@@ -1981,19 +2143,39 @@ function ensureUser(u){
 }
 function levelOf(xp){return Math.floor(Math.sqrt((xp||0)/100))+1}
 function xpForLevel(l){return (l-1)*(l-1)*100}
+function banLeftText(until){
+  var leftMs=Math.max(0,(until||0)-Date.now());
+  var d=Math.floor(leftMs/86400000),h=Math.floor(leftMs/3600000)%24,
+      m=Math.floor(leftMs/60000)%60,sec=Math.floor(leftMs/1000)%60;
+  return d+" day"+(d===1?"":"s")+" "+h+" hour"+(h===1?"":"s")+" "+
+    m+" minute"+(m===1?"":"s")+" "+sec+" second"+(sec===1?"":"s")+" left";
+}
+function banHistory(){var h=load("pga_ban_history",{});
+  return h&&typeof h==="object"&&!Array.isArray(h)?h:{}}
+function recordBanHistory(u){
+  if(!u||!u.uid)return;
+  var h=banHistory(),key=String(u.uid);
+  if(u.ban&&(u.ban.type==="perm"||u.ban.type==="freeze"||
+      (u.ban.type==="temp"&&u.ban.until>Date.now()))){
+    h[key]={uid:key,name:u.name||"",ign:u.ign||"",gmail:u.gmail||"",
+      code:u.code||"",hid:u.hid||"",ban:u.ban,savedAt:Date.now()};
+  }else delete h[key];
+  save("pga_ban_history",h);
+}
 function banInfo(u){
   if(!u||!u.ban)return null;
-  if(u.ban.type==="perm")return {type:"perm",text:"Your account is banned permanently."+(u.ban.reason?" Reason: "+u.ban.reason:"")+" You cannot log in or create a new account with this UID or Gmail."};
-  if(u.ban.type==="freeze")return {type:"freeze",text:"Your account is banned (frozen by admin)."+(u.ban.reason?" Reason: "+u.ban.reason:"")+" You cannot log in or create a new account with this UID or Gmail until the admin removes the ban."};
+  if(u.ban.type==="perm")return {type:"perm",
+    text:"This account is PERMANENTLY BANNED. It will not open."};
+  if(u.ban.type==="freeze")return {type:"freeze",
+    text:"This account is FROZEN — it opens only when the admin unbans it."};
   if(u.ban.until&&u.ban.until>Date.now()){
-    var leftMs=u.ban.until-Date.now(),ld=Math.floor(leftMs/86400000),
-        lh=Math.floor(leftMs/3600000)%24,lm=Math.floor(leftMs/60000)%60;
     return {type:"temp",until:u.ban.until,
-      text:"Your account is banned."+(u.ban.reason?" Reason: "+u.ban.reason:"")+" Ban timer: "+ld+" days "+lh+" hours "+lm+
-      " minutes left (until "+new Date(u.ban.until).toLocaleString("en-IN")+
-      "). You cannot log in or create a new account with this UID or Gmail until the ban ends."};
+      text:"This account is banned temporarily — "+banLeftText(u.ban.until)+
+      ". Ban ends: "+new Date(u.ban.until).toLocaleString("en-IN")+
+      ". Tab tak account band rahega."};
   }
-  u.ban=null;save("pga_users",users);return null;
+  u.ban=null;save("pga_users",users);save("pga_users_backup",users);
+  recordBanHistory(u);return null;
 }
 function attempts(){return load("pga_attempts",{})}
 function lockLeft(key){var a=attempts()[key];return a&&a.lockUntil>Date.now()?Math.ceil((a.lockUntil-Date.now())/1000):0}
@@ -2009,18 +2191,18 @@ function addXp(u,amt){if(!u)return;ensureUser(u);u.xp+=amt;save("pga_users",user
    No auto/default time is ever created. Only when the admin manually sets
    the date/time in the Admin Panel and taps OK does the client timer start
    and slot booking open (settings.timeSetByAdmin === true). */
-function freshSettings(){return {matchTime:null,timeSetByAdmin:false,roomId:"",roomPass:"",extraRules:[],entryPrice:0,prizePool:0,mode:"squad",map:"Bermuda",perspective:"TPP",minRank:"Diamond",charSkill:"On",gunAttr:"Off",headshotOnly:"Off",airdrop:"On",roomType:"Custom Room"}}
+function freshSettings(){return {matchTime:null,timeSetByAdmin:false,roomId:"",roomPass:"",roomQr:"",roomQrName:"",extraRules:[],entryPrice:0,prizePool:0,mode:"squad",map:"Bermuda",perspective:"TPP",minRank:"Diamond",charSkill:"On",gunAttr:"Off",headshotOnly:"Off",airdrop:"On",roomType:"Custom Room"}}
 var settings=load("pga_settings",null);
 var matchStateResetNeeded=false;
 if(!settings||typeof settings!=="object"){settings=freshSettings();matchStateResetNeeded=true}
 else if(settings.timeSetByAdmin!==true||!settings.matchTime){
   /* old auto-created time (never set by admin) = not set yet, booking closed */
   if(settings.matchTime)matchStateResetNeeded=true;
-  settings.matchTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";
+  settings.matchTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";
 }
 else if(settings.matchTime+90*60000<Date.now()){
   /* match is over: back to fresh state, booking closed until admin sets the next time + OK */
-  settings.matchTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";
+  settings.matchTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";
   matchStateResetNeeded=true;
 }
 if(!settings.extraRules)settings.extraRules=[];
@@ -2038,6 +2220,26 @@ if(!Array.isArray(users))users=[];
     if(bu&&bu.uid&&!users.some(function(u){return String(u.uid)===String(bu.uid)||
       (bu.gmail&&u.gmail&&String(u.gmail).toLowerCase()===String(bu.gmail).toLowerCase())}))users.push(bu);
   });
+})();
+/* BAN HISTORY hamesha merge: update ke baad bhi banned banda
+   "wrong UID / account does not exist" kabhi nahi dekhega. */
+(function mergeBanHistory(){
+  var h=banHistory();
+  Object.keys(h).forEach(function(uid){
+    var rec=h[uid];if(!rec||!rec.ban)return;
+    if(rec.ban.type==="temp"&&rec.ban.until&&rec.ban.until<=Date.now()){
+      delete h[uid];return;
+    }
+    var u=null;
+    users.forEach(function(x){if(String(x.uid)===String(uid))u=x});
+    if(!u){
+      u={name:rec.name||"PGA Player",ign:rec.ign||rec.name||"PGA Player",
+        uid:String(uid),gmail:rec.gmail||"",code:rec.code||"",hid:rec.hid||"",
+        xp:0,matches:0,createdAt:rec.savedAt||Date.now(),ban:rec.ban};
+      users.push(u);
+    }else if(!u.ban)u.ban=rec.ban;
+  });
+  save("pga_ban_history",h);
 })();
 if(users.length){save("pga_users",users);save("pga_users_backup",users)}
 var bookings=load("pga_bookings",[]); /* {slot,team,email,players:[{ign,uid}x4],rank,at} */
@@ -2080,6 +2282,8 @@ function normalizeMatch(m){
   if(!m.id)m.id="m"+Date.now()+Math.floor(Math.random()*99999);
   if(!m.name)m.name="FREE MATCH";
   if(["free","custom","paid"].indexOf(m.type)<0)m.type=m.entryPrice>0?"paid":"free";
+  if(typeof m.roomQr!=="string")m.roomQr="";
+  if(typeof m.roomQrName!=="string")m.roomQrName="";
   if(!Array.isArray(m.bookings))m.bookings=[];
   if(!Array.isArray(m.extraRules))m.extraRules=[];
   if(!m.createdAt)m.createdAt=Date.now();
@@ -2114,7 +2318,7 @@ function setSelectedMatch(id){
 })();
 function me(){if(sessionEmail==null)return null;
   for(var i=0;i<users.length;i++)if(String(users[i].uid)===String(sessionEmail))return users[i];return null}
-function normUidF(x){return String(x||"").replace(/\D/g,"")} function normGmailF(x){var g=String(x||"").trim().toLowerCase();var m=g.match(/^([^@]+)@(gmail\.com|googlemail\.com)$/);if(m)g=m[1].split("+")[0].replace(/\./g,"")+"@gmail.com";return g} function userByUid(uid){uid=normUidF(uid);for(var i=0;i<users.length;i++)if(normUidF(users[i].uid)===uid)return users[i];return null}
+function userByUid(uid){for(var i=0;i<users.length;i++)if(String(users[i].uid)===String(uid))return users[i];return null}
 function userByGmail(gmail){gmail=String(gmail||"").trim().toLowerCase();if(!gmail)return null;
   for(var i=0;i<users.length;i++)if(users[i].gmail&&String(users[i].gmail).trim().toLowerCase()===gmail)return users[i];return null}
 var loginStampedUid=null;
@@ -2126,6 +2330,11 @@ function flushPersist(){
   if(window.__matchesReady&&typeof persistMatches==="function")persistMatches();
   if(users.length){save("pga_users",users);save("pga_users_backup",users)}
   if(sessionEmail){save("pga_session",String(sessionEmail));save("pga_session_backup",String(sessionEmail))}
+  var admSess=load("pga_admin_session",null);
+  if(admSess)save("pga_admin_session",admSess);
+  var sup=load("pga_support_threads",null);
+  if(sup&&Object.keys(sup).length)save("pga_support_threads",sup);
+  save("pga_ban_history",banHistory());
 }
 window.addEventListener("pagehide",flushPersist);
 window.addEventListener("beforeunload",flushPersist);
@@ -2251,14 +2460,14 @@ document.addEventListener("keydown",function onceKey(){
   startMusic();document.removeEventListener("keydown",onceKey)});
 (function splash(){
   var sp=$("#splash");
-  for(var i=0;i<12;i++){var s=document.createElement("span");s.className="spark";
+  for(var i=0;i<6;i++){var s=document.createElement("span");s.className="spark";
     s.style.left=(Math.random()*100)+"vw";s.style.top=(55+Math.random()*40)+"vh";
     s.style.animationDelay=(Math.random()*2.6)+"s";s.style.background=Math.random()>.5?"#ffc531":"#00e5ff";
     sp.appendChild(s)}
   var voice=$("#welcomeAudio");voice.volume=1;
   var played=false;
   function tryVoice(){if(played)return;voice.play().then(function(){played=true}).catch(function(){})}
-  var returning=!!((me()&&!banInfo(me()))||localStorage.getItem("pga_api_token")); /* login banda: update ke baad bhi seedha profile, password nahi */
+  var returning=!!(me()&&!banInfo(me())); /* if logged in, short splash, straight to interface */
   var bar=$("#splashBar");
   if(bar)bar.style.animationDuration=returning?".9s":"2.8s";
   if(!returning)tryVoice();
@@ -2270,8 +2479,10 @@ document.addEventListener("keydown",function onceKey(){
     enterApp();syncAuthHero();
     startMusic();
   }
-  sp.addEventListener("pointerdown",function(){
+  sp.addEventListener("pointerdown",function(e){
     tryVoice();startMusic();
+    /* eagle logo / naam par tap = admin hidden entry count, splash skip nahi */
+    if(e.target&&e.target.closest&&e.target.closest("#splashLogo,#splashTitle"))return;
     if(Date.now()-splashAt>650)finishSplash(); /* tap = skip, login turant */
   });
   document.addEventListener("pointerdown",function once(){startMusic();document.removeEventListener("pointerdown",once)});
@@ -2311,6 +2522,13 @@ $("#signupForm").addEventListener("submit",function(e){e.preventDefault();
   if(!passValid(pass)){authErr(err,"⚠️ Password must be at least 4 characters — numbers only, letters only, or a mix, all work.",$("#suPass"));return}
   /* Ek UID + ek Gmail = sirf EK account. Dobara signup kabhi nahi. */
   var dupUid=userByUid(uid),dupGmail=userByGmail(gmail);
+  var dupBan=(dupUid&&banInfo(dupUid))?dupUid:((dupGmail&&banInfo(dupGmail))?dupGmail:null);
+  if(dupBan){
+    showAuthForm("login");$("#liUid").value=String(dupBan.uid);
+    $("#liErr").textContent="🚫 "+banInfo(dupBan).text;
+    if(window.showBanScreen)showBanScreen(dupBan);
+    return;
+  }
   if(dupUid||dupGmail){
     if(dupUid)$("#liUid").value=uid;
     showAuthForm("login");
@@ -2350,8 +2568,15 @@ $("#loginForm").addEventListener("submit",function(e){e.preventDefault();
   var rawId=$("#liUid").value.trim(),pass=$("#liPass").value,err=$("#liErr");
   err.textContent="";
   if(!rawId){authErr(err,"⚠️ Enter your Free Fire UID or Gmail.",$("#liUid"));return}
-  if(!pass){authErr(err,"⚠️ Enter your password.",$("#liPass"));return}
   var u=rawId.indexOf("@")>=0?userByGmail(rawId):userByUid(rawId.replace(/\D/g,""));
+  /* Banned banda pehle: password khali/galat ho tab bhi
+     "wrong UID" nahi — This account is banned + timer dikhega. */
+  if(u&&banInfo(u)){
+    err.textContent="🚫 "+banInfo(u).text;
+    if(window.showBanScreen)showBanScreen(u);
+    return;
+  }
+  if(!pass){authErr(err,"⚠️ Enter your password.",$("#liPass"));return}
   if(!u){
     if(rawId.indexOf("@")>=0){
       $("#suGmail").value=rawId.toLowerCase();showAuthForm("signup");
@@ -2585,10 +2810,21 @@ var BASE_RULES=[
   "🚫 <b>Hackers / panel users are strictly not allowed</b> — if caught, the team is permanently banned.",
   "💎 <b>Minimum Diamond rank</b> is required for every player.",
   "🆔 Only players with a <b>registered UID</b> can play — unregistered players will be kicked from the room.",
-  "🔑 Room ID + Password are shown only to <b>booked teams</b> — do not share with anyone.",
+  "🔑 Room ID + Password + QR Code are shown only to <b>booked teams</b> — do not share with anyone.",
   "⏰ Join the room <b>10 minutes before</b> match time — a late team can lose its slot.",
   "🤝 Keep the same team name and IGN as your booking, so checking stays fast."
 ];
+function groupJoinNoteHTML(m){
+  m=m||settings;
+  if(m.type!=="free")return "";
+  var per=perSlot(m);
+  var text=per===4
+    ?"NOTE: Chaaro bande group me ek saath join karein. Bina chaaro players ke join nahi hoga — ye <b>esports tournament</b> hai, normal custom nahi."
+    :per===2
+    ?"NOTE: Dono players group me ek saath join karein. Bina dono players ke join nahi hoga — ye <b>esports tournament</b> hai, normal custom nahi."
+    :"NOTE: Registered player hi join karega — ye <b>esports tournament</b> hai, normal custom nahi.";
+  return '<div class="qr-note">👥 '+text+'</div>';
+}
 function rulesHTML(m){
   m=m||settings;
   var items=BASE_RULES.map(function(r){
@@ -2596,7 +2832,7 @@ function rulesHTML(m){
   }).concat((m.extraRules||[]).map(function(r){return "📌 "+esc(r)}));
   return '<div class="rules"><h3>📜 MATCH RULES</h3><ul>'+
     items.map(function(r){return "<li>"+r+"</li>"}).join("")+
-    '</ul></div>';
+    '</ul>'+groupJoinNoteHTML(m)+'</div>';
 }
 /* chhota attractive match box — naam, date, time, mode, slots, timer */
 function matchCardHTML(m,i){
@@ -2605,7 +2841,7 @@ function matchCardHTML(m,i){
   return '<button type="button" class="match-box is-'+st+(mine?" is-mine":"")+
     '" style="animation-delay:'+Math.min((i||0)*60,420)+'ms" data-action="open-match" data-match="'+
     esc(m.id)+'" aria-label="Open match '+esc(m.name)+'">'+
-    '<span class="mb-img" style="display:block"><img class="bg" src="arena.webp" alt="">'+
+    '<span class="mb-img" style="display:block"><img class="bg" src="arena.webp" alt="" loading="lazy" decoding="async">'+
     '<span class="shade"></span>'+matchBadgeHTML(m)+
     '<img class="mb-eagle" src="eagle.jpg" alt="">'+
     (mine?'<span class="mb-mine">✅ SLOT '+mine.slot+' BOOKED</span>':"")+'</span>'+
@@ -2750,9 +2986,15 @@ function renderModes(){
 function roomHTML(m){
   m=m||settings;
   var mine=myBooking(m);
-  if(!mine)return '<div class="roombox lockedbox"><img class="room-eagle" src="eagle.jpg" alt="PGA eagle"><div class="lockbig">🔒</div>'+
+  var note=groupJoinNoteHTML(m);
+  if(!mine)return '<div class="room-grid">'+
+    '<div class="roombox lockedbox"><img class="room-eagle" src="eagle.jpg" alt="PGA eagle"><div class="lockbig">🔒</div>'+
     '<div class="rid">ROOM ID LOCKED</div>'+
-    '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">Room ID + Password are shown only to <b style="color:var(--gold)">booked players</b> of <b style="color:var(--gold)">'+esc(m.name)+'</b> — they unlock <b style="color:var(--gold)">10 minutes before</b> the match.<br>'+(matchTimeSet(m)?"Book your slot first 🎟️":"Slot booking is <b style=\"color:#ff8296\">closed</b> — match time not set yet ⏳")+'</p></div>';
+    '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">Room ID + Password + QR Code are shown only to <b style="color:var(--gold)">booked players</b> of <b style="color:var(--gold)">'+esc(m.name)+'</b> — they unlock <b style="color:var(--gold)">10 minutes before</b> the match.<br>'+(matchTimeSet(m)?"Book your slot first 🎟️":"Slot booking is <b style=\"color:#ff8296\">closed</b> — match time not set yet ⏳")+'</p></div>'+
+    '<div class="roombox lockedbox qrbox"><div class="rlabel">📷 ROOM QR CODE</div><div class="lockbig">🔒</div>'+
+    '<div class="masked">QR LOCKED</div>'+
+    '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">Admin QR screenshot upload karega to booked players ko Room ID ke bagal yahin dikhega.</p></div>'+
+    '</div>'+note;
   if(!roomUnlocked(m)){
     return '<div class="room-grid">'+
       '<div class="roombox lockedbox"><div class="rlabel">🔑 ROOM ID</div><div class="lockbig">🔒</div>'+
@@ -2762,27 +3004,42 @@ function roomHTML(m){
       '<div style="color:var(--muted);font-weight:800;font-size:13px;letter-spacing:1px">TIME LEFT TO UNLOCK</div></div>'+
       '<div class="roombox lockedbox"><div class="rlabel">🗝️ ROOM PASSWORD</div><div class="lockbig">🔒</div>'+
       '<div class="masked">••••</div>'+
-      '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">The password also opens at the same time.<br>Both boxes unlock automatically when the timer ends ⏳</p>'+
+      '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">The password also opens at the same time.<br>All boxes unlock automatically when the timer ends ⏳</p>'+
       '<div class="room-timer" data-unlock-for="'+esc(m.id)+'">--:--:--</div>'+
       '<div style="color:var(--muted);font-weight:800;font-size:13px;letter-spacing:1px">TIME LEFT TO UNLOCK</div></div>'+
-      '</div>';
+      '<div class="roombox lockedbox qrbox"><div class="rlabel">📷 ROOM QR CODE</div><div class="lockbig">🔒</div>'+
+      '<div class="masked">QR LOCKED</div>'+
+      '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">'+(m.roomQr?"QR ready hai ✅ Unlock time par Room ID ke bagal dikhega.":"Admin QR screenshot upload karega to unlock time par yahin dikhega.")+'</p>'+
+      '<div class="room-timer" data-unlock-for="'+esc(m.id)+'">--:--:--</div>'+
+      '<div style="color:var(--muted);font-weight:800;font-size:13px;letter-spacing:1px">TIME LEFT TO UNLOCK</div></div>'+
+      '</div>'+note;
   }
-  if(!m.roomId)return '<div class="room-grid">'+
+  var qrBox=m.roomQr
+    ?'<div class="roombox qrbox"><div class="rlabel">📷 ROOM QR CODE</div>'+
+      '<img class="qr-img" src="'+m.roomQr+'" alt="Custom room QR code for '+esc(m.name)+'">'+
+      '<button class="btn btn-cyan btn-sm" data-action="view-qr" data-match="'+esc(m.id)+'" type="button" style="margin-top:10px">🔍 QR Bada Karo / Scan Karo</button>'+
+      '<p style="color:var(--muted);font-weight:700;margin:8px 0 0">QR scan karke seedha custom room join karo.</p></div>'
+    :'<div class="roombox qrbox"><div class="rlabel">📷 ROOM QR CODE</div><div class="lockbig">⏳</div>'+
+      '<div class="rid" style="font-size:19px;color:var(--cyan);text-shadow:0 0 14px rgba(0,229,255,.6)">QR COMING SOON</div>'+
+      '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">Admin QR screenshot upload karega to Room ID ke bagal yahin dikhega. Tab tak Room ID + Password se join karo.</p></div>';
+  if(!m.roomId&&!m.roomQr)return '<div class="room-grid">'+
     '<div class="roombox"><div class="rlabel">🔑 ROOM ID</div><div class="lockbig">⏳</div>'+
     '<div class="rid" style="font-size:19px">COMING SOON</div>'+
     '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">Unlock time is here — as soon as the admin enters the Room ID, it will show here.</p></div>'+
     '<div class="roombox"><div class="rlabel">🗝️ ROOM PASSWORD</div><div class="lockbig">⏳</div>'+
     '<div class="rid" style="font-size:19px">COMING SOON</div>'+
-    '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">Stay on this page, it refreshes by itself.</p></div></div>';
+    '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">Stay on this page, it refreshes by itself.</p></div>'+
+    qrBox+'</div>'+note;
   return '<div class="room-grid">'+
     '<div class="roombox"><div class="rlabel">🔑 ROOM ID</div>'+
-    '<div class="rid">'+esc(m.roomId)+'</div>'+
-    '<button class="btn btn-cyan btn-sm" data-action="copy-room" data-match="'+esc(m.id)+'" type="button" style="margin-top:12px">📋 Copy Room ID</button></div>'+
+    '<div class="rid">'+esc(m.roomId||"COMING SOON")+'</div>'+
+    (m.roomId?'<button class="btn btn-cyan btn-sm" data-action="copy-room" data-match="'+esc(m.id)+'" type="button" style="margin-top:12px">📋 Copy Room ID</button>':"")+'</div>'+
     '<div class="roombox"><div class="rlabel">🗝️ ROOM PASSWORD</div>'+
     '<div class="rid" style="color:var(--gold);text-shadow:0 0 16px rgba(255,197,49,.7)">'+esc(m.roomPass||"—")+'</div>'+
-    '<button class="btn btn-ghost btn-sm" data-action="copy-pass" data-match="'+esc(m.id)+'" type="button" style="margin-top:12px">📋 Copy Password</button></div>'+
-    '</div>'+
-    '<p style="color:#ff8296;font-weight:700;margin:10px 0 0;font-size:14.5px;text-align:center">⚠️ Do not give the Room ID/Password to any unregistered player — kick + ban will follow.</p>';
+    (m.roomPass?'<button class="btn btn-ghost btn-sm" data-action="copy-pass" data-match="'+esc(m.id)+'" type="button" style="margin-top:12px">📋 Copy Password</button>':"")+'</div>'+
+    qrBox+
+    '</div>'+note+
+    '<p style="color:#ff8296;font-weight:700;margin:10px 0 0;font-size:14.5px;text-align:center">⚠️ Do not give the Room ID/Password/QR to any unregistered player — kick + ban will follow.</p>';
 }
 function slotsHTML(pickMode,m){
   m=m||settings;
@@ -2790,7 +3047,7 @@ function slotsHTML(pickMode,m){
   for(var n=1;n<=total;n++){
     var b=slotBooking(n,m),mine=b&&String(b.email)===String(sessionEmail);
     html+='<div class="slot '+(b?(mine?"mine":"taken"):"")+(pickMode&&!b?" pick":"")+
-      '" style="animation-delay:'+Math.min((n-1)*35,700)+'ms" '+
+      '" style="animation-delay:'+Math.min((n-1)*18,260)+'ms" '+
       (pickMode?'data-pick="'+n+'" role="button" tabindex="0"':"")+'>'+
       '<img class="slot-eagle" src="eagle.jpg" alt="">'+
       '<b>SLOT '+n+'</b>'+
@@ -2919,7 +3176,9 @@ function renderAll(force){
 }
 /* countdown */
 function tickCountdown(){
-  if(isTyping())return; /* typing stable: 1-sec timer DOM ko haath nahi lagayega */
+  if(document.hidden||isTyping())return; /* typing/background stable + FPS smooth */
+  if($("#appView").classList.contains("hidden")&&
+     $("#adminModal").classList.contains("hidden"))return;
   /* chhote boxes + bookings ke timer */
   $$("[data-match-timer]").forEach(function(el){
     var m=matchById(el.dataset.matchTimer);if(!m)return;
@@ -3005,6 +3264,8 @@ function openBooking(matchId){
   $("#bookModal").classList.remove("hidden");
 }
 $("#bookClose").addEventListener("click",function(){$("#bookModal").classList.add("hidden")});
+$("#qrClose").addEventListener("click",function(){$("#qrModal").classList.add("hidden")});
+$("#qrModal").addEventListener("click",function(e){if(e.target===this)this.classList.add("hidden")});
 $("#bookForm").addEventListener("submit",function(e){e.preventDefault();
   var err=$("#bkErr"),mi=modeInfo();
   if(!bookingOpen()){err.textContent=matchTimeSet()?"🔒 Slot booking is closed — the match has started.":"🔒 Slot booking is closed — match time not set yet.";return}
@@ -3058,6 +3319,18 @@ document.addEventListener("click",function(e){
   if(a==="goto-upcoming")switchTab("upcoming");
   if(a==="goto-live")switchTab("live");
   if(a==="goto-all")switchTab("all");
+  if(a==="view-qr"){
+    var qm=matchById(el.dataset.match)||settings;
+    if(!roomUnlocked(qm)||!myBooking(qm)||!qm.roomQr){
+      toast("🔒 QR unlocks 10 minutes before the match — only for booked players");return}
+    var qimg=$("#qrModalImg");if(qimg)qimg.src=qm.roomQr;
+    var qnote=$("#qrModalNote");
+    if(qnote)qnote.innerHTML=qm.type==="free"&&perSlot(qm)===4
+      ?"👥 NOTE: Chaaro bande group me ek saath join karein. Bina chaaro players ke join nahi hoga — ye <b>esports tournament</b> hai, normal custom nahi."
+      :"👥 Sirf registered booked players hi join karein — ye esports tournament hai, normal custom nahi.";
+    $("#qrModal").classList.remove("hidden");
+    return;
+  }
   if(a==="copy-room"||a==="copy-pass"){
     var m=matchById(el.dataset.match)||settings;
     if(!roomUnlocked(m)||!myBooking(m)){toast("🔒 Unlocks 10 minutes before the match — only for booked players");return}
@@ -3241,8 +3514,8 @@ $("#chatFab").addEventListener("click",function(){
   $("#chatPanel").classList.remove("hidden");
   $("#chatFab").style.visibility="hidden";
   if(!chatOpened){chatOpened=true;
-    addMsg("Hi warrior! 🦅 I am PGA AI Support.\nBooking, Room ID, timing, rules — ask anything.","bot");
-    ["Hi bhai","Slot kaise book karu?","Room ID kab milega?","⚠️ Complaint with proof","🚫 Ban / Warning aaya hai","Headshot tips do","Match kab hai?","Forgot password"].forEach(function(c){
+    addMsg("Hi warrior! 🦅 I am PGA AI Support.\nBooking, Room ID + QR, ban/warning/freeze status, proof complaint ya Admin se baat — sab yahin hoga.","bot");
+    ["Hi bhai","Slot kaise book karu?","Room ID + QR kab milega?","🚫 My Ban / Warning / Freeze Status","⚠️ Complaint with proof","👑 Talk to Admin (UID Support)","Admin reply aaya?","Forgot password"].forEach(function(c){
       var b=document.createElement("button");b.className="chip";b.type="button";b.textContent=c;
       b.addEventListener("click",function(){addMsg(c,"me");setTimeout(function(){try{window.handleChat(c)}catch(err){addMsg(botReply(c),"bot")}},450)});
       $("#chatChips").appendChild(b);
@@ -3308,7 +3581,7 @@ function logoTap(el){
   if(el){el.classList.remove("tapped");void el.offsetWidth;el.classList.add("tapped")}
   if(logoTaps>=5){logoTaps=0;clearTimeout(logoTapTimer);openAdmin();return}
 }
-["#headerBrand","#authBrand","#splashLogo","#splashTitle"].forEach(function(sel){
+["#authBrand","#splashLogo","#splashTitle"].forEach(function(sel){
   var el=$(sel);if(!el)return;
   /* sirf click: ek tap = ek count (pointer+click dono sunne se panel
      it opened then closed on the next tap — that was the real bug) */
@@ -3318,18 +3591,48 @@ function logoTap(el){
 });
 var adminLockTimer=null;
 function armAdminAutoLock(){/* Admin login persists: no password again until logout, auto-lock off */ }
-var currentAdmin=null; /* {id,name,role:owner|admin} */
+var currentAdmin=null; /* {id,name,role:owner|admin,uid} */
+/* OWNER ADMIN — fixed UID, password sirf salted hash me hai.
+   Pehli baar koi bhi apna password set karke panel nahi khol sakta.
+   Owner password badle to naya hash is device par save hota hai;
+   admin session update/refresh ke baad bhi logout tak rehta hai. */
+var OWNER_ADMIN_UID="PGA-OWNER-01";
+var OWNER_ADMIN_SALT="pga-owner-v4-91c2e7a4b6d84f05";
+var OWNER_ADMIN_HASH="b08f4233644c9551c2efae65a17f404185c58e3bcfbcc53575cf15a430c94b63";
+function normAdminUid(v){return String(v||"").trim().toUpperCase().replace(/\s+/g,"-")}
+function adminUidOf(a){
+  if(!a)return "";
+  if(a.role==="owner"||a.id==="owner")return OWNER_ADMIN_UID;
+  if(a.uid)return normAdminUid(a.uid);
+  return "ADM-"+String(a.id||"").replace(/[^a-zA-Z0-9]/g,"").slice(-6).toUpperCase();
+}
+function ensureSubAdminUids(){
+  var subs=load("pga_admins",[]),changed=false;
+  if(!Array.isArray(subs))return [];
+  subs.forEach(function(a){
+    if(a&&!a.uid){a.uid=adminUidOf(a);changed=true}
+  });
+  if(changed)save("pga_admins",subs);
+  return subs;
+}
+function ownerPasswordMatches(pw){
+  var override=load("pga_adminpin_hash",null);
+  if(override&&override.salt&&override.hash)
+    return passMatches(pw,override.salt,override.hash);
+  return hashPass(pw,OWNER_ADMIN_SALT).then(function(h){
+    return h===OWNER_ADMIN_HASH});
+}
 function openAdmin(){
   window.__adminOpenedAt=Date.now();
   var sess=load("pga_admin_session",null);
   if(sess){
     if(!sess.adminId||sess.adminId==="owner"){
       adminUnlocked=true;
-      currentAdmin={id:"owner",name:load("pga_owner_name","")||"PGA OWNER",role:"owner"};
+      currentAdmin={id:"owner",uid:OWNER_ADMIN_UID,name:load("pga_owner_name","")||"PGA OWNER",role:"owner"};
     }else{
-      var subs=load("pga_admins",[]),found=null;
+      var subs=ensureSubAdminUids(),found=null;
       if(Array.isArray(subs))subs.forEach(function(a){if(a&&String(a.id)===String(sess.adminId))found=a});
-      if(found){adminUnlocked=true;currentAdmin={id:found.id,name:found.name,role:"admin"}}
+      if(found){adminUnlocked=true;currentAdmin={id:found.id,uid:adminUidOf(found),name:found.name,role:"admin"}}
       else{adminUnlocked=false;currentAdmin=null;removeKey("pga_admin_session")}
     }
   }
@@ -3337,17 +3640,17 @@ function openAdmin(){
   var modal=$("#adminModal");
   modal.classList.remove("hidden");
   var sheet=modal.querySelector(".sheet");if(sheet)sheet.scrollTop=0;
-  var hasPin=!!(load("pga_adminpin_hash",null)||load("pga_adminpin",null));
-  $("#adminPinHint").textContent=hasPin
-    ?"Enter your Admin PIN. Ek baar login ke baad logout tak dobara nahi mangega."
-    :"Pehli baar — apna Owner PIN set karo (kam se kam 6 digit, yaad rakhna, har baar yahi lagega).";
+  $("#adminPinHint").textContent=
+    "Enter Admin UID + Password. Ek baar is device par login ho gaya to update/refresh ke baad bhi login rahega — logout tak dobara nahi mangega.";
+  var uidInput=$("#adminUid");
+  if(uidInput&&!uidInput.value)uidInput.value=load("pga_last_admin_uid","")||"";
   $("#adminPinBox").classList.toggle("hidden",adminUnlocked);
   $("#adminBody").classList.toggle("hidden",!adminUnlocked);
   if(adminUnlocked){try{fillAdmin()}catch(e){if(window.logGlitch)logGlitch("Admin fill fail: "+e.message,"Panel still opened")}armAdminAutoLock();
     if(window.renderAdminProfile)try{renderAdminProfile()}catch(e){}
-    if(window.showAdminPanel)showAdminPanel(window.__adminPanel||"matches",true);
+    if(window.showAdminPanel)showAdminPanel("",true); /* admin khulte hi sab box band — sirf boxes, neeche koi content nahi */
     if(window.updateAdminBadges)updateAdminBadges()}
-  else setTimeout(function(){var i=$("#adminPin");if(i)i.focus()},150);
+  else setTimeout(function(){var i=$("#adminUid");if(i&&!i.value)i.focus();else{var j=$("#adminPin");if(j)j.focus()}},150);
 }
 $("#adminClose").addEventListener("click",function(){
   $("#adminModal").classList.add("hidden");
@@ -3357,62 +3660,55 @@ $("#adminModal").addEventListener("click",function(e){
   if(Date.now()-(window.__adminOpenedAt||0)<700)return;
   if(e.target===this)this.classList.add("hidden")}); /* tap outside = close, login remembered */
 function submitAdminPin(){
-  var pin=$("#adminPin").value.trim();
-  var savedHash=load("pga_adminpin_hash",null),legacy=load("pga_adminpin",null);
-  if(!savedHash&&!legacy){
-    if(pin.length<6){$("#adminPinErr").textContent="⚠️ Owner PIN kam se kam 6 digit ka rakho — security ke liye.";return}
-  }else if(pin.length<4){$("#adminPinErr").textContent="⚠️ PIN kam se kam 4 digit ka hota hai.";return}
-  var lockedFor=lockLeft("adminpin");
-  if(lockedFor>0){$("#adminPinErr").textContent="🔒 Panel locked hai — "+lockedFor+" second baad sahi PIN dalo.";return}
+  var uid=normAdminUid($("#adminUid").value);
+  var pin=$("#adminPin").value;
+  if(!uid){$("#adminPinErr").textContent="⚠️ Admin UID dalo.";$("#adminUid").focus();return}
+  if(!pin){$("#adminPinErr").textContent="⚠️ Admin Password dalo.";$("#adminPin").focus();return}
+  var lockKey="adminpin:"+uid;
+  var lockedFor=lockLeft(lockKey);
+  if(lockedFor>0){$("#adminPinErr").textContent="🔒 Panel locked hai — "+lockedFor+" second baad sahi UID + Password dalo.";return}
   function unlock(admin){
-    clearFails("adminpin");$("#adminPinErr").textContent="";$("#adminPin").value="";
+    clearFails(lockKey);$("#adminPinErr").textContent="";$("#adminPin").value="";
     adminUnlocked=true;currentAdmin=admin;
-    save("pga_admin_session",{at:Date.now(),adminId:admin.id,name:admin.name,role:admin.role});
+    save("pga_last_admin_uid",admin.uid||uid);
+    save("pga_admin_session",{at:Date.now(),adminId:admin.id,uid:admin.uid||uid,
+      name:admin.name,role:admin.role});
     if(admin.role==="admin"){
-      var subs=load("pga_admins",[]);
-      if(Array.isArray(subs)){subs.forEach(function(x){
+      var subs=ensureSubAdminUids();
+      subs.forEach(function(x){
         if(x&&String(x.id)===String(admin.id))x.lastLoginAt=Date.now()});
-        save("pga_admins",subs)}
+      save("pga_admins",subs);
     }
     openAdmin();
   }
   function deny(){
     var box=$("#adminPinBox");box.classList.remove("shake");void box.offsetWidth;box.classList.add("shake");
-    var a=recordFail("adminpin",5,5*60000); /* 5 galat PIN = 5 minute lock */
+    var a=recordFail(lockKey,5,5*60000); /* 5 galat try = 5 minute lock */
     $("#adminPinErr").textContent=a.lockUntil>Date.now()
-      ?"🔒 5 galat try — panel 5 minute ke liye lock. Uske baad sahi PIN dalo."
-      :"⚠️ Galat PIN. Sahi PIN dalo, panel khul jayega."}
-  var owner={id:"owner",name:load("pga_owner_name","")||"PGA OWNER",role:"owner"};
-  if(!savedHash&&!legacy){
-    var salt=randSalt();
-    hashPass(pin,salt).then(function(h){save("pga_adminpin_hash",{salt:salt,hash:h});unlock(owner)}).catch(function(){unlock(owner)});
+      ?"🔒 5 galat try — panel 5 minute ke liye lock. Uske baad sahi Admin UID + Password dalo."
+      :"⚠️ Galat Admin UID ya Password. Sahi detail dalo, panel khul jayega.";
+  }
+  if(uid===OWNER_ADMIN_UID){
+    ownerPasswordMatches(pin).then(function(m){
+      if(m)unlock({id:"owner",uid:OWNER_ADMIN_UID,
+        name:load("pga_owner_name","")||"PGA OWNER",role:"owner"});
+      else deny();
+    }).catch(deny);
     return;
   }
-  function trySubs(){
-    var subs=load("pga_admins",[]);
-    if(!Array.isArray(subs)||!subs.length){deny();return}
-    var chain=Promise.resolve(null);
-    subs.forEach(function(ad){
-      chain=chain.then(function(found){
-        if(found)return found;
-        return passMatches(pin,ad.salt||"",ad.hash||"").then(function(m){
-          return m?{id:ad.id,name:ad.name,role:"admin"}:null});
-      });
-    });
-    chain.then(function(found){found?unlock(found):deny()}).catch(deny);
-  }
-  if(savedHash){
-    passMatches(pin,savedHash.salt,savedHash.hash)
-      .then(function(m){m?unlock(owner):trySubs()}).catch(trySubs);
-  }else if(legacy===pin){
-    var s2=randSalt();
-    hashPass(pin,s2).then(function(h){save("pga_adminpin_hash",{salt:s2,hash:h});
-      removeKey("pga_adminpin");unlock(owner)}).catch(function(){unlock(owner)});
-  }else trySubs();
+  var subs=ensureSubAdminUids(),found=null;
+  subs.forEach(function(a){if(adminUidOf(a)===uid)found=a});
+  if(!found){deny();return}
+  passMatches(pin,found.salt||"",found.hash||"").then(function(m){
+    if(m)unlock({id:found.id,uid:adminUidOf(found),name:found.name,role:"admin"});
+    else deny();
+  }).catch(deny);
 }
 $("#adminPinBtn").addEventListener("click",submitAdminPin);
 $("#adminPin").addEventListener("keydown",function(e){
   if(e.key==="Enter"){e.preventDefault();submitAdminPin()}});
+$("#adminUid").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){e.preventDefault();$("#adminPin").focus()}});
 /* ---- slot book hote hi admin ko turant notification ---- */
 var adminNotifs=load("pga_admin_notifs",[]);
 function pushAdminNotif(text,slot,team){
@@ -3446,25 +3742,43 @@ function renderAdminNotifs(){
 window.renderAdminBookings=function(){
   var box=$("#adBookings");if(!box)return;
   var bh=$("#adBookingsHead");
-  if(bh)bh.textContent="🎟️ BOOKED SLOTS — "+settings.name+" ("+modeInfo().label+" · "+fmtTime(settings.matchTime)+")";
-  var sorted=bookings.slice().sort(function(a,b){return a.slot-b.slot});
-  var head='<div class="squad-live">'+
-    '<div class="stat"><b>'+sorted.length+' / '+slotCount()+'</b><span>'+modeInfo().label+' BOOKED</span></div>'+
-    '<div class="stat"><b>'+(slotCount()-sorted.length)+'</b><span>SLOTS LEFT</span></div>'+
-    '<div class="stat"><b>'+sorted.reduce(function(a,b){return a+(b.players||[]).length},0)+'</b><span>PLAYERS</span></div>'+
-    '<div class="stat"><b>'+(settings.entryPrice>0?"₹"+settings.entryPrice:"FREE")+'</b><span>ENTRY PRICE</span></div></div>';
-  box.innerHTML=head+(sorted.length?sorted.map(function(b){
-    var cap=userByUid(b.email);
-    return '<div class="card" style="margin-bottom:10px"><b style="color:var(--gold)">SLOT '+b.slot+' — '+esc(b.team)+'</b>'+
-      '<div style="color:var(--muted);font-weight:700;font-size:14px">👑 Captain '+(cap?esc(cap.name)+" · ":"")+esc((b.players[0]||{}).ign||"")+
-      ' · UID '+esc(b.email)+' · 💎 '+esc(b.rank)+
-      (b.at?' · 🕐 Booked '+esc(fmtTime(b.at)):"")+'</div>'+
-      b.players.map(function(pl,i){return '<div class="kv"><span>'+(i===0?"👑 Captain":"Player "+(i+1))+'</span><b>'+esc(pl.ign)+' · '+esc(pl.uid)+'</b></div>'}).join("")+
-      '<button class="btn btn-red btn-sm" data-del-booking="'+b.slot+'" type="button" style="margin-top:10px">🗑 Remove this booking</button></div>';
-  }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle"><p>No one has booked yet. Bookings will show here live as they come.</p></div>');
+  if(bh)bh.textContent="🎟️ MATCH BOXES — HAR BOX KE ANDAR USKE SLOTS";
+  /* Purana neeche wala loose slot list hata diya: har match ka apna
+     box hai aur uske booked slots usi box ke andar hain. */
+  box.innerHTML=sortedMatches(matches).map(function(m){
+    var mi=modeInfo(m),sorted=matchBookings(m).slice().sort(function(a,b){return a.slot-b.slot});
+    var head='<div class="squad-live">'+
+      '<div class="stat"><b>'+sorted.length+' / '+mi.slots+'</b><span>'+mi.label+' BOOKED</span></div>'+
+      '<div class="stat"><b>'+(mi.slots-sorted.length)+'</b><span>SLOTS LEFT</span></div>'+
+      '<div class="stat"><b>'+sorted.reduce(function(a,b){return a+(b.players||[]).length},0)+'</b><span>PLAYERS</span></div>'+
+      '<div class="stat"><b>'+(m.entryPrice>0?"₹"+m.entryPrice:"FREE")+'</b><span>ENTRY PRICE</span></div></div>';
+    var slots=sorted.length?sorted.map(function(b){
+      var cap=userByUid(b.email);
+      return '<div class="card" style="margin-bottom:10px"><b style="color:var(--gold)">SLOT '+b.slot+' — '+esc(b.team)+'</b>'+
+        '<div style="color:var(--muted);font-weight:700;font-size:14px">👑 Captain '+(cap?esc(cap.name)+" · ":"")+esc((b.players[0]||{}).ign||"")+
+        ' · UID '+esc(b.email)+' · 💎 '+esc(b.rank)+
+        (b.at?' · 🕐 Booked '+esc(fmtTime(b.at)):"")+'</div>'+
+        (b.players||[]).map(function(pl,i){return '<div class="kv"><span>'+(i===0?"👑 Captain":"Player "+(i+1))+'</span><b>'+esc(pl.ign)+' · '+esc(pl.uid)+'</b></div>'}).join("")+
+        '<button class="btn btn-red btn-sm" data-del-booking="'+b.slot+'" data-del-match-booking="'+esc(m.id)+'" type="button" style="margin-top:10px">🗑 Remove this booking</button></div>';
+    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle"><p>Is match me abhi koi slot book nahi hua. Booking aate hi slot isi box ke andar dikhega.</p></div>';
+    return '<div class="admin-match-box">'+
+      matchBadgeHTML(m)+
+      '<h3 style="letter-spacing:.6px;margin:9px 0 4px">'+esc(m.name)+'</h3>'+
+      '<div style="color:var(--muted);font-weight:800;margin-bottom:12px">🗓️ '+esc(fmtTime(m.matchTime))+
+      ' · '+mi.icon+' '+mi.label+' '+mi.slots+'×'+mi.per+' · 🏝️ '+esc(mapLabel(m))+
+      ' · ⏳ '+esc(matchTimerText(m))+'</div>'+
+      head+
+      '<details class="admin-slot-details"><summary>🎟️ BOOKED SLOTS IS BOX KE ANDAR — '+
+      sorted.length+'/'+mi.slots+'</summary><div style="margin-top:10px">'+slots+'</div></details>'+
+      '<details class="admin-slot-details"><summary>🏆 SAARE SLOTS IS BOX KE ANDAR — '+
+      mi.slots+' slots</summary><div class="slots admin-slots">'+adminSlotsHTML(m)+'</div></details>'+
+      '</div>';
+  }).join("");
   $$("[data-del-booking]").forEach(function(btn){btn.addEventListener("click",function(){
-    bookings=bookings.filter(function(x){return x.slot!==+btn.dataset.delBooking});
-    save("pga_bookings",bookings);renderAdminBookings();renderAll();toast("Booking removed.");
+    var m=matchById(btn.dataset.delMatchBooking)||settings;
+    m.bookings=matchBookings(m).filter(function(x){return x.slot!==+btn.dataset.delBooking});
+    if(String(m.id)===String(selectedMatchId))bookings=m.bookings;
+    persistMatches();renderAdminBookings();renderAll();toast("Booking removed.");
   })});
 };
 var pendingAdminMode=null; /* select kiya mode — OK dabane par hi client ko dikhega */
@@ -3504,6 +3818,23 @@ document.addEventListener("click",function(e){
   toast(MODE_INFO[newMatchMode].icon+" New match mode: "+MODE_INFO[newMatchMode].label+
     " ("+MODE_INFO[newMatchMode].slots+" slots × "+MODE_INFO[newMatchMode].per+")");
 });
+function adminSlotsHTML(m){
+  var total=slotCount(m),html="";
+  for(var n=1;n<=total;n++){
+    var b=slotBooking(n,m);
+    html+='<div class="slot '+(b?"taken":"")+'">'+
+      '<img class="slot-eagle" src="eagle.jpg" alt="">'+
+      '<b>SLOT '+n+'</b>'+
+      (b?'<div class="team">'+esc(b.team)+'</div><div class="st">👑 '+
+          esc((b.players&&b.players[0]&&b.players[0].ign)||"Captain")+
+          ' · '+(b.players||[]).length+'/'+perSlot(m)+' players</div>'
+        :'<div class="team" style="color:'+(bookingOpen(m)?"var(--green)":"var(--muted)")+'">'+
+          (bookingOpen(m)?"OPEN":"CLOSED")+'</div><div class="st">'+perSlot(m)+
+          (perSlot(m)===1?" player":" players")+'</div>')+
+      '</div>';
+  }
+  return html;
+}
 function renderAdminMatchList(){
   var box=$("#adMatchList");if(!box)return;
   var list=sortedMatches(matches);
@@ -3513,7 +3844,7 @@ function renderAdminMatchList(){
     list.map(function(m){
       var mi=modeInfo(m),taken=matchBookings(m).length,
           editing=String(m.id)===String(selectedMatchId);
-      return '<div class="admin-match-row'+(editing?" editing":"")+'">'+
+      return '<div class="admin-match-box admin-match-row'+(editing?" editing":"")+'">'+
         '<div class="am-info">'+matchBadgeHTML(m)+
         '<div class="am-name" style="margin-top:7px">'+esc(m.name)+
         (editing?' <span style="color:var(--gold);font-size:12px">✏️ EDITING</span>':"")+'</div>'+
@@ -3524,7 +3855,11 @@ function renderAdminMatchList(){
         '<br>⏳ '+esc(matchTimerText(m))+
         '<br>🔑 Room ID: '+(m.roomId?esc(m.roomId):"— not set —")+
         ' · Password: '+(m.roomPass?esc(m.roomPass):"—")+
-        ' <span style="color:var(--cyan)">(sirf booked ko dikhega)</span></div></div>'+
+        ' · 📷 QR: '+(m.roomQr?"✅ uploaded":"— not uploaded —")+
+        ' <span style="color:var(--cyan)">(sirf booked ko dikhega)</span></div>'+
+        '<details class="admin-slot-details"><summary>🎟️ SLOTS IS BOX KE ANDAR — '+
+        taken+'/'+mi.slots+' booked · tap karke saare slots dekho</summary>'+
+        '<div class="slots admin-slots">'+adminSlotsHTML(m)+'</div></details></div>'+
         '<div class="am-btns">'+
         '<button class="btn btn-cyan btn-sm" data-edit-match="'+esc(m.id)+'" type="button" aria-label="Edit match '+esc(m.name)+'">✏️ Edit</button>'+
         '<button class="btn btn-ghost btn-sm" data-open-match-admin="'+esc(m.id)+'" type="button" aria-label="View match '+esc(m.name)+'">👁️ View</button>'+
@@ -3566,6 +3901,65 @@ function renderAdminMatchList(){
     });
   });
 }
+var pendingNewQr="",pendingNewQrName="";
+function readQrFile(file){
+  return new Promise(function(resolve,reject){
+    if(!file||!/^image\//.test(file.type)){reject(new Error("image"));return}
+    var img=new Image(),url=URL.createObjectURL(file);
+    img.onload=function(){
+      var maxW=1400,scale=Math.min(1,maxW/Math.max(img.width||maxW,img.height||maxW));
+      var cv=document.createElement("canvas");
+      cv.width=Math.max(1,Math.round((img.width||maxW)*scale));
+      cv.height=Math.max(1,Math.round((img.height||maxW)*scale));
+      var ctx=cv.getContext("2d");
+      ctx.fillStyle="#ffffff";ctx.fillRect(0,0,cv.width,cv.height);
+      ctx.drawImage(img,0,0,cv.width,cv.height);
+      URL.revokeObjectURL(url);
+      var data="";
+      try{data=cv.toDataURL("image/jpeg",0.9)}catch(e){}
+      if(data)resolve(data);else reject(new Error("qr"));
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);reject(new Error("image"))};
+    img.src=url;
+  });
+}
+function qrPreviewHTML(data,name){
+  if(!data)return '<div style="color:var(--muted);font-weight:800">📷 QR abhi upload nahi hai — screenshot upload karo, booked players ko Room ID ke bagal dikhega.</div>';
+  return '<div style="text-align:center"><img class="qr-img" src="'+data+'" alt="Room QR code preview">'+
+    '<div style="color:var(--green);font-weight:900">✅ QR ready hai'+(name?" — "+esc(name):"")+
+    '<br><span style="color:var(--muted)">Booked players ko unlock time par Room ID ke bagal dikhega.</span></div></div>';
+}
+document.addEventListener("change",function(e){
+  if(!e.target||!adminUnlocked)return;
+  if(e.target.id==="nmQrFile"){
+    var f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+    $("#nmQrPreview").innerHTML='<div style="color:var(--muted);font-weight:800">📷 QR save ho raha hai…</div>';
+    readQrFile(f).then(function(data){
+      pendingNewQr=data;pendingNewQrName=f.name;
+      $("#nmQrPreview").innerHTML=qrPreviewHTML(data,f.name);
+      toast("📷 QR ready — match create karte hi lag jayega");
+    }).catch(function(){
+      $("#nmQrPreview").innerHTML='<div style="color:#ff8296;font-weight:800">⚠️ QR screenshot nahi khula — dusri clear image upload karo.</div>';
+    });
+  }
+  if(e.target.id==="adQrFile"){
+    var f2=e.target.files&&e.target.files[0];e.target.value="";if(!f2)return;
+    $("#adQrPreview").innerHTML='<div style="color:var(--muted);font-weight:800">📷 QR save ho raha hai…</div>';
+    readQrFile(f2).then(function(data){
+      settings.roomQr=data;settings.roomQrName=f2.name;
+      persistMatches();fillAdmin();renderAll();
+      toast("📷 "+settings.name+" ka QR lag gaya — booked players ko Room ID ke bagal dikhega");
+    }).catch(function(){
+      $("#adQrPreview").innerHTML='<div style="color:#ff8296;font-weight:800">⚠️ QR screenshot nahi khula — dusri clear image upload karo.</div>';
+    });
+  }
+});
+document.addEventListener("click",function(e){
+  if(!e.target||e.target.id!=="adQrRemove"||!adminUnlocked)return;
+  settings.roomQr="";settings.roomQrName="";
+  persistMatches();fillAdmin();renderAll();
+  toast("🗑 QR remove ho gaya — "+settings.name);
+});
 function createMatch(){
   var name=$("#nmName").value.trim(),err=$("#nmErr"),ok=$("#nmOk");
   err.textContent="";ok.textContent="";
@@ -3585,7 +3979,7 @@ function createMatch(){
     name:name.slice(0,60),type:type,mode:newMatchMode,
     map:$("#nmMap").value||"Bermuda",
     matchTime:t||null,timeSetByAdmin:!!t,
-    roomId:$("#nmRoom").value.trim(),roomPass:$("#nmPass").value.trim(),
+    roomId:$("#nmRoom").value.trim(),roomPass:$("#nmPass").value.trim(),roomQr:pendingNewQr,roomQrName:pendingNewQrName,
     entryPrice:price,
     prizePool:Math.max(0,parseInt($("#nmPrize").value,10)||0),
     bookings:[],createdAt:Date.now()
@@ -3593,7 +3987,9 @@ function createMatch(){
   matches.push(m);
   setSelectedMatch(m.id);pendingAdminMode=m.mode;
   persistMatches();
-  $("#nmName").value="";$("#nmRoom").value="";$("#nmPass").value="";if($("#nmQr"))$("#nmQr").value="";
+  $("#nmName").value="";$("#nmRoom").value="";$("#nmPass").value="";
+  pendingNewQr="";pendingNewQrName="";
+  var nqp=$("#nmQrPreview");if(nqp)nqp.innerHTML="";
   $("#nmPrice").value="";$("#nmPrize").value="";
   var mi=modeInfo(m),st=matchStatus(m);
   ok.textContent="✅ Match ban gaya: "+m.name+" — "+mi.label+" ("+mi.slots+" slots × "+mi.per+
@@ -3640,10 +4036,14 @@ function fillAdmin(){
   if(ap)ap.value=settings.entryPrice||0;if(az)az.value=settings.prizePool||0;
   var rs=$("#adRoomStatus");
   if(rs)rs.innerHTML=settings.roomId
-    ?"✅ Saved — Room ID <b style=\"color:var(--gold)\">"+esc(settings.roomId)+"</b> · Password <b style=\"color:var(--gold)\">"+esc(settings.roomPass||"—")+"</b><br>"+(matchTimeSet()
+    ?"✅ Saved — Room ID <b style=\"color:var(--gold)\">"+esc(settings.roomId)+"</b> · Password <b style=\"color:var(--gold)\">"+esc(settings.roomPass||"—")+"</b> · QR <b style=\"color:var(--gold)\">"+(settings.roomQr?"✅ uploaded":"not uploaded")+"</b><br>"+(matchTimeSet()
       ?"It unlocks for booked teams in the Bookings tab at <b>"+esc(fmtTime(roomUnlockAt()))+"</b> (10 minutes before the match). Before that, a locked box + timer shows."
       :"Match time is not set yet, so it stays locked. Set the match time + tap OK — it will unlock for booked teams 10 minutes before the match.")
     :"⏳ No Room ID saved yet. Enter the current Room ID + Password above and tap OK — booked teams see it 10 minutes before the match, locked before that.";
+  var qrp=$("#adQrPreview");
+  if(qrp)qrp.innerHTML=qrPreviewHTML(settings.roomQr,settings.roomQrName);
+  var qrr=$("#adQrRemove");
+  if(qrr)qrr.classList.toggle("hidden",!settings.roomQr);
   $("#adRules").innerHTML=settings.extraRules.map(function(r,i){
     return '<div class="kv"><span>📌 '+esc(r)+'</span><button class="btn btn-red btn-sm" data-del-rule="'+i+'" type="button">🗑</button></div>';
   }).join("");
@@ -3709,7 +4109,7 @@ $("#adminLogoutBtn").addEventListener("click",adminLogout);
 $("#adminLogoutTop").addEventListener("click",adminLogout);
 $("#adReset").addEventListener("click",function(){
   bookings=[];save("pga_bookings",bookings);
-  settings.roomId="";settings.roomPass="";settings.matchTime=null;settings.timeSetByAdmin=false;
+  settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";settings.matchTime=null;settings.timeSetByAdmin=false;
   window.__roomShown=false;
   save("pga_settings",settings);
   $("#adOk").textContent="🗑️ "+settings.name+" reset fresh ("+modeInfo().label+" · "+settings.map+") — match time not set yet, slot booking is CLOSED. Set the date/time above and tap ✅ OK to start the client timer and open booking. Baaki matches waise ke waise hain.";
@@ -3989,6 +4389,7 @@ window.renderAdminPlayers=function(){
         (u.loginCount?' · '+u.loginCount+' logins':"")+'</b></div>'+
       '<div class="kv"><span>Code / Level / XP</span><b>'+esc(u.code)+' · Level '+levelOf(u.xp)+' · '+u.xp+' XP · '+u.matches+' matches</b></div>'+
       '<div style="color:'+(ban?"#ff8296":"var(--green)")+';font-weight:800;margin-top:7px">'+esc(status)+'</div>'+
+      '<details class="admin-slot-details"><summary>🚫 BAN / FREEZE / WARNING / PROOF OPTIONS</summary><div style="margin-top:10px">'+
       '<div class="ban-controls">'+
       '<select data-ban-type="'+esc(u.uid)+'" aria-label="Select ban type">'+
         '<option value="">Select ban type…</option>'+
@@ -4017,7 +4418,7 @@ window.renderAdminPlayers=function(){
           '<button class="btn btn-gold btn-sm" data-warn-send="'+esc(u.uid)+'" type="button" style="margin-bottom:12px">⚠️ Send 1-Day Warning</button>')+
       '<button class="btn btn-ghost btn-sm" data-verify="'+esc(u.uid)+'" type="button" style="margin-top:9px">'+(u.verified?"🔵 Remove Blue Tick":"🔵 Give Blue Tick")+'</button>'+
       (ban?'<button class="btn btn-cyan btn-sm" data-unban="'+esc(u.uid)+'" type="button" style="margin-top:8px">✅ Unban / Unfreeze</button>':"")+
-      '</div>';
+      '</div></details></div>';
   }).join(""):'<div class="empty">No player found with this name/IGN/UID/Gmail/#ID.</div>');
 };
 var UPGRADE_NOTES=[
@@ -4043,6 +4444,18 @@ function runSelfCheck(){
   ck("Solo/Duo/Squad modes",!!document.querySelector("[data-ad-mode]")&&typeof slotCount==="function");
   ck("Ban select + OK",typeof renderAdminPlayers==="function");
   ck("Recovery / Reset",!!$("#recoveryModal")&&typeof resetRequests==="function");
+  ck("Admin UID + fixed password (no first-time setup)",
+     typeof OWNER_ADMIN_UID!=="undefined"&&!!$("#adminUid"));
+  ck("Admin login persist",typeof load("pga_admin_session",null)!=="undefined");
+  ck("Client login persist",typeof load("pga_session",null)!=="undefined");
+  ck("Banned text + days timer",typeof banLeftText==="function"&&
+     banLeftText(Date.now()+86400000).indexOf("1 day")>=0);
+  ck("Room QR beside Room ID",!!$("#adQrFile")&&typeof readQrFile==="function");
+  ck("Free match group note",typeof groupJoinNoteHTML==="function");
+  ck("Admin slots inside boxes",typeof adminSlotsHTML==="function");
+  ck("AI ban/warning/freeze detail",typeof accountStatusText==="function");
+  ck("UID support connect",typeof renderAdminSupport==="function"&&!!$("#adSupport"));
+  ck("Entrance eagle center",!!document.querySelector(".splash-eagle-wrap #splashLogo"));
   try{localStorage.setItem("pga_selftest","1");localStorage.removeItem("pga_selftest");ck("Storage save",true)}
   catch(e){ck("Storage save",false)}
   ck("Accounts data",Array.isArray(users)&&users.length>0);
@@ -4177,7 +4590,7 @@ document.addEventListener("click",function(e){
   armAdminAutoLock();
   var uid=t.dataset.banOk||t.dataset.unban;
   var u=userByUid(uid);if(!u)return;
-  if(t.dataset.unban){u.ban=null;save("pga_users",users);save("pga_users_backup",users);
+  if(t.dataset.unban){u.ban=null;save("pga_users",users);save("pga_users_backup",users);recordBanHistory(u);
     toast("✅ "+u.ign+" unbanned ("+u.code+")");
     renderAdminPlayers();renderAdminSystem();return}
   var sel=document.querySelector('[data-ban-type="'+uid+'"]');
@@ -4194,7 +4607,7 @@ document.addEventListener("click",function(e){
   var proofEl=document.querySelector('[data-ban-proof="'+uid+'"]');
   var proofFile=proofEl&&proofEl.files?proofEl.files[0]:null;
   function applyBan(proof){
-    var ban={type:type,at:Date.now(),reason:reason||"You broke the tournament rules."};
+    var ban={type:type,at:Date.now(),reason:reason||"Rules todne par admin ne ban kiya hai."};
     if(proof)Object.assign(ban,proof);
     if(type==="temp"){
       var daysEl=document.querySelector('[data-ban-days="'+uid+'"]');
@@ -4204,7 +4617,7 @@ document.addEventListener("click",function(e){
     }else if(type==="freeze")toast("🧊 "+u.ign+" FROZEN (#"+u.hid+")");
     else toast("🚫 "+u.ign+" PERMANENT BAN — account freeze ("+u.code+")");
     u.ban=ban;
-    save("pga_users",users);save("pga_users_backup",users);
+    save("pga_users",users);save("pga_users_backup",users);recordBanHistory(u);
     if(String(sessionEmail)===String(uid)&&u.ban)enterApp();
     if(window.checkBanNow)setTimeout(checkBanNow,60);
     renderAdminPlayers();renderAdminSystem();
@@ -4298,7 +4711,7 @@ function syncState(){
   }catch(e){window.logGlitch("Sync fail: "+e.message,"Retry on next check")}
 }
 window.addEventListener("storage",syncState);
-setInterval(syncState,8000);
+setInterval(syncState,15000);
 syncState();
 /* ===== AUTO DETECT + AUTO FIX + DAILY SELF-UPGRADE (sirf admin ko dikhta hai) =====
    Self-check every 3 seconds: fix bad/duplicate data, if session disappears
@@ -4321,7 +4734,7 @@ function autoRepair(){
     /* expired temporary ban khud kholo */
     var unbanned=0;
     users.forEach(function(u){
-      if(u.ban&&u.ban.type==="temp"&&u.ban.until&&u.ban.until<=Date.now()){u.ban=null;unbanned++}
+      if(u.ban&&u.ban.type==="temp"&&u.ban.until&&u.ban.until<=Date.now()){u.ban=null;recordBanHistory(u);unbanned++}
     });
     if(unbanned){save("pga_users",users);fixes.push(unbanned+" expired temp ban(s) auto-removed")}
     /* slot booking duplicate / galat slot theek karo — har match me */
@@ -4344,7 +4757,7 @@ function autoRepair(){
       persistMatches();fixes.push("Selected match restored from match list");
       if(me())renderAll();
     }else if(settings.timeSetByAdmin!==true&&settings.matchTime){
-      settings.matchTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";
+      settings.matchTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";
       save("pga_settings",settings);fixes.push("Auto time removed — match time not set yet, booking closed");
       if(me())renderAll();
     }
@@ -4373,7 +4786,7 @@ function autoRepair(){
 }
 window.autoRepair=autoRepair;
 autoRepair();
-setInterval(autoRepair,8000);
+setInterval(autoRepair,15000);
 /* watchdog: page atka/blank ho to khud theek karo */
 setInterval(function(){
   try{
@@ -5145,7 +5558,7 @@ try{
   var taps=0,timer=null;
   function brandTap(e){
     var el=e.target&&e.target.closest?
-      e.target.closest("#headerBrand,#authBrand,#splashLogo,#splashTitle"):null;
+      e.target.closest("#authBrand,#splashLogo,#splashTitle"):null;
     if(!el)return;
     taps++;clearTimeout(timer);
     timer=setTimeout(function(){taps=0},8000);
@@ -5169,7 +5582,7 @@ try{
 (function(){
   var bg=document.querySelector(".auth-bg");if(!bg)return;
   var pc=window.innerWidth>=900;
-  var n=pc?22:10;
+  var n=pc?12:5;
   for(var i=0;i<n;i++){
     var sp=document.createElement("span");sp.className="particle";
     var size=3+Math.random()*4;
@@ -5188,10 +5601,47 @@ try{
 /* ============================================================
    ADMIN BOX PANELS: neeche 6 chhote box — Matches / Bookings /
    Accounts / Settings / Admin Profile / Clips. Ek tap = ek panel.
-   Admin Profile: Owner + 2 aur admin (max 3), hashed PIN.
+   Admin Profile: Owner + 3 aur admin (max 4 total, 5th create block), Admin UID + password.
    ============================================================ */
-window.__adminPanel="matches";
-function subAdmins(){var a=load("pga_admins",[]);return Array.isArray(a)?a:[]}
+window.__adminPanel=""; /* koi section khula nahi — sirf band boxes */
+/* Har section ko uske apne box ke ANDAR dalo: box header (Matches/
+   Bookings/...) upar, usi section ka pura content usi box ke andar.
+   Neeche fixed nav + alag lamba content khatam. */
+function buildAdminSectionBoxes(){
+  var body=$("#adminBody");
+  if(!body||$("#adminBoxes"))return;
+  var panels=$$(".admin-panel");
+  if(!panels.length)return;
+  var wrap=document.createElement("div");
+  wrap.id="adminBoxes";
+  panels[0].parentNode.insertBefore(wrap,panels[0]);
+  panels.forEach(function(panel){
+    var name=panel.dataset.panel;
+    var btn=document.querySelector('[data-admin-panel="'+name+'"]');
+    var box=document.createElement("div");
+    box.className="admin-section-box";
+    box.dataset.section=name;
+    panel.id="adminPanel-"+name;
+    panel.classList.remove("on");
+    if(btn){
+      btn.classList.remove("on");
+      btn.setAttribute("aria-expanded","false");
+      btn.setAttribute("aria-controls",panel.id);
+      var chev=document.createElement("span");
+      chev.className="admin-section-chev";
+      chev.setAttribute("aria-hidden","true");
+      chev.textContent="⌄";
+      btn.appendChild(chev);
+      box.appendChild(btn);
+    }
+    box.appendChild(panel);
+    wrap.appendChild(box);
+  });
+  var nav=$("#adminNav");
+  if(nav)nav.remove(); /* boxes hi last hain, unke neeche kuch nahi */
+}
+buildAdminSectionBoxes();
+function subAdmins(){return ensureSubAdminUids()}
 function isOwner(){return !!(typeof currentAdmin!=="undefined"&&currentAdmin&&currentAdmin.role==="owner")}
 window.updateAdminBadges=function(){
   function setBadge(id,n){var el=document.getElementById(id);if(!el)return;
@@ -5205,16 +5655,23 @@ window.updateAdminBadges=function(){
 };
 window.showAdminPanel=function(name,keepScroll){
   if(!adminUnlocked)return;
+  name=name||""; /* "" = sab box band, sirf boxes dikhenge */
   window.__adminPanel=name;
-  $$(".admin-panel").forEach(function(p){p.classList.toggle("on",p.dataset.panel===name)});
+  $$(".admin-panel").forEach(function(p){p.classList.toggle("on",!!name&&p.dataset.panel===name)});
+  $$(".admin-section-box").forEach(function(box){
+    box.classList.toggle("open",!!name&&box.dataset.section===name)});
   $$("[data-admin-panel]").forEach(function(b){
-    var on=b.dataset.adminPanel===name;
+    var on=!!name&&b.dataset.adminPanel===name;
     b.classList.toggle("on",on);
     b.setAttribute("aria-selected",on?"true":"false");
+    b.setAttribute("aria-expanded",on?"true":"false");
   });
+  if(!name){updateAdminBadges();return}
   if(!keepScroll){
-    var sheet=document.querySelector("#adminModal .sheet");
-    if(sheet)sheet.scrollTop=0;
+    /* khula box upar le aao taaki uska content box ke andar dikhe */
+    var openBox=document.querySelector('.admin-section-box[data-section="'+name+'"]');
+    if(openBox)setTimeout(function(){
+      openBox.scrollIntoView({behavior:"smooth",block:"start"})},40);
   }
   if(name==="bookings"){
     /* notifications dekhi gayi = seen, badge saaf */
@@ -5238,8 +5695,9 @@ window.showAdminPanel=function(name,keepScroll){
 };
 document.addEventListener("click",function(e){
   var b=e.target.closest?e.target.closest("[data-admin-panel]"):null;
-  if(!b)return;
-  showAdminPanel(b.dataset.adminPanel);
+  if(!b||!adminUnlocked)return;
+  /* khule box par dobara tap = band; dusra box = sirf wahi khule */
+  showAdminPanel(window.__adminPanel===b.dataset.adminPanel?"":b.dataset.adminPanel);
 });
 
 /* ---------- ADMIN PROFILE + 2 AUR ADMIN ---------- */
@@ -5256,30 +5714,31 @@ window.renderAdminProfile=function(){
     (meAdmin.role==="owner"?ownerName:meAdmin.name).toUpperCase();
   var sub=$("#adminHeadSub");
   if(sub)sub.textContent="PGA ESPORTS · "+(meAdmin.role==="owner"?"OWNER ONLY":"ADMIN")+
-    " · "+(1+subs.length)+"/3 ADMINS";
+    " · "+(1+subs.length)+"/4 ADMINS";
   var sa=$("#admStatAdmins"),sm=$("#admStatMatches"),sp=$("#admStatPlayers");
-  if(sa)sa.textContent=(1+subs.length)+"/3";
+  if(sa)sa.textContent=(1+subs.length)+"/4";
   if(sm)sm.textContent=(typeof matches!=="undefined"&&matches)?matches.length:0;
   if(sp)sp.textContent=(typeof users!=="undefined"&&users)?users.length:0;
   var on=$("#ownerName");if(on&&document.activeElement!==on)on.value=ownerName==="PGA OWNER"?"":ownerName;
   var onw=$("#ownerNameWrap");if(onw)onw.classList.toggle("hidden",!isOwner());
   var createBox=$("#admCreateBox"),locked=$("#admCreateLocked");
-  if(createBox)createBox.classList.toggle("hidden",!isOwner()||subs.length>=2);
+  if(createBox)createBox.classList.toggle("hidden",!isOwner()||subs.length>=3);
   if(locked){
-    locked.classList.toggle("hidden",isOwner()&&subs.length<2);
-    if(isOwner()&&subs.length>=2)
-      locked.textContent="✅ 3 admin pure ho gaye (Owner + 2). Naya admin banana hai to pehle ek ko hatao.";
+    locked.classList.toggle("hidden",isOwner()&&subs.length<3);
+    if(isOwner()&&subs.length>=3)
+      locked.textContent="🚫 4 admin pure ho gaye (Main Admin + 3). 5th admin create block hai — naya admin banana hai to pehle ek ko hatao.";
   }
   var list=$("#admList");if(!list)return;
-  var rows=[{id:"owner",name:ownerName,role:"owner",createdAt:null,lastLoginAt:null}]
-    .concat(subs.map(function(a){return{id:a.id,name:a.name,role:"admin",
+  var rows=[{id:"owner",uid:OWNER_ADMIN_UID,name:ownerName,role:"owner",createdAt:null,lastLoginAt:null}]
+    .concat(subs.map(function(a){return{id:a.id,uid:adminUidOf(a),name:a.name,role:"admin",
       createdAt:a.createdAt,lastLoginAt:a.lastLoginAt}}));
   list.innerHTML=rows.map(function(a){
     var isMe=String(a.id)===String(meAdmin.id);
     return '<div class="admin-row"><img class="a-ava" src="eagle.jpg" alt="">'+
       '<div class="a-info"><div class="a-name">'+esc(a.name)+
       (isMe?' <span style="color:var(--green);font-size:12px">● YOU</span>':"")+'</div>'+
-      '<div class="a-meta">'+(a.role==="owner"?"👑 Owner — sab control, admin bana/hata sakta hai"
+      '<div class="a-meta">🆔 Admin UID: <b style="color:var(--gold)">'+esc(a.uid)+'</b><br>'+
+      (a.role==="owner"?"👑 Owner — sab control, admin bana/hata sakta hai"
         :"🛡️ Admin — matches, bookings, accounts sambhal sakta hai")+
       (a.createdAt?"<br>🗓️ Banaya: "+esc(fmtTime(a.createdAt)):"")+
       (a.lastLoginAt?"<br>🕐 Last login: "+esc(fmtTime(a.lastLoginAt)):"")+'</div></div>'+
@@ -5304,14 +5763,12 @@ window.renderAdminProfile=function(){
       if(sess&&String(sess.adminId)===String(id))removeKey("pga_admin_session");
       renderAdminProfile();updateAdminBadges();
       var ok=$("#admCreateOk");
-      if(ok)ok.textContent="🗑 Admin removed: "+(gone?gone.name:"")+" — uska PIN ab kaam nahi karega.";
+      if(ok)ok.textContent="🗑 Admin removed: "+(gone?gone.name:"")+" — uska Admin UID + password ab kaam nahi karega.";
     });
   });
 };
 function pinAlreadyUsed(pin){
-  var checks=[];
-  var ownerHash=load("pga_adminpin_hash",null);
-  if(ownerHash)checks.push(passMatches(pin,ownerHash.salt,ownerHash.hash));
+  var checks=[ownerPasswordMatches(pin)];
   subAdmins().forEach(function(a){checks.push(passMatches(pin,a.salt||"",a.hash||""))});
   return Promise.all(checks).then(function(rs){return rs.some(function(x){return x})})
     .catch(function(){return false});
@@ -5323,24 +5780,31 @@ document.addEventListener("click",function(e){
   err.textContent="";ok.textContent="";
   if(!adminUnlocked||!isOwner()){err.textContent="🔒 Naya admin sirf Owner bana sakta hai.";return}
   if(creatingAdmin)return;
-  var name=$("#newAdminName").value.trim(),pin=$("#newAdminPin").value.trim();
-  if(subAdmins().length>=2){err.textContent="⚠️ 3 admin pure hain (Owner + 2). Pehle ek ko hatao.";return}
+  var name=$("#newAdminName").value.trim(),pin=$("#newAdminPin").value;
+  var newUid=normAdminUid($("#newAdminUid").value);
+  if(subAdmins().length>=3){err.textContent="🚫 4 admin pure hain (Main Admin + 3). 5th admin create block hai — pehle ek ko hatao.";return}
   if(name.length<2){err.textContent="⚠️ Naye admin ka naam likho.";$("#newAdminName").focus();return}
-  if(pin.length<6){err.textContent="⚠️ PIN kam se kam 6 digit ka rakho — security ke liye.";$("#newAdminPin").focus();return}
+  if(!newUid)newUid="PGA-ADMIN-0"+(subAdmins().length+2);
+  if(!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(newUid)){
+    err.textContent="⚠️ Admin UID 3-32 character rakho — letters, numbers aur dash chalega.";
+    $("#newAdminUid").focus();return}
+  if(newUid===OWNER_ADMIN_UID||subAdmins().some(function(a){return adminUidOf(a)===newUid})){
+    err.textContent="⚠️ Ye Admin UID pehle se hai — alag UID rakho.";$("#newAdminUid").focus();return}
+  if(pin.length<6){err.textContent="⚠️ Password kam se kam 6 character ka rakho — security ke liye.";$("#newAdminPin").focus();return}
   creatingAdmin=true;
   pinAlreadyUsed(pin).then(function(used){
     if(used){creatingAdmin=false;
-      err.textContent="⚠️ Ye PIN pehle se kisi admin ka hai — alag PIN rakho, warna login confuse hoga.";return}
+      err.textContent="⚠️ Ye password pehle se kisi admin ka hai — alag password rakho, warna login confuse hoga.";return}
     var salt=randSalt();
     return hashPass(pin,salt).then(function(h){
       creatingAdmin=false;
       var subs=subAdmins();
-      if(subs.length>=2){err.textContent="⚠️ 3 admin pure hain (Owner + 2).";return}
-      subs.push({id:"adm"+Date.now()+Math.floor(Math.random()*9999),
+      if(subs.length>=3){err.textContent="🚫 4 admin pure hain (Main Admin + 3). 5th admin create block hai.";return}
+      subs.push({id:"adm"+Date.now()+Math.floor(Math.random()*9999),uid:newUid,
         name:name.slice(0,40),salt:salt,hash:h,createdAt:Date.now(),lastLoginAt:null});
       save("pga_admins",subs);
-      $("#newAdminName").value="";$("#newAdminPin").value="";
-      ok.textContent="✅ Admin ban gaya: "+name+" ("+(1+subs.length)+"/3). Ab woh apne PIN se panel khol sakta hai.";
+      $("#newAdminName").value="";$("#newAdminUid").value="";$("#newAdminPin").value="";
+      ok.textContent="✅ Admin ban gaya: "+name+" ("+(1+subs.length)+"/4). Admin UID: "+newUid+" — ab woh isi UID + password se panel khol sakta hai. Ek baar uske device par login ho gaya to update ke baad bhi login rahega.";
       renderAdminProfile();updateAdminBadges();
     });
   }).catch(function(){creatingAdmin=false;err.textContent="⚠️ Ek baar phir try karo."});
@@ -5361,25 +5825,21 @@ document.addEventListener("click",function(e){
   err.textContent="";ok.textContent="";
   if(!adminUnlocked||typeof currentAdmin==="undefined"||!currentAdmin){
     err.textContent="🔒 Pehle admin login karo.";return}
-  var cur=$("#curPin").value.trim(),next=$("#newPin").value.trim();
-  if(!cur){err.textContent="⚠️ Current PIN dalo.";$("#curPin").focus();return}
-  if(next.length<6){err.textContent="⚠️ Naya PIN kam se kam 6 digit ka rakho.";$("#newPin").focus();return}
-  if(cur===next){err.textContent="⚠️ Naya PIN purane se alag rakho.";return}
+  var cur=$("#curPin").value,next=$("#newPin").value;
+  if(!cur){err.textContent="⚠️ Current Password dalo.";$("#curPin").focus();return}
+  if(next.length<6){err.textContent="⚠️ Naya Password kam se kam 6 character ka rakho.";$("#newPin").focus();return}
+  if(cur===next){err.textContent="⚠️ Naya Password purane se alag rakho.";return}
   var meId=currentAdmin.id;
   function verifyCurrent(){
-    if(meId==="owner"){
-      var oh=load("pga_adminpin_hash",null),legacy=load("pga_adminpin",null);
-      if(oh)return passMatches(cur,oh.salt,oh.hash);
-      return Promise.resolve(legacy===cur);
-    }
+    if(meId==="owner")return ownerPasswordMatches(cur);
     var mine=subAdmins().filter(function(a){return String(a.id)===String(meId)})[0];
     if(!mine)return Promise.resolve(false);
     return passMatches(cur,mine.salt||"",mine.hash||"");
   }
   verifyCurrent().then(function(good){
-    if(!good){err.textContent="⚠️ Current PIN galat hai.";return null}
+    if(!good){err.textContent="⚠️ Current Password galat hai.";return null}
     return pinAlreadyUsed(next).then(function(used){
-      if(used){err.textContent="⚠️ Ye PIN kisi aur admin ka hai — alag PIN rakho.";return null}
+      if(used){err.textContent="⚠️ Ye password kisi aur admin ka hai — alag password rakho.";return null}
       var salt=randSalt();
       return hashPass(next,salt).then(function(h){
         if(meId==="owner"){
@@ -5390,7 +5850,7 @@ document.addEventListener("click",function(e){
           save("pga_admins",subs);
         }
         $("#curPin").value="";$("#newPin").value="";
-        ok.textContent="✅ PIN badal gaya! Agli baar naye PIN se login hoga.";
+        ok.textContent="✅ Password badal gaya! Is device par login waise hi rahega, agli baar naye password se login hoga.";
       });
     });
   }).catch(function(){err.textContent="⚠️ Ek baar phir try karo."});
@@ -5506,7 +5966,7 @@ document.addEventListener("change",function(e){
 setInterval(function(){
   var m=$("#adminModal");
   if(m&&!m.classList.contains("hidden")&&adminUnlocked)updateAdminBadges();
-},2500);
+},4000);
 </script>
 <script>
 "use strict";
@@ -5517,6 +5977,20 @@ setInterval(function(){
    Har 1 second check — dusri tab se ban lage to bhi turant.
    ============================================================ */
 window.__banUid=null;window.__banUntil=null;window.__banType=null;
+var __usersRawCache=null;
+function freshUsersFromStorage(){
+  try{
+    var raw=localStorage.getItem("pga_users");
+    if(raw&&raw!==__usersRawCache){
+      __usersRawCache=raw;
+      var parsed=JSON.parse(raw);
+      if(Array.isArray(parsed)&&parsed.length){
+        users=parsed;users.forEach(ensureUser);
+      }
+    }
+  }catch(e){}
+  return users;
+}
 function banStateOf(u){
   if(!u||!u.ban)return null;
   if(u.ban.type==="perm")return {type:"perm"};
@@ -5530,7 +6004,7 @@ function fmtBanLeft(ms){
   var d=Math.floor(ms/86400000),h=Math.floor(ms/3600000)%24,
       m=Math.floor(ms/60000)%60,sec=Math.floor(ms/1000)%60;
   function p(n){return (n<10?"0":"")+n}
-  return d+" days  "+p(h)+":"+p(m)+":"+p(sec);
+  return d+" day"+(d===1?"":"s")+"  "+p(h)+":"+p(m)+":"+p(sec);
 }
 function paintBanTimer(){
   var box=$("#banTimerBox"),t=$("#banTimer");
@@ -5557,19 +6031,19 @@ window.showBanScreen=function(u){
   if(typeof showAuthForm==="function")showAuthForm("login");
   var title=$("#banTitle"),text=$("#banText"),until=$("#banUntil");
   if(st.type==="perm"){
-    title.textContent="🚫 ACCOUNT BANNED";
-    text.textContent="Admin ne tumhara account PERMANENTLY BAN kar diya hai. "+
-      "Your account is banned permanently. You cannot log in or create a new account with this UID or Gmail.";
+    title.textContent="🚫 This account is banned";
+    text.textContent="This account is PERMANENTLY BANNED. "+
+      "Ye account ab nahi khulega.";
     until.textContent="UID "+u.uid+" · "+(u.ign||u.name||"");
   }else if(st.type==="freeze"){
-    title.textContent="🧊 ACCOUNT FROZEN";
-    text.textContent="Admin ne tumhara account FREEZE kar diya hai. "+
-      "Your account is banned. It will open only when the admin removes the ban.";
+    title.textContent="🧊 This account is frozen";
+    text.textContent="This account is FROZEN. "+
+      "Admin unban karega tabhi account khulega.";
     until.textContent="UID "+u.uid+" · "+(u.ign||u.name||"");
   }else{
-    title.textContent="🚫 ACCOUNT BANNED";
-    text.textContent="Admin ne tumhara account TEMPORARY BAN kiya hai. "+
-      "Neeche timer khatam hote hi account khud khul jayega.";
+    title.textContent="🚫 This account is banned";
+    text.textContent="This account is banned temporarily — "+
+      banLeftText(st.until)+". Timer khatam hote hi account khud khul jayega.";
     until.textContent="Ban khatam: "+new Date(st.until).toLocaleString("en-IN")+
       " · UID "+u.uid;
   }
@@ -5602,8 +6076,8 @@ window.checkBanNow=function(){
   try{
     var scr=$("#banScreen"),screenOn=scr&&!scr.classList.contains("hidden");
     if(screenOn)paintBanTimer();
-    var stored=load("pga_users",null);
-    var list=Array.isArray(stored)&&stored.length?stored:users;
+    var stored=freshUsersFromStorage();
+    var list=stored;
     /* screen dikh rahi hai: ban khatam / unban hua to batao */
     if(screenOn&&window.__banUid){
       var bu=null;
@@ -5628,9 +6102,7 @@ window.checkBanNow=function(){
       var meStored=null;
       list.forEach(function(x){if(x&&String(x.uid)===String(sessionEmail))meStored=x});
       if(meStored&&banStateOf(meStored)){
-        if(Array.isArray(stored)&&stored.length){
-          users=stored;users.forEach(ensureUser);
-        }
+        users=stored;
         showBanScreen(meStored);
       }
     }
@@ -5777,7 +6249,9 @@ document.addEventListener("change",function(e){
         name:u?u.name:"Guest",at:Date.now(),status:"pending"
       },proof||{}));
       save("pga_complaints",list.slice(0,60));
+      if(window.addSupportProof)addSupportProof(proof,u);
       if(window.renderAdminComplaints)renderAdminComplaints();
+      if(window.renderAdminSupport)renderAdminSupport();
       if(typeof addMsg==="function")
         addMsg("✅ Proof admin ke paas pahunch gaya. Review ke baad action hoga — kuch aur chahiye to bolo bhai 🦅","bot");
     }).catch(function(){
@@ -5804,6 +6278,9 @@ window.renderAdminComplaints=function(){
       proofHTML(c)+
       '<div style="display:flex;gap:7px;margin-top:11px;flex-wrap:wrap">'+
       '<button class="btn btn-cyan btn-sm" data-complaint-review="'+c.id+'" type="button">✅ Reviewed</button>'+
+      '<button class="btn btn-gold btn-sm" data-support-connect="'+esc(c.uid)+'" type="button">👑 UID Support Reply</button>'+
+      ((userByUid(c.uid)&&userByUid(c.uid).warning&&userByUid(c.uid).warning.until>Date.now())
+        ?'<button class="btn btn-ghost btn-sm" data-warn-remove="'+esc(c.uid)+'" type="button">✅ Warning Hatao</button>':"")+
       '<button class="btn btn-red btn-sm" data-complaint-remove="'+c.id+'" type="button">🗑 Remove Proof</button>'+
       '</div></div>';
   }).join("");
@@ -5852,8 +6329,8 @@ window.__warnAckedAt=null;
 window.checkWarningNow=function(){
   try{
     if(sessionEmail==null)return;
-    var stored=load("pga_users",null);
-    var list=Array.isArray(stored)&&stored.length?stored:users;
+    var stored=freshUsersFromStorage();
+    var list=stored;
     var u=null;
     list.forEach(function(x){if(x&&String(x.uid)===String(sessionEmail))u=x});
     if(!u||!u.warning)return;
@@ -6136,6 +6613,480 @@ document.addEventListener("keydown",function(e){
   }
 });
 </script>
+
+<script>
+"use strict";
+/* ============================================================
+   AI CHAT STATUS + UID CUSTOMER SUPPORT CONNECT
+   Ban / Warning / Freeze ki poori detail + proof AI chat me.
+   Player "Talk to Admin" kare to message UID ke saath Admin
+   AI Board ke Support Inbox me jata hai; admin wahan se reply
+   kare to reply player ke AI chat me aata hai.
+   ============================================================ */
+function supportThreads(){
+  var t=load("pga_support_threads",{});
+  return t&&typeof t==="object"&&!Array.isArray(t)?t:{};
+}
+function saveSupportThreads(t){save("pga_support_threads",t)}
+function ensureSupportThread(uid){
+  uid=String(uid||"").replace(/\D/g,"")||String(uid||"guest");
+  var all=supportThreads(),u=userByUid(uid);
+  if(!all[uid])all[uid]={uid:uid,name:u?u.name:"Guest",
+    ign:u?u.ign:"Guest",status:"open",messages:[],
+    unreadAdmin:0,unreadUser:0,createdAt:Date.now(),updatedAt:Date.now()};
+  if(u){all[uid].name=u.name;all[uid].ign=u.ign}
+  if(!Array.isArray(all[uid].messages))all[uid].messages=[];
+  return {all:all,thread:all[uid]};
+}
+function addSupportMessage(uid,from,text,proof){
+  var box=ensureSupportThread(uid),th=box.thread;
+  var msg={id:Date.now()+Math.floor(Math.random()*99999),from:from,
+    text:String(text||"").slice(0,1200),at:Date.now()};
+  if(proof)Object.assign(msg,proof);
+  th.messages.push(msg);
+  th.messages=th.messages.slice(-80);
+  th.updatedAt=Date.now();
+  th.status=from==="admin"?"answered":"waiting_admin";
+  if(from==="user")th.unreadAdmin=(th.unreadAdmin||0)+1;
+  if(from==="admin")th.unreadUser=(th.unreadUser||0)+1;
+  saveSupportThreads(box.all);
+  if(window.renderAdminSupport)renderAdminSupport();
+  if(window.updateAdminBadges)updateAdminBadges();
+  paintSupportBadge();
+  return msg;
+}
+window.addSupportProof=function(proof,u){
+  var uid=u?String(u.uid):(window.__supportGuestUid||"guest");
+  addSupportMessage(uid,"user",
+    "📎 Proof bheja hai — admin review karke reply karein.",proof||{});
+};
+function accountStatusText(u){
+  if(!u)return "Account nahi mila. Sahi Free Fire UID likho.";
+  var lines=["👤 "+u.ign+" · UID "+u.uid];
+  var ban=banInfo(u),has=false;
+  if(ban){
+    has=true;
+    if(ban.type==="temp"){
+      lines.push("🚫 This account is banned temporarily — "+banLeftText(ban.until)+".");
+      lines.push("⏳ Ban ends: "+new Date(ban.until).toLocaleString("en-IN"));
+    }else if(ban.type==="freeze"){
+      lines.push("🧊 This account is FROZEN — admin unban karega tabhi khulega.");
+    }else{
+      lines.push("🚫 This account is PERMANENTLY BANNED. It will not open.");
+    }
+    if(u.ban&&u.ban.at)lines.push("🗓️ Ban applied: "+new Date(u.ban.at).toLocaleString("en-IN"));
+    lines.push("📌 Reason: "+((u.ban&&u.ban.reason)||"Rules todne par admin ne ban kiya hai."));
+    lines.push(u.ban&&(u.ban.proofData||u.ban.proofClipId)
+      ?"📎 Proof: neeche attached hai — Here is your proof."
+      :"📎 Proof: is ban ke saath proof attached nahi hai.");
+  }
+  if(u.warning&&u.warning.until>Date.now()){
+    has=true;
+    var left=u.warning.until-Date.now();
+    var h=Math.floor(left/3600000),m=Math.floor(left/60000)%60;
+    lines.push("⚠️ ADMIN WARNING chal rahi hai — "+h+" ghante "+m+" minute baki.");
+    lines.push("⏳ Warning ends: "+new Date(u.warning.until).toLocaleString("en-IN"));
+    lines.push("📌 Warning note: "+u.warning.text);
+    lines.push("🎬 Warning hatane ke liye training/room gameplay ka saaf clip 📎 PROOF button se bhejo. Admin clip review karke warning hata sakta hai. Fake/hack clip mila to ban ho sakta hai.");
+  }
+  if(!has)lines.push("✅ Is account par abhi koi Ban, Warning ya Freeze nahi hai. Account active hai.");
+  lines.push("👑 Admin se baat karni hai to likho: Talk to Admin");
+  return lines.join("\n");
+}
+function addProofMsg(proof,label){
+  if(!proof||(!proof.proofData&&!proof.proofClipId))return;
+  var row=document.createElement("div");row.className="msg-row";
+  var av=document.createElement("img");av.className="eagle-avatar";
+  av.src="eagle.jpg";av.alt="PGA AI eagle";
+  var d=document.createElement("div");d.className="msg bot msg-proof";
+  d.innerHTML="<b>"+esc(label||"📎 Here is your proof")+"</b>"+
+    (proof.proofType==="image"&&proof.proofData
+      ?'<img src="'+proof.proofData+'" alt="Ban proof photo">'
+      :'<video controls playsinline data-proof-clip="'+proof.proofClipId+'"></video>');
+  row.appendChild(av);row.appendChild(d);
+  $("#chatMsgs").appendChild(row);
+  if(window.hydrateProofVideos)hydrateProofVideos(row);
+  $("#chatMsgs").scrollTop=1e9;
+}
+function sendAccountStatus(u){
+  addMsg(accountStatusText(u),"bot");
+  if(u&&u.ban&&(u.ban.proofData||u.ban.proofClipId))
+    setTimeout(function(){addProofMsg(u.ban,"📎 Here is your proof")},250);
+}
+function paintSupportBadge(){
+  var fab=$("#chatFab");if(!fab)return;
+  var badge=document.getElementById("supportFabBadge");
+  var u=me(),n=0;
+  if(u){
+    var th=supportThreads()[String(u.uid)];
+    n=th?(th.unreadUser||0):0;
+  }
+  if(!badge){
+    badge=document.createElement("span");badge.id="supportFabBadge";
+    badge.style.cssText="position:absolute;left:-4px;top:-4px;z-index:3;min-width:24px;height:24px;"+
+      "border-radius:99px;background:#ff3355;color:#fff;font-weight:900;font-size:13px;"+
+      "display:none;align-items:center;justify-content:center;padding:0 6px;"+
+      "box-shadow:0 0 14px rgba(255,51,85,.85);border:1.5px solid #ffd7de";
+    fab.appendChild(badge);
+  }
+  badge.textContent=n;
+  badge.style.display=n?"flex":"none";
+}
+function deliverAdminReplies(announceEmpty){
+  var u=me();
+  if(!u){if(announceEmpty)addMsg("Admin reply dekhne ke liye pehle login karo, ya Talk to Admin karke apna UID do.","bot");return 0}
+  var all=supportThreads(),th=all[String(u.uid)];
+  if(!th||!th.messages.length){
+    if(announceEmpty)addMsg("Abhi admin ko koi message nahi gaya hai. 👑 Talk to Admin likho, main tumhara message UID ke saath admin board par bhej dunga.","bot");
+    return 0;
+  }
+  var delivered=0;
+  th.messages.forEach(function(msg){
+    if(msg.from==="admin"&&!msg.delivered){
+      msg.delivered=true;delivered++;
+      addMsg("👑 ADMIN REPLY (UID "+u.uid+"):\n"+msg.text,"bot");
+      if(msg.proofData||msg.proofClipId)addProofMsg(msg,"📎 Admin proof");
+    }
+  });
+  if(delivered){
+    th.unreadUser=0;saveSupportThreads(all);paintSupportBadge();
+  }else if(announceEmpty){
+    var lastAdmin=null;
+    th.messages.forEach(function(msg){if(msg.from==="admin")lastAdmin=msg});
+    if(lastAdmin)addMsg("👑 Last admin reply:\n"+lastAdmin.text+"\n\nNaya message bhejna hai to Talk to Admin likho.","bot");
+    else addMsg("⏳ Tumhara message admin board par hai — Wait for Admin Reply. Admin reply karte hi yahin dikhega.","bot");
+  }
+  return delivered;
+}
+var supportFlow=null,statusAwaitingUid=false;
+var originalHandleChat=window.handleChat;
+window.handleChat=function(v){
+  var raw=String(v||"").trim(),q=raw.toLowerCase();
+  if(supportFlow&&/^(cancel|band|ruko|stop|chhodo)$/.test(q)){
+    supportFlow=null;
+    addMsg("Theek hai, admin support cancel. Kuch aur help chahiye to bolo 🦅","bot");
+    return;
+  }
+  if(statusAwaitingUid){
+    var digits=raw.replace(/\D/g,"");
+    var found=digits?userByUid(digits):null;
+    statusAwaitingUid=false;
+    if(!found){addMsg("⚠️ Is UID ka account nahi mila. Sahi Free Fire UID likho, ya login karke status pucho.","bot");return}
+    sendAccountStatus(found);
+    return;
+  }
+  if(supportFlow&&supportFlow.step==="uid"){
+    var d2=raw.replace(/\D/g,"");
+    if(!/^\d{4,20}$/.test(d2)){
+      addMsg("⚠️ Apna Free Fire UID numbers me likho (e.g. 1234567890). Cancel ke liye 'cancel' likho.","bot");
+      return;
+    }
+    supportFlow={step:"message",uid:d2};
+    window.__supportGuestUid=d2;
+    var gu=userByUid(d2);
+    addMsg("✅ UID mil gaya"+(gu?(", "+gu.ign):"")+"!\nAb admin ko jo message bhejna hai wo likho. Proof hai to message ke baad 📎 PROOF button se photo/video bhi bhej sakte ho.","bot");
+    return;
+  }
+  if(supportFlow&&supportFlow.step==="message"){
+    var uid=supportFlow.uid;
+    supportFlow=null;
+    addSupportMessage(uid,"user",raw);
+    addMsg("✅ Message admin board par UID "+uid+" ke saath pahunch gaya.\n⏳ Wait for Admin Reply — admin reply karte hi isi AI chat me dikhega.\nProof bhejna hai to ab 📎 PROOF PHOTO / VIDEO button se bhejo.","bot");
+    return;
+  }
+  if(/talk to admin|admin se baat|admin support|customer support|support chahiye|admin ko message/.test(q)){
+    var u=me();
+    if(u){
+      supportFlow={step:"message",uid:String(u.uid)};
+      window.__supportGuestUid=String(u.uid);
+      addMsg("👑 Admin support connect ho gaya — UID "+u.uid+" ("+u.ign+").\nAdmin ko jo message bhejna hai wo likho. Ban/warning/proof ki baat hai to detail likho, proof 📎 button se bhejo.","bot");
+    }else{
+      supportFlow={step:"uid",uid:null};
+      addMsg("👑 Admin support ke liye pehle apna Free Fire UID likho. Message usi UID ke saath admin board par jayega.","bot");
+    }
+    return;
+  }
+  if(/admin reply|admin ka jawab|support status|reply aaya/.test(q)){
+    deliverAdminReplies(true);
+    return;
+  }
+  if(/my ban|ban status|warning status|freeze status|account status|mera status|ban.*warning|warning.*ban|ban aaya|warning aaya|freeze aaya|why.*ban|ban kyu|ban kyun/.test(q)){
+    var meUser=me();
+    if(meUser){sendAccountStatus(meUser);return}
+    statusAwaitingUid=true;
+    addMsg("🚫 Ban / Warning / Freeze detail ke liye apna Free Fire UID likho. Reason, timer aur proof hai to wo bhi dikha dunga.","bot");
+    return;
+  }
+  if(typeof originalHandleChat==="function")originalHandleChat(v);
+  else addMsg(botReply(v),"bot");
+};
+/* admin reply aate hi chat khula ho to turant dikhao */
+setInterval(function(){
+  paintSupportBadge();
+  var panel=$("#chatPanel");
+  if(panel&&!panel.classList.contains("hidden")&&me()&&!isTyping())
+    deliverAdminReplies(false);
+},3500);
+document.addEventListener("click",function(e){
+  if(e.target&&e.target.closest&&e.target.closest("#chatFab")){
+    setTimeout(function(){deliverAdminReplies(false);paintSupportBadge()},350);
+  }
+});
+window.addEventListener("storage",function(){
+  paintSupportBadge();
+  var panel=$("#chatPanel");
+  if(panel&&!panel.classList.contains("hidden"))deliverAdminReplies(false);
+  if(adminUnlocked&&window.renderAdminSupport)renderAdminSupport();
+});
+setTimeout(paintSupportBadge,600);
+
+/* ---------- ADMIN SUPPORT INBOX ---------- */
+window.renderAdminSupport=function(){
+  var box=$("#adSupport");if(!box||!adminUnlocked)return;
+  var all=supportThreads();
+  var list=Object.keys(all).map(function(k){return all[k]})
+    .sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0)});
+  var unread=list.reduce(function(n,t){return n+(t.unreadAdmin||0)},0);
+  var badge=$("#supportBadge");
+  if(badge)badge.innerHTML=unread
+    ?'<span style="color:#ff8296">🔴 '+unread+' new</span>':"";
+  if(!list.length){
+    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle">'+
+      '<p>Abhi koi support message nahi aaya.<br>Player AI chat se Talk to Admin karega to message UID ke saath yahan aayega.</p></div>';
+    return;
+  }
+  box.innerHTML=list.map(function(th){
+    var u=userByUid(th.uid);
+    var status=u?accountStatusText(u).split("\n").slice(1).join(" · "):"Guest UID";
+    var msgs=(th.messages||[]).map(function(msg){
+      var proof="";
+      if(msg.proofType==="image"&&msg.proofData)
+        proof='<img src="'+msg.proofData+'" alt="Support proof photo">';
+      else if(msg.proofType==="video")
+        proof='<video controls playsinline data-proof-clip="'+msg.proofClipId+'"></video>';
+      return '<div class="support-msg '+esc(msg.from)+'">'+
+        '<b>'+(msg.from==="admin"?"👑 Admin":msg.from==="ai"?"🤖 AI":"👤 Player")+'</b> · '+
+        esc(fmtTime(msg.at))+'\n'+esc(msg.text)+proof+'</div>';
+    }).join("");
+    return '<div class="support-thread'+((th.unreadAdmin||0)?" unread":"")+'">'+
+      '<b style="font-size:17px">👤 '+esc(th.ign||th.name||"Player")+'</b>'+
+      ((th.unreadAdmin||0)?' <span class="badge live">🔴 '+th.unreadAdmin+' NEW</span>':"")+
+      '<div style="color:var(--muted);font-weight:800;font-size:14px;margin-top:3px">UID '+
+      esc(th.uid)+' · '+esc(th.status||"open")+' · Last: '+esc(fmtTime(th.updatedAt))+'</div>'+
+      '<div style="font-weight:700;margin-top:6px">'+esc(status)+'</div>'+
+      '<details class="admin-slot-details"'+((th.unreadAdmin||0)?" open":"")+'><summary>💬 MESSAGES + REPLY</summary>'+
+      '<div class="support-msgs">'+msgs+'</div>'+
+      '<div class="field"><label>Reply to UID '+esc(th.uid)+'</label>'+
+      '<input data-support-input="'+esc(th.uid)+'" placeholder="Admin reply likho…" autocomplete="off"></div>'+
+      '<div style="display:flex;gap:7px;flex-wrap:wrap">'+
+      '<button class="btn btn-gold btn-sm" data-support-reply="'+esc(th.uid)+'" type="button">📩 Reply Bhejo</button>'+
+      '<button class="btn btn-ghost btn-sm" data-support-resolve="'+esc(th.uid)+'" type="button">'+
+      (th.status==="resolved"?"↩ Reopen":"✅ Resolved")+'</button></div></details></div>';
+  }).join("");
+  if(window.hydrateProofVideos)hydrateProofVideos(box);
+  /* inbox khul gaya = admin ne dekh liya */
+  var changed=false;
+  list.forEach(function(th){
+    if(th.unreadAdmin){th.unreadAdmin=0;changed=true}
+  });
+  if(changed){saveSupportThreads(all);if(window.updateAdminBadges)updateAdminBadges()}
+};
+document.addEventListener("click",function(e){
+  if(!adminUnlocked)return;
+  var panelBtn=e.target.closest?e.target.closest("[data-admin-panel]"):null;
+  if(panelBtn&&panelBtn.dataset.adminPanel==="ai")
+    setTimeout(renderAdminSupport,60);
+  var connect=e.target.closest?e.target.closest("[data-support-connect]"):null;
+  if(connect){
+    if(window.showAdminPanel)showAdminPanel("ai");
+    setTimeout(function(){
+      $("#supportUid").value=connect.dataset.supportConnect;
+      $("#supportText").focus();
+      renderAdminSupport();
+    },80);
+    return;
+  }
+  if(e.target&&e.target.id==="supportSendBtn"){
+    var uid=String($("#supportUid").value||"").replace(/\D/g,"");
+    var text=$("#supportText").value.trim();
+    var err=$("#supportErr"),ok=$("#supportOk");
+    err.textContent="";ok.textContent="";
+    if(!/^\d{4,20}$/.test(uid)){err.textContent="⚠️ Sahi player UID dalo.";return}
+    if(!userByUid(uid)){err.textContent="⚠️ Is UID ka registered account nahi mila.";return}
+    if(!text){err.textContent="⚠️ Message likho.";return}
+    addSupportMessage(uid,"admin",text);
+    $("#supportText").value="";
+    ok.textContent="✅ Message UID "+uid+" ko bhej diya — player ke AI chat me dikhega.";
+    renderAdminSupport();
+    return;
+  }
+  var reply=e.target.closest?e.target.closest("[data-support-reply]"):null;
+  if(reply){
+    var ruid=reply.dataset.supportReply;
+    var input=document.querySelector('[data-support-input="'+ruid+'"]');
+    var rtext=input?input.value.trim():"";
+    if(!rtext){toast("⚠️ Reply likho pehle");if(input)input.focus();return}
+    addSupportMessage(ruid,"admin",rtext);
+    toast("📩 Reply UID "+ruid+" ko bhej diya");
+    renderAdminSupport();
+    return;
+  }
+  var resolve=e.target.closest?e.target.closest("[data-support-resolve]"):null;
+  if(resolve){
+    var all=supportThreads(),th=all[resolve.dataset.supportResolve];
+    if(th){
+      th.status=th.status==="resolved"?"open":"resolved";
+      th.updatedAt=Date.now();saveSupportThreads(all);renderAdminSupport();
+    }
+  }
+});
+document.addEventListener("keydown",function(e){
+  if(e.target&&e.target.id==="supportText"&&e.key==="Enter"&&adminUnlocked){
+    e.preventDefault();$("#supportSendBtn").click();
+  }
+  if(e.target&&e.target.dataset&&e.target.dataset.supportInput&&
+     e.key==="Enter"&&adminUnlocked){
+    e.preventDefault();
+    var btn=document.querySelector('[data-support-reply="'+e.target.dataset.supportInput+'"]');
+    if(btn)btn.click();
+  }
+});
+/* AI Board badge = support unread */
+var originalUpdateAdminBadges=window.updateAdminBadges;
+window.updateAdminBadges=function(){
+  if(typeof originalUpdateAdminBadges==="function")originalUpdateAdminBadges();
+  var all=supportThreads();
+  var unread=Object.keys(all).reduce(function(n,k){
+    return n+(all[k].unreadAdmin||0)},0);
+  var nav=document.querySelector('[data-admin-panel="ai"]');
+  if(!nav)return;
+  var badge=document.getElementById("anavAiBadge");
+  if(!badge){
+    badge=document.createElement("span");
+    badge.id="anavAiBadge";badge.className="anav-badge hidden";
+    nav.appendChild(badge);
+  }
+  badge.textContent=unread;
+  badge.classList.toggle("hidden",!unread);
+};
+</script>
+
+<script>
+"use strict";
+/* ============================================================
+   ADMIN CHHOTE BOXES: neeche wala lamba khula content band.
+   Har section alag chhota box — tap karne par khulta hai,
+   ek time par ek hi box khula, scroll bahut kam.
+   ============================================================ */
+function adminQsa(root,sel){
+  return Array.prototype.slice.call((root||document).querySelectorAll(sel));
+}
+window.openAdminBox=function(el){
+  if(!el)return;
+  var sub=el.closest?el.closest(".admin-subbox"):null;
+  if(sub)sub.classList.add("open");
+  var box=el.closest?el.closest(".admin-box-collapsible"):null;
+  if(!box)return;
+  var panel=box.closest(".admin-panel");
+  if(panel)adminQsa(panel,".admin-box-collapsible").forEach(function(b){
+    if(b!==box)b.classList.remove("open")});
+  box.classList.add("open");
+};
+function makeAdminBoxes(){
+  $$(".admin-panel .admin-box").forEach(function(box){
+    if(box.dataset.boxReady)return;
+    box.dataset.boxReady="1";
+    var head=box.querySelector(":scope > h3");
+    if(!head||box.classList.contains("admin-searchbox")||
+       box.classList.contains("admin-profile-card")){
+      box.classList.add("admin-box-static");return;
+    }
+    var body=document.createElement("div");
+    body.className="admin-box-body";
+    while(box.firstChild)body.appendChild(box.firstChild);
+    var btn=document.createElement("button");
+    btn.type="button";btn.className="admin-box-head";
+    btn.setAttribute("aria-expanded","false");
+    btn.innerHTML="<span"+(head.id?' id="'+head.id+'"':"")+">"+head.innerHTML+"</span>"+
+      '<span class="admin-box-chev">⌄</span>';
+    head.remove();
+    box.appendChild(btn);box.appendChild(body);
+    box.classList.add("admin-box-collapsible");
+    btn.addEventListener("click",function(){
+      var willOpen=!box.classList.contains("open");
+      var panel=box.closest(".admin-panel");
+      if(panel&&willOpen)adminQsa(panel,".admin-box-collapsible").forEach(function(b){
+        if(b!==box){b.classList.remove("open");
+          var hb=b.querySelector(".admin-box-head");
+          if(hb)hb.setAttribute("aria-expanded","false")}});
+      box.classList.toggle("open",willOpen);
+      btn.setAttribute("aria-expanded",willOpen?"true":"false");
+    });
+  });
+  /* box ke andar ke bade card bhi chhota band box (Create Match) */
+  $$(".admin-panel .admin-box-body .card").forEach(function(card){
+    if(card.dataset.boxReady)return;
+    var head=card.querySelector(":scope > h3");
+    if(!head)return;
+    card.dataset.boxReady="1";
+    var body=document.createElement("div");
+    body.className="admin-subbox-body";
+    while(card.firstChild)body.appendChild(card.firstChild);
+    var btn=document.createElement("button");
+    btn.type="button";btn.className="admin-subbox-head";
+    btn.innerHTML="<span"+(head.id?' id="'+head.id+'"':"")+">"+head.innerHTML+"</span>"+
+      '<span class="admin-box-chev">⌄</span>';
+    head.remove();
+    card.appendChild(btn);card.appendChild(body);
+    card.classList.add("admin-subbox");
+    btn.addEventListener("click",function(){
+      card.classList.toggle("open");
+    });
+  });
+  /* har panel me sirf ek zaroori box pehle khula, baaki band chhote box */
+  var preferred={
+    matches:"MATCHES — CREATE",
+    bookings:"BOOKING NOTIFICATIONS",
+    accounts:"ACCOUNT HISTORY",
+    settings:"APP SETTINGS",
+    profile:"ALL ADMINS",
+    ai:"CUSTOMER SUPPORT",
+    clips:"CLIPS —"
+  };
+  $$(".admin-panel").forEach(function(panel){
+    var boxes=adminQsa(panel,".admin-box-collapsible");
+    if(!boxes.length)return;
+    var want=preferred[panel.dataset.panel]||"";
+    var chosen=boxes.filter(function(b){
+      var h=b.querySelector(".admin-box-head");
+      return h&&h.textContent.indexOf(want)>=0;
+    })[0]||boxes[0];
+    boxes.forEach(function(b){
+      var on=b===chosen;
+      b.classList.toggle("open",on);
+      var h=b.querySelector(".admin-box-head");
+      if(h)h.setAttribute("aria-expanded",on?"true":"false");
+    });
+  });
+}
+makeAdminBoxes();
+/* Edit dabate hi Edit wala box khul jaye */
+document.addEventListener("click",function(e){
+  var edit=e.target.closest?e.target.closest("[data-edit-match]"):null;
+  if(edit)setTimeout(function(){
+    openAdminBox($("#adEditHead"));
+    var box=$("#adEditHead")&&$("#adEditHead").closest(".admin-box-collapsible");
+    if(box)box.scrollIntoView({behavior:"smooth",block:"start"});
+  },80);
+  var connect=e.target.closest?e.target.closest("[data-support-connect]"):null;
+  if(connect)setTimeout(function(){openAdminBox($("#supportUid"))},90);
+});
+/* Account search likhte hi history box khul jaye */
+document.addEventListener("input",function(e){
+  if(e.target&&e.target.id==="playerSearch")
+    setTimeout(function(){openAdminBox($("#adPlayers"))},240);
+});
+</script>
 <script>
 /* PGA ESPORTS WEBSITE BACKEND BRIDGE: look=demo ditto, data=server.
    Multi-match + ban turant poll/logout, 1-day warning, proof record, AI board server check. */
@@ -6348,7 +7299,7 @@ cap("bookForm",function(){
   }).catch(function(e){err.textContent="⚠️ "+e.message;window.__pgaSync()});
 });
 function adminPinSubmit(){
-  var adminId=($("#adminIdInput")||{}).value?$("#adminIdInput").value.trim():"PGA-OWNER-01";
+  var adminId=($("#adminUid")||{}).value?$("#adminUid").value.trim():"PGA-OWNER-01";
   var pin=$("#adminPin").value;
   if(!adminId){$("#adminPinErr").textContent="⚠️ Admin ID dalo.";return}
   if(!pin){$("#adminPinErr").textContent="⚠️ Admin password dalo.";return}
@@ -6391,7 +7342,7 @@ document.addEventListener("click",function(e){
       entryPrice:parseInt($("#nmPrice").value,10)||0,
       prizePool:parseInt($("#nmPrize").value,10)||0};
     if(rawT)payload.matchTime=new Date(rawT).toISOString();
-    (window.__qrFileData?window.__qrFileData($("#nmQr")):Promise.resolve("")).then(function(qr){
+    (window.__qrFileData?window.__qrFileData($("#nmQrFile")):Promise.resolve("")).then(function(qr){
       if(qr)payload.roomQr=qr;
       return api("/api/admin/matches","POST",payload,true);
     }).then(function(r){
@@ -6435,10 +7386,10 @@ document.addEventListener("click",function(e){
       roomId:$("#adRoom").value.trim(),roomPass:$("#adPass").value.trim(),roomQr:(window.__adQrData!==undefined?window.__adQrData:(settings.roomQr||"")),
       extraRules:settings.extraRules||[],
       matchTime:raw?new Date(raw).toISOString():null};
-    (window.__qrFileData?window.__qrFileData($("#adQr")):Promise.resolve("")).then(function(qr){
+    (window.__qrFileData?window.__qrFileData($("#adQrFile")):Promise.resolve("")).then(function(qr){
       if(qr)payload.roomQr=qr;
       return api("/api/admin/matches/update","POST",payload,true);
-    }).then(function(){window.__adQrData=undefined;if($("#adQr"))$("#adQr").value="";
+    }).then(function(){window.__adQrData=undefined;if($("#adQrFile"))$("#adQrFile").value="";
       return window.__pgaAdminSync()}).then(function(){
       if(typeof pendingAdminMode!=="undefined")pendingAdminMode=settings.mode;
       try{fillAdmin()}catch(e2){}
@@ -6619,7 +7570,7 @@ window.__openAdminServer=function(alreadyValid){
       if(window.showAdminPanel)showAdminPanel(window.__adminPanel||"matches",true);
       if(window.updateAdminBadges)updateAdminBadges();
       window.__pgaAdminSync();window.__pgaNotifSync();
-    }else setTimeout(function(){var i=$("#adminIdInput");if(i)i.focus()},150);
+    }else setTimeout(function(){var i=$("#adminUid");if(i)i.focus()},150);
   }
   if(alreadyValid&&window.__serverAdmin){setServerAdmin(window.__serverAdmin);paint();return}
   if(!atok()){adminUnlocked=false;currentAdmin=null;paint();return}
@@ -6681,7 +7632,7 @@ document.addEventListener("click",function(e){
   if(t.id==="newAdminBtn"&&adminUnlocked){
     e.stopPropagation();e.preventDefault();
     var err=$("#admCreateErr"),ok=$("#admCreateOk");err.textContent="";ok.textContent="";
-    var adminId=($("#newAdminId")||{}).value?$("#newAdminId").value.trim():"";
+    var adminId=($("#newAdminUid")||{}).value?$("#newAdminUid").value.trim():"";
     var name=$("#newAdminName").value.trim(),pass=$("#newAdminPin").value;
     if(!adminId){err.textContent="⚠️ Naye admin ki Admin ID likho (jaise PGA-ADMIN-02).";return}
     if(name.length<2){err.textContent="⚠️ Naye admin ka naam likho.";return}
@@ -6690,7 +7641,7 @@ document.addEventListener("click",function(e){
     .then(function(r){
       ok.textContent="✅ Admin ban gaya: "+r.admin.name+" · ID "+r.admin.adminId+
         " ("+r.count+"/4). Ab woh isi ID + password se login karega, panel khul jayega.";
-      $("#newAdminId").value="";$("#newAdminName").value="";$("#newAdminPin").value="";
+      $("#newAdminUid").value="";$("#newAdminName").value="";$("#newAdminPin").value="";
       return window.__pgaAdminSync();
     }).catch(function(er){err.textContent="⚠️ "+er.message});
     return;
@@ -6723,7 +7674,7 @@ document.addEventListener("click",function(e){
 },true);
 /* QR preview (edit match) */
 document.addEventListener("change",function(e){
-  if(e.target&&e.target.id==="adQr"){
+  if(e.target&&e.target.id==="adQrFile"){
     window.__qrFileData(e.target).then(function(qr){
       window.__adQrData=qr;
       var pv=$("#adQrPreview");
@@ -6889,14 +7840,5 @@ if(atok()){
 })();
 })();
 </script>
-<style>
-/* Entrance logo bilkul beech center (mobile + PC) */
-#splash{display:flex!important;flex-direction:column;align-items:center!important;justify-content:center!important;text-align:center}
-#splashLogo{display:block;margin:0 auto!important}
-#splashTitle,#splashSub,#splashBarWrap{margin-left:auto!important;margin-right:auto!important}
-#splash .ring{left:50%;top:50%;animation:ringPulseC 2.5s ease-in-out infinite}
-#splash .ring.r2{animation-delay:.5s}
-@keyframes ringPulseC{0%,100%{transform:translate(-50%,-50%) scale(.96);opacity:.65}50%{transform:translate(-50%,-50%) scale(1.03);opacity:1}}
-</style>
 </body>
 </html>
