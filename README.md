@@ -16,9 +16,9 @@ Ek link milega, sab bande wahi se signup/booking karenge, data server par save h
 - Password hashed save hota hai, plain text kabhi nahi
 - Signup par Recovery Code milta hai — password bhoolne par AI chat se reset
 - FREE MATCH 12 slot × 4 = 48, slot book hote hi sabko BOOKED dikhega
-- Room ID/password sirf booked team ko, match se 10 minute pehle khulega
-- Admin: eagle logo par 5 tap, pehla admin tum khud banaoge, max 3 admin
-- Admin me: booked squads, room/time set, Account History search, ban/freeze/unban, FPS
+- Room ID/password + Room QR code sirf booked team ko, match se 10 minute pehle khulega. Note: chaaro bande group me rehkar join karein
+- Admin: eagle logo par 5 tap, Owner Admin ID `PGA-OWNER-01` server par pehle se set hai (password Strider ne alag se diya hai, is file/ZIP me plain password nahi hai). Owner total max 4 admin bana sakta hai (Owner + 3), 5th nahi banega. Har admin apni Admin ID + password se login karega; ek device par login update ke baad bhi rahega, logout tak dobara password nahi mangega
+- Admin me: booked squads, room/time/QR set, Account History search, ban (reason + timer) / freeze / unban, support board (player UID se message, reply seedha player chat me), FPS
 - Social customer ko hide hai
 
 ## Deploy — Render (free) step by step
@@ -27,7 +27,7 @@ Ek link milega, sab bande wahi se signup/booking karenge, data server par save h
 3. Settings: Runtime Node, Build Command khali/`echo ok`, Start Command: `node server.js`
 4. Environment variables: `NODE_VERSION=22`
 5. Deploy dabao. 2-3 minute me link milega jaisa `pga-esports.onrender.com`
-6. Link kholo, eagle logo par 5 tap karke apna pehla Admin ID/password banao. Ye password sirf tumhe pata hoga, kahi likh kar rakho.
+6. Link kholo, eagle logo par 5 tap karke Owner Admin ID `PGA-OWNER-01` + Strider ka diya password dalo. Password kahi safe likh kar rakho, kisi ko mat do.
 
 ## Sach wali baatein (zaroor padho)
 - **Free hosting so jati hai:** Render free par 15 minute koi na aaye to site so jati hai, pehla banda aane par 30-60 second me jaagti hai. 24 ghante bina soye chahiye to paid plan lagega.
@@ -47,4 +47,5 @@ Node 22 install karo, fir: `node server.js` → browser me `http://localhost:300
 
 ## Env vars
 - `PORT` — hosting khud deta hai
+- `PGA_OWNER_PASSWORD` — optional: set karne par owner password wahi ho jayega (secret rakho, GitHub par mat likho)
 - `DB_PATH` — database file ki jagah (default `./data/pga.db`)

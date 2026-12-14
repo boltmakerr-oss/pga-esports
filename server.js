@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot I
 CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT);
 CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);`);
 try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
-for(const q of ['ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT'])try{db.exec(q)}catch(e){}
+for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT'])try{db.exec(q)}catch(e){}
 try{db.exec('ALTER TABLE bookings ADD COLUMN match_id TEXT')}catch(e){}
 // migrate old single-match bookings: slot/captain were globally UNIQUE -> per-match unique
 try{const sql=(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='bookings'").get()||{}).sql||'';
@@ -42,17 +42,18 @@ const TURSO_ON=!!(TURSO_URL&&TURSO_TOKEN);
 const TURSO_SCHEMA=[
 `CREATE TABLE IF NOT EXISTS accounts(id INTEGER PRIMARY KEY,uid TEXT UNIQUE,gmail TEXT UNIQUE,name TEXT,real_name TEXT,pass TEXT,recovery TEXT,status TEXT DEFAULT 'active',xp INTEGER DEFAULT 0,matches INTEGER DEFAULT 0,created TEXT,edited_at TEXT,ban_type TEXT,ban_until TEXT,last_login TEXT,ban_reason TEXT,ban_proof TEXT,ban_at TEXT,warning_text TEXT,warning_at TEXT,warning_until TEXT)`,
 `CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account_id INTEGER,created TEXT)`,
-`CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY,admin_id TEXT UNIQUE,pass TEXT,main INTEGER DEFAULT 0,created TEXT)`,
+`CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY,admin_id TEXT UNIQUE,pass TEXT,main INTEGER DEFAULT 0,created TEXT,name TEXT,last_login TEXT)`,
 `CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY,admin_id INTEGER,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY,slot INTEGER,team TEXT,captain_id INTEGER,players TEXT,created TEXT,rank TEXT,mode TEXT,match_id TEXT)`,
 `CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)`,
-`CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,account_id INTEGER,msg TEXT,proof TEXT,status TEXT DEFAULT 'open',created TEXT)`,
+`CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,account_id INTEGER,msg TEXT,proof TEXT,status TEXT DEFAULT 'open',created TEXT,uid TEXT,ign TEXT,admin_reply TEXT,replied_at TEXT,reply_by TEXT)`,
 `CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY,title TEXT,detail TEXT,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS reset_requests(id INTEGER PRIMARY KEY,uid TEXT,gmail TEXT,note TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
 `CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,folder TEXT,title TEXT,url TEXT,note TEXT,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot INTEGER,team TEXT,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
-`CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT)`,
+`CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT,room_qr TEXT)`,
+`ALTER TABLE admins ADD COLUMN name TEXT`,`ALTER TABLE admins ADD COLUMN last_login TEXT`,`ALTER TABLE matches ADD COLUMN room_qr TEXT`,`ALTER TABLE tickets ADD COLUMN uid TEXT`,`ALTER TABLE tickets ADD COLUMN ign TEXT`,`ALTER TABLE tickets ADD COLUMN admin_reply TEXT`,`ALTER TABLE tickets ADD COLUMN replied_at TEXT`,`ALTER TABLE tickets ADD COLUMN reply_by TEXT`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id)`];
 const encVal=v=>v==null?{type:'null'}:typeof v==='number'?(Number.isInteger(v)?{type:'integer',value:String(v)}:{type:'float',value:v}):typeof v==='bigint'?{type:'integer',value:String(v)}:{type:'text',value:String(v)};
@@ -132,6 +133,7 @@ async function initDb(){
   }catch(e){console.error('Turso init fail, local DB se chal raha hai:',e.message)}
  }else console.log('TURSO env nahi hai: local SQLite mode (redeploy par data ud sakta hai)');
  journalOn=true;
+ seedOwnerAdmin();
  seedMatch();
 }
 const MODES={solo:{slots:48,perSlot:1,label:'SOLO'},duo:{slots:24,perSlot:2,label:'DUO'},squad:{slots:12,perSlot:4,label:'SQUAD'}};
@@ -141,6 +143,25 @@ const hash=p=>{const s=crypto.randomBytes(16).toString('hex');return s+':'+crypt
 const verify=(p,h)=>{if(!h||!h.includes(':'))return false;const[s,x]=h.split(':');return crypto.timingSafeEqual(Buffer.from(x,'hex'),crypto.scryptSync(p,s,64))};
 const tok=()=>crypto.randomBytes(32).toString('hex');
 const now=()=>new Date().toISOString();
+/* Main owner admin: UID fixed, password sirf scrypt hash me seed hai (plain kahin nahi).
+   Env PGA_OWNER_PASSWORD set ho to wahi password hash update ho jata hai. */
+const OWNER_ADMIN_ID='PGA-OWNER-01';
+const OWNER_PASS_HASH='2e1d07079f733d78034e0a2f9e9f292a:0660bf1ecd535555a09d93dc7847119f44509c0ee6092f8085ff1854707303c8897e57e51c7fbc349ab4085b90062c816d11c96f3e30cc9912c3f8d0023fe707';
+const MAX_ADMINS=4;
+function seedOwnerAdmin(){
+ const envPass=process.env.PGA_OWNER_PASSWORD||'';
+ const ex=db.prepare('SELECT * FROM admins WHERE admin_id=?').get(OWNER_ADMIN_ID);
+ if(!ex){
+   db.prepare('UPDATE admins SET main=0').run();
+   db.prepare('INSERT INTO admins(admin_id,pass,main,created,name) VALUES(?,?,1,?,?)')
+     .run(OWNER_ADMIN_ID,envPass?hash(envPass):OWNER_PASS_HASH,now(),'PGA OWNER');
+ }else{
+   db.prepare('UPDATE admins SET main=CASE WHEN admin_id=? THEN 1 ELSE 0 END').run(OWNER_ADMIN_ID);
+   if(envPass&&!verify(envPass,ex.pass))
+     db.prepare('UPDATE admins SET pass=? WHERE admin_id=?').run(hash(envPass),OWNER_ADMIN_ID);
+ }
+}
+const pubAdmin=a=>a?{id:a.id,adminId:a.admin_id,name:a.name||(a.main?'PGA OWNER':a.admin_id),main:!!a.main,role:a.main?'owner':'admin',createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null}:null;
 const getSet=(k,d='')=>{const r=db.prepare('SELECT v FROM settings WHERE k=?').get(k);return r?r.v:d};
 const setSet=(k,v)=>db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k,String(v));
 const attempts=new Map();
@@ -169,15 +190,15 @@ const allMatches=()=>db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_
 function isBooked(m,a){if(!m||!a)return null;let bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);
  if(!bk)bk=db.prepare('SELECT * FROM bookings WHERE match_id=?').all(m.id).find(x=>{try{return JSON.parse(x.players).some(pl=>String(pl.uid)===String(a.uid))}catch{return false}});
  return bk||null}
-function roomVisible(m){return !!(m&&m.match_time&&m.room_id&&Date.now()>=new Date(m.match_time).getTime()-10*60*1000)}
+function roomVisible(m){return !!(m&&m.match_time&&(m.room_id||m.room_qr)&&Date.now()>=new Date(m.match_time).getTime()-10*60*1000)}
 function bookingOpen(m){m=m||getMatch();return !!(m&&m.match_time&&new Date(m.match_time).getTime()>Date.now())}
 function pubMatch(m,a,admin){const md=MODES[m.mode]||MODES.squad;let o={};try{o=JSON.parse(m.opts||'{}')}catch{}
  const booked=db.prepare('SELECT slot,team FROM bookings WHERE match_id=? ORDER BY slot').all(m.id);
  const mine=a?isBooked(m,a):null,vis=roomVisible(m)&&(admin||!!mine);
  return{id:m.id,title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,bookingOpen:bookingOpen(m),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
  myBooking:mine?{slot:mine.slot,team:mine.team,players:JSON.parse(mine.players),rank:mine.rank||''}:null,
- room:vis?{roomId:m.room_id,password:m.room_pass}:null,roomLocked:!vis,
- ...(admin?{roomId:m.room_id||'',roomPass:m.room_pass||''}:{})}}
+ room:vis?{roomId:m.room_id,password:m.room_pass,qr:m.room_qr||''}:null,roomLocked:!vis,roomNote:'Chaaro bande group me rehkar join karo — bina chaaro ke join nahi hoga, ye esports tournament hai, normal custom nahi.',
+ ...(admin?{roomId:m.room_id||'',roomPass:m.room_pass||'',roomQr:m.room_qr||''}:{})}}
 function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&existing.name)||'').trim().slice(0,60);
  if(!name)return{error:'Match name is required'};
  const type=['free','custom','paid'].includes(b.type)?b.type:(existing?existing.type:'free');
@@ -187,15 +208,17 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
  let o={};try{o=JSON.parse((existing&&existing.opts)||'{}')}catch{}
  for(const[k,src]of[['minRank','minRank'],['perspective','perspective'],['charSkill','charSkill'],['gunAttr','gunAttr'],['headshotOnly','headshotOnly'],['airdrop','airdrop'],['roomType','roomType']])if(b[src]!=null)o[k]=b[src];
  if(Array.isArray(b.extraRules))o.extraRules=b.extraRules.slice(0,20);
+ let roomQr=b.roomQr!==undefined?String(b.roomQr||''):(existing?existing.room_qr||'':'');
+ if(roomQr&&(!roomQr.startsWith('data:image/')||roomQr.length>3000000))return{error:'Room QR photo chhoti image me bhejo (3MB se kam)'};
  const vals=[name,type,mode,b.map||(existing&&existing.map)||'Bermuda',mt?mt.toISOString():null,
   b.roomId!=null?String(b.roomId):(existing?existing.room_id||'':''),b.roomPass!=null?String(b.roomPass):(existing?existing.room_pass||'':''),
   type==='free'?0:Math.max(0,parseInt(b.entryPrice??(existing?existing.entry_price:0))||0),
-  Math.max(0,parseInt(b.prizePool??(existing?existing.prize_pool:0))||0),JSON.stringify(o)];
+  Math.max(0,parseInt(b.prizePool??(existing?existing.prize_pool:0))||0),JSON.stringify(o),roomQr];
  if(existing){if(existing.mode!==mode)db.prepare('DELETE FROM bookings WHERE match_id=?').run(existing.id);
-  db.prepare('UPDATE matches SET name=?,type=?,mode=?,map=?,match_time=?,room_id=?,room_pass=?,entry_price=?,prize_pool=?,opts=? WHERE id=?').run(...vals,existing.id);
+  db.prepare('UPDATE matches SET name=?,type=?,mode=?,map=?,match_time=?,room_id=?,room_pass=?,entry_price=?,prize_pool=?,opts=?,room_qr=? WHERE id=?').run(...vals,existing.id);
   return{match:getMatch(existing.id)}}
  const id='m-'+crypto.randomBytes(6).toString('hex');
- db.prepare('INSERT INTO matches(id,name,type,mode,map,match_time,room_id,room_pass,entry_price,prize_pool,opts,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(id,...vals,now());
+ db.prepare('INSERT INTO matches(id,name,type,mode,map,match_time,room_id,room_pass,entry_price,prize_pool,opts,room_qr,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,...vals,now());
  return{match:getMatch(id)}}
 const MIME={'.html':'text/html','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
 const server=http.createServer(async(req,res)=>{
@@ -229,11 +252,11 @@ const server=http.createServer(async(req,res)=>{
    a=expireBan(a);if(a.status!=='active'){
      const reason=a.ban_reason||'Rules todne par admin ne ban kiya hai.';
      let msg;
-     if(a.ban_type==='perm')msg='🚫 ACCOUNT PERMANENTLY BANNED. Reason: '+reason+' Ye account nahi khulega.';
-     else if(a.ban_type==='freeze')msg='🚫 ACCOUNT FROZEN by admin. Reason: '+reason;
+     if(a.ban_type==='perm')msg='🚫 This account is permanently banned. Reason: '+reason+' Ye account nahi khulega.';
+     else if(a.ban_type==='freeze')msg='🚫 This account is frozen by admin. Reason: '+reason;
      else{const ms=a.ban_until?new Date(a.ban_until).getTime()-Date.now():0;
        const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),mn=Math.floor(ms%3600000/60000);
-       msg='🚫 ACCOUNT BANNED. Reason: '+reason+' ⏳ Ban khatm hone me '+d+' din '+h+' ghante '+mn+' minute bache hain ('+new Date(a.ban_until).toLocaleString('en-IN')+' tak).';}
+       msg='🚫 This account is banned temporarily. Reason: '+reason+' ⏳ Ban timer: '+d+' din '+h+' ghante '+mn+' minute bache hain ('+new Date(a.ban_until).toLocaleString('en-IN')+' tak).';}
      return send(res,403,{error:msg,banned:true,account:pub(a)});}
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,a.id,now());
@@ -292,10 +315,21 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{ok:true,id:Number(r.lastInsertRowid),status:'pending'});
   }
   if(p==='/api/support'&&req.method==='POST'){
-   const a=auth(req);const msg=String(b.message||'');
+   const a=auth(req);const msg=String(b.message||'').trim().slice(0,2000);
+   if(!msg)return send(res,400,{error:'Message likho'});
    if(/hacker|refund|cheat|hack/i.test(msg)&&!b.proof)return send(res,400,{error:'No. Proof required — send a video proof link with details.'});
-   db.prepare('INSERT INTO tickets(account_id,msg,proof,created) VALUES(?,?,?,?)').run(a?a.id:null,msg,b.proof||'',now());
-   return send(res,200,{ok:true,reply:'Ticket sent to admin ✅'});
+   const uid=a?String(a.uid):String(b.uid||'').replace(/\D/g,'');
+   if(!uid)return send(res,400,{error:'Support ke liye pehle login karo, taaki UID se connect ho.'});
+   const acc=a||db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
+   const r=db.prepare('INSERT INTO tickets(account_id,msg,proof,created,uid,ign) VALUES(?,?,?,?,?,?)')
+     .run(acc?acc.id:null,msg,b.proof||'',now(),uid,acc?acc.name:String(b.ign||'Guest'));
+   db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('💬 Support message — UID '+uid+': '+msg.slice(0,120),now());
+   return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid,reply:'Ticket sent to admin ✅ Admin ka jawab isi chat me UID par aayega.'});
+  }
+  if(p==='/api/support/mine'){
+   const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
+   const rows=db.prepare('SELECT * FROM tickets WHERE account_id=? OR uid=? ORDER BY id DESC LIMIT 30').all(a.id,String(a.uid));
+   return send(res,200,{uid:String(a.uid),tickets:rows.map(t=>({id:t.id,uid:t.uid||String(a.uid),ign:t.ign||a.name,message:t.msg,status:t.status,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||''}))});
   }
   if(p==='/api/forgot'&&req.method==='POST'){
    const a=b.gmail?db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(String(b.uid||''),String(b.gmail).toLowerCase()):db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(b.uid||''));
@@ -310,24 +344,44 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{ok:true,reply:'Request sent to admin. Send a clear Free Fire profile screenshot in support; it will be approved after UID match.'});
   }
   // ADMIN
-  if(p==='/api/admin/status'){const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;return send(res,200,{configured:c>0,count:c})}
+  if(p==='/api/admin/status'){const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;return send(res,200,{configured:true,count:c,max:MAX_ADMINS,ownerId:OWNER_ADMIN_ID})}
   if(p==='/api/admin/setup'&&req.method==='POST'){
-   const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;
-   if(c>0)return send(res,403,{error:'Admin already exists. Please log in.'});
-   if(!b.adminId||!b.password)return send(res,400,{error:'Enter Admin ID and password'});
-   const r=db.prepare('INSERT INTO admins(admin_id,pass,main,created) VALUES(?,?,1,?)').run(b.adminId,hash(b.password),now());
-   const t=tok();db.prepare('INSERT INTO admin_sessions VALUES(?,?,?)').run(t,r.lastInsertRowid,now());
-   return send(res,200,{token:t,main:true});
+   return send(res,403,{error:'Owner admin pehle se set hai. Apni Admin ID + password se login karo.'});
   }
   if(p==='/api/admin/login'&&req.method==='POST'){
-   if(rate('admin:'+b.adminId))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
-   const a=db.prepare('SELECT * FROM admins WHERE admin_id=?').get(String(b.adminId||''));
-   if(!a||!verify(b.password||'',a.pass)){fail('admin:'+b.adminId);return send(res,401,{error:'Wrong Admin ID or password'})}
+   const adminId=String(b.adminId||'').trim();
+   if(rate('admin:'+adminId))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
+   const a=db.prepare('SELECT * FROM admins WHERE admin_id=?').get(adminId);
+   if(!a||!verify(b.password||'',a.pass)){fail('admin:'+adminId);return send(res,401,{error:'Wrong Admin ID or password'})}
+   db.prepare('UPDATE admins SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO admin_sessions VALUES(?,?,?)').run(t,a.id,now());
-   return send(res,200,{token:t,main:!!a.main});
+   return send(res,200,{token:t,main:!!a.main,admin:pubAdmin(a)});
+  }
+  if(p==='/api/admin/logout'&&req.method==='POST'){
+   const t=(req.headers.authorization||'').replace('Bearer ','');
+   db.prepare('DELETE FROM admin_sessions WHERE token=?').run(t);
+   return send(res,200,{ok:true});
   }
   if(p.startsWith('/api/admin/')){
    const adm=adminAuth(req);if(!adm)return send(res,401,{error:'Please log in as admin'});
+   if(p==='/api/admin/me'){const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;
+     return send(res,200,{admin:pubAdmin(adm),main:!!adm.main,count:c,max:MAX_ADMINS})}
+   if(p==='/api/admin/list'){
+     const rows=db.prepare('SELECT * FROM admins ORDER BY main DESC,id').all();
+     return send(res,200,{admins:rows.map(pubAdmin),count:rows.length,max:MAX_ADMINS,me:pubAdmin(adm)})}
+   if(p==='/api/admin/change-password'&&req.method==='POST'){
+     if(!verify(b.currentPassword||'',adm.pass))return send(res,401,{error:'Current password galat hai'});
+     const np=String(b.newPassword||'');if(np.length<6)return send(res,400,{error:'Naya password kam se kam 6 character ka rakho'});
+     db.prepare('UPDATE admins SET pass=? WHERE id=?').run(hash(np),adm.id);
+     return send(res,200,{ok:true})}
+   if(p==='/api/admin/delete'&&req.method==='POST'){
+     if(!adm.main)return send(res,403,{error:'Only the owner admin can remove an admin'});
+     const target=db.prepare('SELECT * FROM admins WHERE id=? OR admin_id=?').get(b.id||0,String(b.adminId||''));
+     if(!target)return send(res,404,{error:'Admin not found'});
+     if(target.main||target.id===adm.id)return send(res,403,{error:'Owner admin remove nahi hoga'});
+     db.prepare('DELETE FROM admin_sessions WHERE admin_id=?').run(target.id);
+     db.prepare('DELETE FROM admins WHERE id=?').run(target.id);
+     return send(res,200,{ok:true,removed:pubAdmin(target),count:db.prepare('SELECT COUNT(*) c FROM admins').get().c,max:MAX_ADMINS})}
    if(p==='/api/admin/accounts'){
      const q='%'+(u.searchParams.get('q')||'')+'%';
      const rows=db.prepare('SELECT * FROM accounts WHERE name LIKE ? OR uid LIKE ? OR gmail LIKE ? ORDER BY id DESC').all(q,q,q);
@@ -404,7 +458,7 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{ok:true,match:pubMatch(r.match,null,true)})}
    if((p==='/api/admin/matches/update'||p==='/api/admin/match')&&req.method==='POST'){
      const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
-     if(b.fresh){db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);b.roomId='';b.roomPass='';b.matchTime=null}
+     if(b.fresh){db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);b.roomId='';b.roomPass='';b.roomQr='';b.matchTime=null}
      const r=saveMatch(b,ex);if(r.error)return send(res,400,{error:r.error});
      db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match updated',r.match.name+' at '+(r.match.match_time||'time not set')+', booking '+(bookingOpen(r.match)?'open':'closed'),now());
      const pm=pubMatch(r.match,null,true);
@@ -417,28 +471,43 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{ok:true,deleted:ex.id})}
    if(p==='/api/admin/reset-match'&&req.method==='POST'){const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
      db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);
-     db.prepare("UPDATE matches SET match_time=NULL,room_id='',room_pass='' WHERE id=?").run(ex.id);
+     db.prepare("UPDATE matches SET match_time=NULL,room_id='',room_pass='',room_qr='' WHERE id=?").run(ex.id);
      db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match reset',ex.name+' cleared',now());
      return send(res,200,{ok:true,matchId:ex.id,bookingOpen:false})}
    if(p==='/api/admin/room'&&req.method==='POST'){const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
-     const r=saveMatch({roomId:b.roomId||'',roomPass:b.password||'',...(b.matchTime?{matchTime:b.matchTime}:{})},ex);
+     const r=saveMatch({roomId:b.roomId||'',roomPass:b.password||'',roomQr:b.roomQr||'',...(b.matchTime?{matchTime:b.matchTime}:{})},ex);
      return send(res,200,{ok:true,matchId:ex.id,matchTime:r.match.match_time})}
    if(p==='/api/admin/create'&&req.method==='POST'){
-     if(!adm.main)return send(res,403,{error:'Only the main admin can create a new admin'});
+     if(!adm.main)return send(res,403,{error:'Only the owner admin can create a new admin'});
      const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;
-     if(c>=3)return send(res,403,{error:'Maximum 3 admins reached'});
-     if(!b.adminId||!b.password)return send(res,400,{error:'Enter Admin ID and password'});
-     if(db.prepare('SELECT id FROM admins WHERE admin_id=?').get(b.adminId))return send(res,409,{error:'This Admin ID already exists'});
-     db.prepare('INSERT INTO admins(admin_id,pass,main,created) VALUES(?,?,0,?)').run(b.adminId,hash(b.password),now());
-     return send(res,200,{ok:true,count:c+1});
+     if(c>=MAX_ADMINS)return send(res,403,{error:'Maximum 4 admins reached — 5th admin nahi banega'});
+     const newId=String(b.adminId||'').trim(),newPass=String(b.password||'');
+     if(!/^[A-Za-z0-9_-]{3,32}$/.test(newId))return send(res,400,{error:'Admin ID 3-32 letter/number/_/- me rakho'});
+     if(newPass.length<6)return send(res,400,{error:'Admin password kam se kam 6 character ka rakho'});
+     if(db.prepare('SELECT id FROM admins WHERE admin_id=?').get(newId))return send(res,409,{error:'This Admin ID already exists'});
+     const r=db.prepare('INSERT INTO admins(admin_id,pass,main,created,name) VALUES(?,?,0,?,?)')
+       .run(newId,hash(newPass),now(),String(b.name||newId).trim().slice(0,40));
+     const created=db.prepare('SELECT * FROM admins WHERE id=?').get(r.lastInsertRowid);
+     return send(res,200,{ok:true,admin:pubAdmin(created),count:c+1,max:MAX_ADMINS});
    }
-   if(p==='/api/admin/tickets')return send(res,200,{tickets:db.prepare('SELECT * FROM tickets ORDER BY id DESC').all(),resets:db.prepare('SELECT * FROM reset_requests ORDER BY id DESC').all()});
+   if(p==='/api/admin/tickets'){
+     const rows=db.prepare('SELECT t.*,a.uid acc_uid,a.name acc_name FROM tickets t LEFT JOIN accounts a ON a.id=t.account_id ORDER BY t.id DESC LIMIT 80').all();
+     return send(res,200,{tickets:rows.map(t=>({id:t.id,accountId:t.account_id,uid:t.uid||t.acc_uid||'',ign:t.ign||t.acc_name||'',message:t.msg,msg:t.msg,proof:t.proof,status:t.status,created:t.created,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||''})),
+       resets:db.prepare('SELECT * FROM reset_requests ORDER BY id DESC').all()});}
+   if(p==='/api/admin/tickets/reply'&&req.method==='POST'){
+     const t=db.prepare('SELECT * FROM tickets WHERE id=?').get(b.id);
+     if(!t)return send(res,404,{error:'Support ticket not found'});
+     const reply=String(b.reply||'').trim().slice(0,2000);
+     if(!reply)return send(res,400,{error:'Reply likho'});
+     db.prepare("UPDATE tickets SET admin_reply=?,replied_at=?,reply_by=?,status='replied' WHERE id=?")
+       .run(reply,now(),adm.admin_id,t.id);
+     return send(res,200,{ok:true,id:t.id,uid:t.uid||'',adminReply:reply})}
    if(p==='/api/admin/records'){const q='%'+(u.searchParams.get('q')||'')+'%';return send(res,200,{records:db.prepare('SELECT * FROM records WHERE title LIKE ? OR detail LIKE ? OR created LIKE ? ORDER BY id DESC').all(q,q,q)})}
    if(p==='/api/admin/clips'&&req.method==='GET')return send(res,200,{clips:db.prepare('SELECT * FROM clips ORDER BY id DESC').all()});
    if(p==='/api/admin/clips'&&req.method==='POST'){if(!['edit','drop'].includes(b.folder)||!b.title)return send(res,400,{error:'Choose folder and title'});db.prepare('INSERT INTO clips(folder,title,url,note,created) VALUES(?,?,?,?,?)').run(b.folder,b.title,b.url||'',b.note||'',now());return send(res,200,{ok:true})}
    if(p==='/api/admin/clips/delete'&&req.method==='POST'){db.prepare('DELETE FROM clips WHERE id=?').run(b.id);return send(res,200,{ok:true})}
    if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id').all(since)})}
-   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c,db:{persistent:TURSO_ON,mode:TURSO_ON?'turso-permanent':'local-temporary'}});
+   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c,maxAdmins:MAX_ADMINS,db:{persistent:TURSO_ON,mode:TURSO_ON?'turso-permanent':'local-temporary'}});
    if(p==='/api/admin/backup'&&req.method==='GET'){
      return send(res,200,{app:'pga-esports',version:1,exportedAt:now(),persistent:TURSO_ON,tables:localSnapshot()});}
    if(p==='/api/admin/restore'&&req.method==='POST'){
@@ -449,7 +518,7 @@ const server=http.createServer(async(req,res)=>{
      try{applySnapshotLocal(clean);
        if(TURSO_ON)await pushSnapshotToTurso(clean);
      }finally{journalOn=true}
-     seedMatch();
+     seedOwnerAdmin();seedMatch();
      const counts={};for(const t of TABLES)counts[t]=clean[t].length;
      return send(res,200,{ok:true,restored:counts,persistent:TURSO_ON});}
   }

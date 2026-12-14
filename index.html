@@ -1435,8 +1435,9 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
     <button class="iconbtn x" id="adminClose" type="button" aria-label="Close">✕</button>
     <div class="admin-head"><div class="circle3d"><img src="eagle.jpg" alt="PGA eagle logo"></div><div><h2>👑 ADMIN PANEL</h2><div class="sub" id="adminHeadSub">PGA ESPORTS · OWNER ONLY</div></div></div>
     <div id="adminPinBox" class="admin-box goldbox" style="text-align:center;padding-top:24px"><div class="circle3d big"><img src="eagle.jpg" alt="PGA eagle logo"></div>
-      <p style="color:var(--muted);font-weight:700" id="adminPinHint">Enter PIN.</p>
-      <div class="field"><label>Admin PIN</label><div class="pw-wrap"><input id="adminPin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="pw-eye" type="button" data-eye="adminPin" aria-label="Show PIN">👁️</button></div></div>
+      <p style="color:var(--muted);font-weight:700" id="adminPinHint">Apni Admin ID + password dalo. Ek baar login = is device par update ke baad bhi login rahega, logout tak dobara nahi mangega.</p>
+      <div class="field"><label>Admin ID</label><input id="adminIdInput" autocomplete="username" value="PGA-OWNER-01" placeholder="PGA-OWNER-01"></div>
+      <div class="field"><label>Admin Password</label><div class="pw-wrap"><input id="adminPin" type="password" autocomplete="current-password" placeholder="Admin password"><button class="pw-eye" type="button" data-eye="adminPin" aria-label="Show password">👁️</button></div></div>
       <div class="err" id="adminPinErr"></div>
       <button class="btn btn-gold" id="adminPinBtn" type="button">🔓 Open Panel</button>
     </div>
@@ -1469,6 +1470,7 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
           <input id="nmTime" type="datetime-local" aria-label="New match date and time"></div>
         <div class="grid2">
           <div class="field"><label>Room ID (sirf booked ko dikhega)</label><input id="nmRoom" aria-label="New match Room ID" placeholder="Enter Room ID" autocomplete="off"></div>
+          <div class="field"><label>Room QR Code photo (screenshot se, sirf booked ko)</label><input id="nmQr" type="file" accept="image/*" aria-label="New match Room QR photo"></div>
           <div class="field"><label>Room Password</label><input id="nmPass" aria-label="New match Room Password" placeholder="Enter password" autocomplete="off"></div>
           <div class="field"><label>Entry Price ₹ (FREE type = 0)</label><input id="nmPrice" aria-label="New match entry price" inputmode="numeric" placeholder="0"></div>
           <div class="field"><label>Prize Pool ₹ (0 = none)</label><input id="nmPrize" aria-label="New match prize pool" inputmode="numeric" placeholder="0"></div>
@@ -1518,6 +1520,7 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
         <div class="field"><label>Current Room ID (admin enters it — booked teams see it 10 min before the match)</label><input id="adRoom" placeholder="Enter Room ID" autocomplete="off"></div>
         <div class="field"><label>Current Room Password</label><input id="adPass" placeholder="Enter password" autocomplete="off"></div>
       </div>
+      <div class="field"><label>Room QR Code photo (screenshot upload — Room ID ke bagal me booked ko dikhega)</label><input id="adQr" type="file" accept="image/*" aria-label="Room QR photo"><div id="adQrPreview" style="margin-top:8px"></div></div>
       <div id="adRoomStatus" style="color:var(--muted);font-weight:700;margin:-2px 0 12px"></div>
       <div class="grid2">
         <div class="field"><label>Tournament Entry Price ₹ (0 = FREE MATCH)</label><input id="adPrice" inputmode="numeric" placeholder="0"></div>
@@ -1625,53 +1628,54 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
         <div class="admin-profile-name" id="admProfileName">PGA OWNER</div>
         <div><span class="admin-role" id="admProfileRole">👑 OWNER ADMIN</span></div>
         <div class="pstats">
-          <div class="pstat"><b id="admStatAdmins">1/3</b><span>ADMINS</span></div>
+          <div class="pstat"><b id="admStatAdmins">1/4</b><span>ADMINS</span></div>
           <div class="pstat"><b id="admStatMatches">0</b><span>MATCHES</span></div>
           <div class="pstat"><b id="admStatPlayers">0</b><span>PLAYERS</span></div>
         </div>
       </div>
       <div class="admin-box">
-        <h3>👑 ALL ADMINS — MAX 3 (OWNER + 2)</h3>
+        <h3>👑 ALL ADMINS — MAX 4 (OWNER + 3)</h3>
         <div id="admList"></div>
         <div id="admCreateBox">
-          <p style="color:var(--muted);font-weight:700;margin:4px 0 12px">Owner <b style="color:var(--gold)">2 aur admin</b> bana sakta hai. Naya admin apne naam + apne PIN se panel kholega — matches, bookings, accounts sab sambhal sakega, lekin <b style="color:var(--gold)">naya admin banana / hatana sirf Owner</b> kar sakta hai.</p>
+          <p style="color:var(--muted);font-weight:700;margin:4px 0 12px">Owner <b style="color:var(--gold)">3 aur admin</b> bana sakta hai (total max 4, 5th nahi banega). Naya admin apni Admin ID + password se panel kholega — matches, bookings, accounts sab sambhal sakega, lekin <b style="color:var(--gold)">naya admin banana / hatana sirf Owner</b> kar sakta hai.</p>
           <div class="grid2">
+            <div class="field"><label>New Admin ID</label><input id="newAdminId" placeholder="e.g. PGA-ADMIN-02" maxlength="32" autocomplete="off"></div>
             <div class="field"><label>New Admin Name</label><input id="newAdminName" placeholder="e.g. Rahul — Match Manager" maxlength="40" autocomplete="off"></div>
-            <div class="field"><label>New Admin PIN (kam se kam 6 digit)</label>
-              <div class="pw-wrap"><input id="newAdminPin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••••">
+            <div class="field"><label>New Admin Password (kam se kam 6 character)</label>
+              <div class="pw-wrap"><input id="newAdminPin" type="password" autocomplete="new-password" placeholder="Admin password">
               <button class="pw-eye" type="button" data-eye="newAdminPin" aria-label="Show PIN">👁️</button></div></div>
           </div>
           <div class="err" id="admCreateErr"></div><div class="okmsg" id="admCreateOk"></div>
           <button class="btn btn-gold" id="newAdminBtn" type="button">➕ Create Admin</button>
         </div>
-        <p id="admCreateLocked" class="hidden" style="color:var(--muted);font-weight:700;margin:4px 0 0">🔒 Admin banana/hatana sirf Owner ke liye hai. Tum apna PIN neeche se badal sakte ho.</p>
+        <p id="admCreateLocked" class="hidden" style="color:var(--muted);font-weight:700;margin:4px 0 0">🔒 Admin banana/hatana sirf Owner ke liye hai. Tum apna password neeche se badal sakte ho.</p>
       </div>
       <div class="admin-box">
-        <h3>✏️ PROFILE NAME + PIN BADLO</h3>
+        <h3>✏️ PROFILE NAME + PASSWORD BADLO</h3>
         <div class="field" id="ownerNameWrap"><label>Owner Profile Name</label>
           <div style="display:flex;gap:8px"><input id="ownerName" placeholder="e.g. ABDULLAH" maxlength="40" style="flex:1">
           <button class="btn btn-cyan btn-sm" id="ownerNameBtn" type="button">Save</button></div></div>
         <div class="grid2">
-          <div class="field"><label>Current PIN</label>
-            <div class="pw-wrap"><input id="curPin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
+          <div class="field"><label>Current Password</label>
+            <div class="pw-wrap"><input id="curPin" type="password" autocomplete="off" placeholder="••••">
             <button class="pw-eye" type="button" data-eye="curPin" aria-label="Show PIN">👁️</button></div></div>
-          <div class="field"><label>New PIN (kam se kam 6 digit)</label>
-            <div class="pw-wrap"><input id="newPin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••••">
+          <div class="field"><label>New Password (kam se kam 6 character)</label>
+            <div class="pw-wrap"><input id="newPin" type="password" autocomplete="off" placeholder="••••••">
             <button class="pw-eye" type="button" data-eye="newPin" aria-label="Show PIN">👁️</button></div></div>
         </div>
         <div class="err" id="pinChangeErr"></div><div class="okmsg" id="pinChangeOk"></div>
-        <button class="btn btn-cyan" id="pinChangeBtn" type="button" style="width:100%">🔐 Change My PIN</button>
+        <button class="btn btn-cyan" id="pinChangeBtn" type="button" style="width:100%">🔐 Change My Password</button>
       </div>
       <div class="admin-box">
         <h3>🛡️ SECURITY LAYERS</h3>
         <ul class="security-list">
           <li><b>1.</b><span><b>Hidden entry</b> — panel ka koi button/link customer ko nahi dikhta, tap par koi notification bhi nahi aata.</span></li>
-          <li><b>2.</b><span><b>Hashed PIN</b> — har admin ka PIN salted SHA-256 hash me save hai, asli PIN kahin likha nahi milta.</span></li>
-          <li><b>3.</b><span><b>Rate-limit lock</b> — 5 galat PIN par panel 5 minute ke liye lock, brute-force band.</span></li>
-          <li><b>4.</b><span><b>Owner control</b> — max 3 admin, naya admin banana/hatana sirf Owner. Admin hatate hi uska login turant band.</span></li>
+          <li><b>2.</b><span><b>Server hashed password</b> — har admin ka password server par scrypt hash me save hai, browser/client me koi admin hash nahi hai.</span></li>
+          <li><b>3.</b><span><b>Rate-limit lock</b> — galat try par server rate-limit lock, brute-force band.</span></li>
+          <li><b>4.</b><span><b>Owner control</b> — max 4 admin (Owner + 3), naya admin banana/hatana sirf Owner. Admin hatate hi uska login turant band.</span></li>
           <li><b>5.</b><span><b>Account protection</b> — player password bhi hashed, ban/freeze, recovery code hashed, Room ID sirf booked ko.</span></li>
         </ul>
-        <p style="color:var(--muted);font-weight:700;margin:12px 0 0">Note: abhi data isi phone/browser me save hai. Final server lagne par yehi admin dusre phone par bhi sync honge aur security server-side hogi.</p>
+        <p style="color:var(--muted);font-weight:700;margin:12px 0 0">Note: admin account server database me hai — dusre phone par bhi wahi Admin ID + password chalega, update ke baad login nahi badlega.</p>
       </div>
       <div class="admin-box">
       <button class="btn btn-ghost" id="adminLogoutBtn" type="button" style="width:100%;margin-top:10px">🚪 Admin Logout (password needed again)</button>
@@ -3589,7 +3593,7 @@ function createMatch(){
   matches.push(m);
   setSelectedMatch(m.id);pendingAdminMode=m.mode;
   persistMatches();
-  $("#nmName").value="";$("#nmRoom").value="";$("#nmPass").value="";
+  $("#nmName").value="";$("#nmRoom").value="";$("#nmPass").value="";if($("#nmQr"))$("#nmQr").value="";
   $("#nmPrice").value="";$("#nmPrize").value="";
   var mi=modeInfo(m),st=matchStatus(m);
   ok.textContent="✅ Match ban gaya: "+m.name+" — "+mi.label+" ("+mi.slots+" slots × "+mi.per+
@@ -6201,7 +6205,7 @@ function toDemoMatch(m,adminSquads){
     entryPrice:m.entryPrice||0,prizePool:m.prizePool||0,extraRules:m.extraRules||[],
     matchTime:m.matchTime?new Date(m.matchTime).getTime():null,
     timeSetByAdmin:!!m.matchTime,
-    roomId:m.room?m.room.roomId:(m.roomId||""),roomPass:m.room?m.room.password:(m.roomPass||""),
+    roomId:m.room?m.room.roomId:(m.roomId||""),roomPass:m.room?m.room.password:(m.roomPass||""),roomQr:m.room?(m.room.qr||""):(m.roomQr||""),roomNote:m.roomNote||"",
     bookings:bk,createdAt:m.createdAt||(old&&old.createdAt)||Date.now()}));
 }
 function applyMatches(list,adminSquads){
@@ -6243,7 +6247,9 @@ window.__pgaAdminSync=function(){
   return Promise.all([api("/api/admin/accounts","GET",null,true),
     api("/api/admin/squads","GET",null,true),
     api("/api/admin/matches","GET",null,true),
-    api("/api/admin/proofs","GET",null,true).catch(function(){return{proofs:[]}})]).then(function(rs){
+    api("/api/admin/proofs","GET",null,true).catch(function(){return{proofs:[]}}),
+    api("/api/admin/list","GET",null,true).catch(function(){return{admins:[]}}),
+    api("/api/admin/tickets","GET",null,true).catch(function(){return{tickets:[]}})]).then(function(rs){
     var meUid=sessionEmail;
     users=rs[0].accounts.map(mapUser);
     if(meUid&&!users.some(function(u){return String(u.uid)===String(meUid)})){
@@ -6258,8 +6264,11 @@ window.__pgaAdminSync=function(){
     var localProofs=load("pga_complaints",[]).filter(function(c){
       return String(c.id).indexOf("srv-")!==0});
     save("pga_complaints",serverProofs.concat(localProofs).slice(0,60));
+    window.__serverAdmins=rs[4].admins||[];window.__serverTickets=rs[5].tickets||[];
     try{fillAdmin()}catch(e){}try{renderAll()}catch(e){}
     if(window.renderAdminComplaints)try{renderAdminComplaints()}catch(e){}
+    if(window.renderServerAdminProfile)try{renderServerAdminProfile()}catch(e){}
+    if(window.renderSupportBoard)try{renderSupportBoard()}catch(e){}
   }).catch(function(){});
 };
 var __lastNotif=parseInt(localStorage.getItem("pga_last_notif")||"0",10)||0;
@@ -6339,17 +6348,20 @@ cap("bookForm",function(){
   }).catch(function(e){err.textContent="⚠️ "+e.message;window.__pgaSync()});
 });
 function adminPinSubmit(){
-  var pin=$("#adminPin").value.trim();
-  if(pin.length<4){$("#adminPinErr").textContent="⚠️ PIN must be at least 4 digits.";return}
-  api("/api/admin/status").then(function(s){
-    return api(s.configured?"/api/admin/login":"/api/admin/setup","POST",
-      {adminId:"admin",password:pin},true);
-  }).then(function(r){
+  var adminId=($("#adminIdInput")||{}).value?$("#adminIdInput").value.trim():"PGA-OWNER-01";
+  var pin=$("#adminPin").value;
+  if(!adminId){$("#adminPinErr").textContent="⚠️ Admin ID dalo.";return}
+  if(!pin){$("#adminPinErr").textContent="⚠️ Admin password dalo.";return}
+  api("/api/admin/login","POST",{adminId:adminId,password:pin},true).then(function(r){
     localStorage.setItem("pga_admin_token",r.token);
-    adminUnlocked=true;save("pga_admin_session",{at:Date.now()});
+    window.__serverAdmin=r.admin;
+    adminUnlocked=true;
+    currentAdmin={id:r.admin.adminId,name:r.admin.name,role:r.admin.main?"owner":"admin"};
+    save("pga_admin_session",{at:Date.now(),adminId:r.admin.adminId,name:r.admin.name,role:currentAdmin.role});
     $("#adminPinErr").textContent="";$("#adminPin").value="";
-    openAdmin();window.__pgaAdminSync();window.__pgaNotifSync();
-    toast("👑 Admin panel open!");
+    if(window.__openAdminServer)window.__openAdminServer(true);else openAdmin();
+    window.__pgaAdminSync();window.__pgaNotifSync();
+    toast("👑 Admin panel open — "+r.admin.adminId);
   }).catch(function(er){$("#adminPinErr").textContent="⚠️ "+er.message});
 }
 document.addEventListener("keydown",function(e){
@@ -6360,7 +6372,8 @@ document.addEventListener("click",function(e){
   if(t.id==="logoutBtn"){api("/api/logout","POST",{}).catch(function(){});
     localStorage.removeItem("pga_api_token");return}
   if(t.id==="adminLogoutBtn"||t.id==="adminLogoutTop"){
-    localStorage.removeItem("pga_admin_token");return}
+    api("/api/admin/logout","POST",{},true).catch(function(){});
+    localStorage.removeItem("pga_admin_token");window.__serverAdmin=null;return}
   if(t.id==="adminPinBtn"){e.stopPropagation();e.preventDefault();adminPinSubmit();return}
   var cancelBtn=t.closest?t.closest("[data-cancel-match]"):null;
   if(cancelBtn){e.stopPropagation();e.preventDefault();
@@ -6378,7 +6391,10 @@ document.addEventListener("click",function(e){
       entryPrice:parseInt($("#nmPrice").value,10)||0,
       prizePool:parseInt($("#nmPrize").value,10)||0};
     if(rawT)payload.matchTime=new Date(rawT).toISOString();
-    api("/api/admin/matches","POST",payload,true).then(function(r){
+    (window.__qrFileData?window.__qrFileData($("#nmQr")):Promise.resolve("")).then(function(qr){
+      if(qr)payload.roomQr=qr;
+      return api("/api/admin/matches","POST",payload,true);
+    }).then(function(r){
       ok.textContent="✅ Match ban gaya: "+r.match.name+" — Live/Upcoming me box dikhega!";
       toast("🏆 New match created: "+r.match.name);
       $("#nmName").value="";$("#nmRoom").value="";$("#nmPass").value="";
@@ -6416,11 +6432,14 @@ document.addEventListener("click",function(e){
       roomType:($("#adRoomType")||{}).value||"Custom Room",
       entryPrice:parseInt((($("#adPrice")||{}).value),10)||0,
       prizePool:parseInt((($("#adPrize")||{}).value),10)||0,
-      roomId:$("#adRoom").value.trim(),roomPass:$("#adPass").value.trim(),
+      roomId:$("#adRoom").value.trim(),roomPass:$("#adPass").value.trim(),roomQr:(window.__adQrData!==undefined?window.__adQrData:(settings.roomQr||"")),
       extraRules:settings.extraRules||[],
       matchTime:raw?new Date(raw).toISOString():null};
-    api("/api/admin/matches/update","POST",payload,true)
-    .then(function(){return window.__pgaAdminSync()}).then(function(){
+    (window.__qrFileData?window.__qrFileData($("#adQr")):Promise.resolve("")).then(function(qr){
+      if(qr)payload.roomQr=qr;
+      return api("/api/admin/matches/update","POST",payload,true);
+    }).then(function(){window.__adQrData=undefined;if($("#adQr"))$("#adQr").value="";
+      return window.__pgaAdminSync()}).then(function(){
       if(typeof pendingAdminMode!=="undefined")pendingAdminMode=settings.mode;
       try{fillAdmin()}catch(e2){}
       var mi=modeInfo();
@@ -6550,6 +6569,278 @@ setInterval(function(){window.__pgaNotifSync()},8000);
 setTimeout(function(){window.__pgaNotifSync()},1200);
 setTimeout(function(){window.__pgaSync()},300);
 setInterval(function(){window.__pgaSync()},20000);
+
+/* ===== SERVER ADMIN (UID+password, max4) + QR + SUPPORT UID CONNECT =====
+   Client-side admin hash bilkul hata diya: purane local hash keys saaf,
+   admin login/session sirf server token se. Update ke baad bhi token
+   validate hokar panel seedha khulta hai, logout tak password nahi. */
+["pga_adminpin_hash","pga_adminpin","pga_admins"].forEach(function(k){
+  try{localStorage.removeItem(k)}catch(e){}});
+window.__serverAdmins=window.__serverAdmins||[];
+window.__serverTickets=window.__serverTickets||[];
+window.__qrFileData=function(input){
+  var f=input&&input.files?input.files[0]:null;
+  if(!f)return Promise.resolve("");
+  if(!/^image\//.test(f.type))return Promise.reject(new Error("QR ke liye photo/image bhejo"));
+  return new Promise(function(resolve,reject){
+    var img=new Image(),url=URL.createObjectURL(f);
+    img.onload=function(){
+      try{
+        var scale=Math.min(1,900/Math.max(img.width,img.height));
+        var c=document.createElement("canvas");
+        c.width=Math.max(1,Math.round(img.width*scale));
+        c.height=Math.max(1,Math.round(img.height*scale));
+        c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL("image/jpeg",0.88));
+      }catch(e){reject(new Error("QR photo read nahi hui"))}
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);reject(new Error("QR photo read nahi hui"))};
+    img.src=url;
+  });
+};
+function setServerAdmin(a){
+  window.__serverAdmin=a;
+  adminUnlocked=true;
+  currentAdmin={id:a.adminId,name:a.name,role:a.main?"owner":"admin"};
+  save("pga_admin_session",{at:Date.now(),adminId:a.adminId,name:a.name,role:currentAdmin.role});
+}
+window.__openAdminServer=function(alreadyValid){
+  window.__adminOpenedAt=Date.now();
+  var chat=$("#chatPanel");if(chat)chat.classList.add("hidden");
+  var modal=$("#adminModal");modal.classList.remove("hidden");
+  var sheet=modal.querySelector(".sheet");if(sheet)sheet.scrollTop=0;
+  function paint(){
+    $("#adminPinBox").classList.toggle("hidden",adminUnlocked);
+    $("#adminBody").classList.toggle("hidden",!adminUnlocked);
+    if(adminUnlocked){
+      try{fillAdmin()}catch(e){}
+      if(window.renderServerAdminProfile)try{renderServerAdminProfile()}catch(e){}
+      if(window.showAdminPanel)showAdminPanel(window.__adminPanel||"matches",true);
+      if(window.updateAdminBadges)updateAdminBadges();
+      window.__pgaAdminSync();window.__pgaNotifSync();
+    }else setTimeout(function(){var i=$("#adminIdInput");if(i)i.focus()},150);
+  }
+  if(alreadyValid&&window.__serverAdmin){setServerAdmin(window.__serverAdmin);paint();return}
+  if(!atok()){adminUnlocked=false;currentAdmin=null;paint();return}
+  /* device par saved token server se validate — update ke baad bhi seedha panel */
+  api("/api/admin/me","GET",null,true).then(function(r){
+    setServerAdmin(r.admin);paint();
+  }).catch(function(){
+    localStorage.removeItem("pga_admin_token");
+    adminUnlocked=false;currentAdmin=null;removeKey("pga_admin_session");paint();
+  });
+};
+window.openAdmin=window.__openAdminServer;
+window.renderServerAdminProfile=function(){
+  if(!adminUnlocked)return;
+  var admins=window.__serverAdmins||[];
+  var me=window.__serverAdmin||(admins.filter(function(a){
+    return currentAdmin&&a.adminId===currentAdmin.id})[0])||null;
+  if(me&&!window.__serverAdmin)window.__serverAdmin=me;
+  var owner=me&&me.main;
+  var nameEl=$("#admProfileName"),roleEl=$("#admProfileRole");
+  if(nameEl&&me)nameEl.textContent=(me.name+" · "+me.adminId).toUpperCase();
+  if(roleEl&&me)roleEl.textContent=me.main?"👑 OWNER ADMIN":"🛡️ ADMIN";
+  var who=$("#adminWho");
+  if(who&&me)who.textContent=(me.main?"👑 ":"🛡️ ")+(me.name+" · "+me.adminId).toUpperCase();
+  var sub=$("#adminHeadSub");
+  if(sub)sub.textContent="PGA ESPORTS · SERVER ADMIN · "+admins.length+"/4 ADMINS";
+  var sa=$("#admStatAdmins");if(sa)sa.textContent=admins.length+"/4";
+  var sm=$("#admStatMatches");if(sm)sm.textContent=(typeof matches!=="undefined"&&matches)?matches.length:0;
+  var sp=$("#admStatPlayers");if(sp)sp.textContent=(typeof users!=="undefined"&&users)?users.length:0;
+  var createBox=$("#admCreateBox"),locked=$("#admCreateLocked");
+  if(createBox)createBox.classList.toggle("hidden",!owner||admins.length>=4);
+  if(locked){
+    locked.classList.toggle("hidden",!!owner&&admins.length<4);
+    if(owner&&admins.length>=4)
+      locked.textContent="✅ 4 admin pure ho gaye (Owner + 3). 5th admin nahi banega — pehle ek ko hatao.";
+    else if(!owner)
+      locked.textContent="🔒 Admin banana/hatana sirf Owner ke liye hai. Tum apna password neeche se badal sakte ho.";
+  }
+  var list=$("#admList");if(!list)return;
+  list.innerHTML=admins.map(function(a){
+    var isMe=me&&a.adminId===me.adminId;
+    return '<div class="admin-row"><img class="a-ava" src="eagle.jpg" alt="">'+
+      '<div class="a-info"><div class="a-name">'+esc(a.name)+' <span style="color:var(--gold);font-size:13px">'+esc(a.adminId)+'</span>'+
+      (isMe?' <span style="color:var(--green);font-size:12px">● YOU</span>':"")+'</div>'+
+      '<div class="a-meta">'+(a.main?"👑 Owner — sab control, admin bana/hata sakta hai"
+        :"🛡️ Admin — matches, bookings, accounts sambhal sakta hai")+
+      (a.createdAt?"<br>🗓️ Banaya: "+esc(fmtTime(a.createdAt)):"")+
+      (a.lastLoginAt?"<br>🕐 Last login: "+esc(fmtTime(a.lastLoginAt)):"")+'</div></div>'+
+      (!a.main&&owner
+        ?'<button class="btn btn-red btn-sm" data-del-server-admin="'+esc(a.adminId)+'" type="button">🗑 Remove</button>'
+        :'<span class="badge">'+(a.main?"👑 OWNER":"🛡️ ADMIN")+'</span>')+
+      '</div>';
+  }).join("")||'<p style="color:var(--muted);font-weight:700">Admin list server se aa rahi hai…</p>';
+};
+/* purana local render bhi server wala hi chalaye */
+window.renderAdminProfile=window.renderServerAdminProfile;
+document.addEventListener("click",function(e){
+  var t=e.target;if(!t)return;
+  if(t.id==="newAdminBtn"&&adminUnlocked){
+    e.stopPropagation();e.preventDefault();
+    var err=$("#admCreateErr"),ok=$("#admCreateOk");err.textContent="";ok.textContent="";
+    var adminId=($("#newAdminId")||{}).value?$("#newAdminId").value.trim():"";
+    var name=$("#newAdminName").value.trim(),pass=$("#newAdminPin").value;
+    if(!adminId){err.textContent="⚠️ Naye admin ki Admin ID likho (jaise PGA-ADMIN-02).";return}
+    if(name.length<2){err.textContent="⚠️ Naye admin ka naam likho.";return}
+    if(pass.length<6){err.textContent="⚠️ Password kam se kam 6 character ka rakho.";return}
+    api("/api/admin/create","POST",{adminId:adminId,name:name,password:pass},true)
+    .then(function(r){
+      ok.textContent="✅ Admin ban gaya: "+r.admin.name+" · ID "+r.admin.adminId+
+        " ("+r.count+"/4). Ab woh isi ID + password se login karega, panel khul jayega.";
+      $("#newAdminId").value="";$("#newAdminName").value="";$("#newAdminPin").value="";
+      return window.__pgaAdminSync();
+    }).catch(function(er){err.textContent="⚠️ "+er.message});
+    return;
+  }
+  var del=t.closest?t.closest("[data-del-server-admin]"):null;
+  if(del&&adminUnlocked){
+    e.stopPropagation();e.preventDefault();
+    if(!del.dataset.armed){del.dataset.armed="1";del.textContent="⚠️ Sure? Tap again";
+      setTimeout(function(){del.dataset.armed="";del.textContent="🗑 Remove"},3500);return}
+    api("/api/admin/delete","POST",{adminId:del.dataset.delServerAdmin},true)
+    .then(function(r){
+      toast("🗑 Admin removed: "+r.removed.adminId+" — uska login band ho gaya ("+r.count+"/4)");
+      return window.__pgaAdminSync();
+    }).catch(function(er){toast("⚠️ "+er.message)});
+    return;
+  }
+  if(t.id==="pinChangeBtn"&&adminUnlocked){
+    e.stopPropagation();e.preventDefault();
+    var err2=$("#pinChangeErr"),ok2=$("#pinChangeOk");err2.textContent="";ok2.textContent="";
+    var cur=$("#curPin").value,next=$("#newPin").value;
+    if(!cur){err2.textContent="⚠️ Current password dalo.";return}
+    if(next.length<6){err2.textContent="⚠️ Naya password kam se kam 6 character ka rakho.";return}
+    api("/api/admin/change-password","POST",{currentPassword:cur,newPassword:next},true)
+    .then(function(){
+      $("#curPin").value="";$("#newPin").value="";
+      ok2.textContent="✅ Password badal gaya! Agli baar naye password se login hoga. Is device par login bana rahega.";
+    }).catch(function(er){err2.textContent="⚠️ "+er.message});
+    return;
+  }
+},true);
+/* QR preview (edit match) */
+document.addEventListener("change",function(e){
+  if(e.target&&e.target.id==="adQr"){
+    window.__qrFileData(e.target).then(function(qr){
+      window.__adQrData=qr;
+      var pv=$("#adQrPreview");
+      if(pv)pv.innerHTML=qr?'<img src="'+qr+'" alt="Room QR" style="width:150px;height:150px;object-fit:contain;border-radius:12px;background:#fff;padding:6px"><div style="color:var(--green);font-weight:800;margin-top:6px">✅ QR ready — OK dabane par save hoga, booked ko Room ID ke bagal me dikhega</div>':"";
+    }).catch(function(er){toast("⚠️ "+er.message)});
+  }
+},true);
+/* Room box me QR + chaaro bande note (sirf booked + unlock ke baad) */
+var __origRoomHTML=(typeof roomHTML==="function")?roomHTML:null;
+window.roomHTML=function(m){
+  m=m||settings;
+  var html=__origRoomHTML?__origRoomHTML(m):"";
+  var mine=(typeof myBooking==="function")?myBooking(m):null;
+  var note='<p style="color:var(--gold);font-weight:800;margin:10px 0 0;font-size:14.5px;text-align:center">👥 Note: Chaaro bande group me rehkar join karo — bina chaaro ke join nahi hoga, ye esports tournament hai, normal custom nahi hai.</p>';
+  if(mine&&typeof roomUnlocked==="function"&&roomUnlocked(m)&&(m.roomId||m.roomQr)){
+    if(m.roomQr&&html.indexOf("room-qr-img")<0){
+      var qrBox='<div class="roombox" style="margin-top:12px;text-align:center"><div class="rlabel">📷 ROOM QR CODE</div>'+
+        '<img class="room-qr-img" src="'+m.roomQr+'" alt="Custom room QR code" style="width:min(240px,80vw);height:auto;object-fit:contain;border-radius:14px;background:#fff;padding:8px;margin-top:8px">'+
+        '<p style="color:var(--muted);font-weight:700;margin:8px 0 0">QR scan karke seedha custom room join karo — sirf booked team ke liye hai, share mat karo.</p></div>';
+      html=html.replace(/<p style="color:#ff8296/,qrBox+'<p style="color:#ff8296');
+      if(html.indexOf("room-qr-img")<0)html+=qrBox;
+    }
+    if(html.indexOf("Chaaro bande group")<0)html+=note;
+  }
+  return html;
+};
+/* ===== SUPPORT UID CONNECT: player message -> admin board, admin reply -> player chat ===== */
+(function(){
+  var bar=document.querySelector(".proof-bar");
+  if(bar&&!document.getElementById("supportAdminBtn")){
+    var b=document.createElement("button");
+    b.id="supportAdminBtn";b.type="button";b.className="btn btn-cyan btn-sm";
+    b.style.cssText="width:100%;margin-top:8px;min-height:44px";
+    b.textContent="💬 ADMIN KO MESSAGE BHEJO (UID se connect)";
+    bar.appendChild(b);
+    var hint=document.createElement("div");
+    hint.className="proof-warn";
+    hint.textContent="Upar chat box me apna message likho, fir ye button dabao — message tumhare UID ke saath admin board par jayega, admin ka jawab isi chat me aayega.";
+    bar.appendChild(hint);
+  }
+  document.addEventListener("click",function(e){
+    if(!e.target||e.target.id!=="supportAdminBtn")return;
+    var txt=($("#chatText")||{}).value?$("#chatText").value.trim():"";
+    if(!txt){toast("⚠️ Pehle chat box me message likho");return}
+    if(!tok()){addMsg("⚠️ Admin ko message bhejne ke liye pehle login karo, taaki message tumhare UID se connect ho.","bot");return}
+    $("#chatText").value="";
+    addMsg(txt,"me");
+    api("/api/support","POST",{message:txt}).then(function(r){
+      addMsg("✅ Message admin board par pahunch gaya (UID "+r.uid+"). Admin ka jawab yahi chat me aayega, thoda wait karo 🦅","bot");
+    }).catch(function(er){addMsg("⚠️ Message nahi gaya: "+er.message,"bot")});
+  },true);
+  var seenKey="pga_support_replies_seen";
+  function pollReplies(){
+    if(!tok())return;
+    api("/api/support/mine").then(function(r){
+      var seen={};try{seen=JSON.parse(localStorage.getItem(seenKey)||"{}")}catch(e){}
+      var changed=false;
+      (r.tickets||[]).slice().reverse().forEach(function(t){
+        if(t.adminReply&&seen[t.id]!==t.adminReply){
+          var first=Object.keys(seen).length===0&&!localStorage.getItem(seenKey);
+          seen[t.id]=t.adminReply;changed=true;
+          if(!first){
+            if(typeof addMsg==="function")
+              addMsg("👑 Admin reply (UID "+t.uid+"):\n"+t.adminReply,"bot");
+            toast("💬 Admin ka reply aaya — AI chat kholo");
+          }
+        }
+      });
+      if(changed||!localStorage.getItem(seenKey))
+        localStorage.setItem(seenKey,JSON.stringify(seen));
+    }).catch(function(){});
+  }
+  setInterval(pollReplies,8000);setTimeout(pollReplies,2500);
+  window.__pgaSupportPoll=pollReplies;
+})();
+/* Admin board: support tickets UID ke saath + reply */
+window.renderSupportBoard=function(){
+  var panel=document.querySelector('[data-panel="accounts"]');if(!panel)return;
+  var box=document.getElementById("supportBoardBox");
+  if(!box){
+    box=document.createElement("div");box.className="admin-box goldbox";box.id="supportBoardBox";
+    panel.appendChild(box);
+  }
+  var tickets=window.__serverTickets||[];
+  box.innerHTML='<h3>💬 SUPPORT BOARD — UID SE CONNECTED</h3>'+
+   '<p style="color:var(--muted);font-weight:700;margin:0 0 10px">Player ka message uske UID ke saath yahan aata hai. Reply karoge to jawab seedha usi bande ki AI chat me jayega.</p>'+
+   (tickets.length?tickets.map(function(t){
+     return '<div class="complaint-row"><div style="font-weight:900">🆔 UID '+esc(t.uid||"—")+
+       (t.ign?' · '+esc(t.ign):"")+' <span style="color:var(--muted);font-size:12.5px">'+
+       esc(t.createdAt?fmtTime(t.createdAt):"")+'</span></div>'+
+       '<p style="margin:6px 0;font-weight:700">'+esc(t.message||t.msg||"")+'</p>'+
+       (t.adminReply?'<p style="margin:6px 0;color:var(--green);font-weight:800">👑 Tumhara reply: '+esc(t.adminReply)+'</p>':"")+
+       '<div style="display:flex;gap:8px;margin-top:8px"><input data-support-reply="'+t.id+'" placeholder="Reply likho…" style="flex:1">'+
+       '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div></div>';
+   }).join(""):'<p style="color:var(--muted);font-weight:700">Abhi koi support message nahi aaya.</p>');
+};
+document.addEventListener("click",function(e){
+  var btn=e.target&&e.target.closest?e.target.closest("[data-support-send]"):null;
+  if(!btn||!adminUnlocked)return;
+  e.stopPropagation();e.preventDefault();
+  var id=btn.dataset.supportSend;
+  var inp=document.querySelector('[data-support-reply="'+id+'"]');
+  var reply=inp?inp.value.trim():"";
+  if(!reply){toast("⚠️ Reply likho");return}
+  api("/api/admin/tickets/reply","POST",{id:parseInt(id,10),reply:reply},true)
+  .then(function(r){
+    toast("💬 Reply bhej diya — UID "+(r.uid||"")+" ki chat me pahunch jayega");
+    return window.__pgaAdminSync();
+  }).catch(function(er){toast("⚠️ "+er.message)});
+},true);
+/* page khulte hi admin token validate (device login persist) */
+if(atok()){
+  api("/api/admin/me","GET",null,true).then(function(r){
+    setServerAdmin(r.admin);
+  }).catch(function(){localStorage.removeItem("pga_admin_token")});
+}
+
 /* Admin Settings: permanent DB status + Backup/Restore (data kabhi gayab na ho) */
 (function(){
   var panel=document.querySelector('[data-panel="settings"]');if(!panel)return;
