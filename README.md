@@ -31,7 +31,14 @@ Ek link milega, sab bande wahi se signup/booking karenge, data server par save h
 
 ## Sach wali baatein (zaroor padho)
 - **Free hosting so jati hai:** Render free par 15 minute koi na aaye to site so jati hai, pehla banda aane par 30-60 second me jaagti hai. 24 ghante bina soye chahiye to paid plan lagega.
-- **Free database reset ho sakta hai:** Free plan me disk permanent nahi hoti, redeploy/restart par SQLite data ud sakta hai. Asli launch se pehle ya to Render paid disk lo, ya free Postgres database (Neon/Supabase) jodo — uske liye code me chhota change lagega, Strider ko bolo kar dega.
+- **Data permanent karna (FREE, card nahi lagta):** Render free disk redeploy par ud jati hai, isliye code me free **Turso** database support lag gaya hai. Ek baar setup kar do, fir har update me account/login/admin/ban history safe rahegi, login banda seedha profile khulega bina password:
+  1. turso.tech par free account banao (GitHub/Google login).
+  2. "Create Database" → naam `pga-esports` → ban jayega.
+  3. Database page se **URL** (`libsql://...`) copy karo aur **Create Token** se token banao.
+  4. Render dashboard → pga-esports service → Environment → do env vars dalo: `TURSO_DATABASE_URL` = wo URL, `TURSO_AUTH_TOKEN` = wo token. Save karte hi redeploy hoga.
+  5. Website kholo → admin panel → Settings → "DATA SAFETY" box me **✅ Permanent database ON** dikhna chahiye.
+  - ⚠️ Order dhyan se: pehle ye naya code upload/deploy karo, admin Settings se **Backup Download** kar lo, fir Turso env dalo. Agar redeploy ke baad purane account na dikhe to wahi backup file **Backup Restore** se dal do — sab wapas aa jayega aur permanent DB me chala jayega.
+  - Banned banda login karega to "account exist nahi" nahi, **🚫 ACCOUNT BANNED + reason + kitne din bache** dikhega.
 - Gmail par asli OTP email abhi nahi jata; Recovery Code + admin approval chalta hai. Email service jodne par Gmail code live hoga.
 - Apna domain (jaise pgaesports.com) baad me Render Settings → Custom Domain se jud jayega, domain kharidna padega.
 

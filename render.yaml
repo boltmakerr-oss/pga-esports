@@ -10,3 +10,9 @@ services:
         value: "22"
       - key: DB_PATH
         value: /tmp/pga.db
+      # FREE permanent database (Turso) — Render dashboard me ye dono
+      # secret env vars set karo, value yahan mat likho:
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false

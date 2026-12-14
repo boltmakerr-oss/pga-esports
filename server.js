@@ -1,5 +1,10 @@
 // PGA ESPORTS — zero-dependency Node server (Node 22+)
-// DB: node:sqlite file (DB_PATH env). See README for Postgres shift.
+// DB: local SQLite mirror + optional FREE permanent Turso (libSQL) sync.
+// Render free disk redeploy par ud jati hai, isliye TURSO_DATABASE_URL +
+// TURSO_AUTH_TOKEN set hote hi har write Turso par journal hota hai aur
+// startup par wahi data wapas restore hota hai — account/login/admin/ban
+// history update ke baad bhi gayab nahi hoti. Bina Turso ke purana local
+// mode chalta hai + admin Backup/Restore buttons se manual migration.
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),zlib=require('zlib');
 const {DatabaseSync}=require('node:sqlite');
 const PORT=process.env.PORT||3000;
@@ -28,6 +33,107 @@ try{const sql=(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND 
  INSERT INTO bookings_new SELECT id,slot,team,captain_id,players,created,rank,mode,COALESCE(match_id,'m-default') FROM bookings;
  DROP TABLE bookings;ALTER TABLE bookings_new RENAME TO bookings;`)}}catch(e){console.error('booking migration',e)}
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot);CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id);');
+/* ---------- FREE permanent DB: Turso (libSQL) mirror + journal ---------- */
+const TABLES=['accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs'];
+const ID_TABLES=new Set(['accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs']);
+const TURSO_URL=(process.env.TURSO_DATABASE_URL||(/^libsql:/.test(process.env.DATABASE_URL||'')?process.env.DATABASE_URL:'')).replace(/^libsql:\/\//,'https://').replace(/\/$/,'');
+const TURSO_TOKEN=process.env.TURSO_AUTH_TOKEN||process.env.DATABASE_AUTH_TOKEN||'';
+const TURSO_ON=!!(TURSO_URL&&TURSO_TOKEN);
+const TURSO_SCHEMA=[
+`CREATE TABLE IF NOT EXISTS accounts(id INTEGER PRIMARY KEY,uid TEXT UNIQUE,gmail TEXT UNIQUE,name TEXT,real_name TEXT,pass TEXT,recovery TEXT,status TEXT DEFAULT 'active',xp INTEGER DEFAULT 0,matches INTEGER DEFAULT 0,created TEXT,edited_at TEXT,ban_type TEXT,ban_until TEXT,last_login TEXT,ban_reason TEXT,ban_proof TEXT,ban_at TEXT,warning_text TEXT,warning_at TEXT,warning_until TEXT)`,
+`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account_id INTEGER,created TEXT)`,
+`CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY,admin_id TEXT UNIQUE,pass TEXT,main INTEGER DEFAULT 0,created TEXT)`,
+`CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY,admin_id INTEGER,created TEXT)`,
+`CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY,slot INTEGER,team TEXT,captain_id INTEGER,players TEXT,created TEXT,rank TEXT,mode TEXT,match_id TEXT)`,
+`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)`,
+`CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,account_id INTEGER,msg TEXT,proof TEXT,status TEXT DEFAULT 'open',created TEXT)`,
+`CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY,title TEXT,detail TEXT,created TEXT)`,
+`CREATE TABLE IF NOT EXISTS reset_requests(id INTEGER PRIMARY KEY,uid TEXT,gmail TEXT,note TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
+`CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,folder TEXT,title TEXT,url TEXT,note TEXT,created TEXT)`,
+`CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot INTEGER,team TEXT,created TEXT)`,
+`CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
+`CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT)`,
+`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
+`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id)`];
+const encVal=v=>v==null?{type:'null'}:typeof v==='number'?(Number.isInteger(v)?{type:'integer',value:String(v)}:{type:'float',value:v}):typeof v==='bigint'?{type:'integer',value:String(v)}:{type:'text',value:String(v)};
+const decVal=v=>!v||v.type==='null'?null:v.type==='integer'||v.type==='float'?Number(v.value):v.value;
+async function tursoExec(stmts){
+ const requests=stmts.map(s=>({type:'execute',stmt:{sql:s.sql,args:(s.args||[]).map(encVal)}}));
+ requests.push({type:'close'});
+ const r=await fetch(TURSO_URL+'/v2/pipeline',{method:'POST',headers:{'Authorization':'Bearer '+TURSO_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({requests})});
+ if(!r.ok)throw new Error('Turso HTTP '+r.status+' '+(await r.text()).slice(0,200));
+ const j=await r.json();const out=[];
+ for(const res of (j.results||[])){
+   if(res.type==='error'){out.push({error:res.error&&res.error.message||'turso error'});continue}
+   const result=res.response&&res.response.result;if(!result){out.push({});continue}
+   const cols=(result.cols||[]).map(c=>c.name);
+   out.push({rows:(result.rows||[]).map(row=>Object.fromEntries(cols.map((c,i)=>[c,decVal(row[i])]))),
+     affected:result.affected_row_count,lastId:result.last_insert_rowid});}
+ return out;}
+let journal=[],journalOn=false,flushing=false,flushTimer=null;
+function queueJournal(sql,args,result){
+ if(!TURSO_ON||!journalOn)return;
+ let s=sql.trim(),a=args.slice();
+ const m=s.match(/^INSERT INTO (\w+)\s*\(([^)]*)\)\s*VALUES/i);
+ if(m&&ID_TABLES.has(m[1])&&!/(^|,)\s*id\s*(,|$)/.test(m[2])&&result&&Number(result.lastInsertRowid)>0){
+   s=s.replace(/^INSERT INTO (\w+)\s*\(/i,'INSERT INTO $1(id,').replace(/VALUES\s*\(/i,'VALUES(?,' );
+   a=[Number(result.lastInsertRowid),...a];}
+ if(/^INSERT INTO/i.test(s)&&!/ON CONFLICT/i.test(s))s=s.replace(/^INSERT INTO/i,'INSERT OR IGNORE INTO');
+ journal.push({sql:s,args:a});
+ clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),250);}
+async function flushJournal(){
+ if(flushing||!journal.length)return;flushing=true;
+ const batch=journal;journal=[];
+ try{const out=await tursoExec(batch);
+   out.forEach((o,i)=>{if(o.error)console.error('Turso journal drop:',o.error,batch[i].sql.slice(0,90))});}
+ catch(e){console.error('Turso journal retry:',e.message);journal=batch.concat(journal);
+   clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),5000);}
+ flushing=false;
+ if(journal.length){clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),250);}}
+const rawPrepare=db.prepare.bind(db);
+db.prepare=sql=>{const st=rawPrepare(sql);
+ if(/^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/i.test(sql)){
+   const run=st.run.bind(st);
+   st.run=(...args)=>{const r=run(...args);queueJournal(sql,args,r);return r};  }
+ return st;};
+function localSnapshot(){const tables={};for(const t of TABLES)tables[t]=rawPrepare('SELECT * FROM '+t).all();return tables}
+function applySnapshotLocal(tables){
+ db.exec('BEGIN');
+ try{for(const t of [...TABLES].reverse())db.exec('DELETE FROM '+t);
+  for(const t of TABLES){for(const row of (tables[t]||[])){
+    const cols=Object.keys(row);if(!cols.length)continue;
+    rawPrepare('INSERT OR IGNORE INTO '+t+'('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')')
+      .run(...cols.map(c=>row[c]));}}
+  db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e}}
+async function pushSnapshotToTurso(tables){
+ const stmts=[];
+ for(const t of [...TABLES].reverse())stmts.push({sql:'DELETE FROM '+t});
+ for(const t of TABLES)for(const row of (tables[t]||[])){
+   const cols=Object.keys(row);if(!cols.length)continue;
+   stmts.push({sql:'INSERT OR IGNORE INTO '+t+'('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')',args:cols.map(c=>row[c])});}
+ for(let i=0;i<stmts.length;i+=100)await tursoExec(stmts.slice(i,i+100));}
+async function initDb(){
+ if(TURSO_ON){
+  try{
+   await tursoExec(TURSO_SCHEMA.map(sql=>({sql})));
+   const counts=await tursoExec(TABLES.map(t=>({sql:'SELECT COUNT(*) c FROM '+t})));
+   const remoteTotal=counts.reduce((s,o)=>s+((o.rows&&o.rows[0]&&o.rows[0].c)||0),0);
+   const local=localSnapshot();
+   const localTotal=TABLES.reduce((s,t)=>s+local[t].length,0);
+   if(remoteTotal>0){
+     const got=await tursoExec(TABLES.map(t=>({sql:'SELECT * FROM '+t})));
+     const tables={};TABLES.forEach((t,i)=>tables[t]=(got[i]&&got[i].rows)||[]);
+     applySnapshotLocal(tables);
+     console.log('Turso restore done:',TABLES.map(t=>t+'='+tables[t].length).join(' '));
+   }else if(localTotal>0){
+     await pushSnapshotToTurso(local);
+     console.log('Turso first sync: local data permanent DB me chala gaya ('+localTotal+' rows)');
+   }else console.log('Turso connected: fresh permanent DB ready');
+  }catch(e){console.error('Turso init fail, local DB se chal raha hai:',e.message)}
+ }else console.log('TURSO env nahi hai: local SQLite mode (redeploy par data ud sakta hai)');
+ journalOn=true;
+ seedMatch();
+}
 const MODES={solo:{slots:48,perSlot:1,label:'SOLO'},duo:{slots:24,perSlot:2,label:'DUO'},squad:{slots:12,perSlot:4,label:'SQUAD'}};
 const getMode=()=>MODES[getSet('mode')]||MODES.squad;
 const getModeKey=()=>MODES[getSet('mode')]?getSet('mode'):'squad';
@@ -57,7 +163,7 @@ function seedMatch(){if(db.prepare('SELECT COUNT(*) c FROM matches').get().c)ret
  db.prepare('INSERT INTO matches(id,name,type,mode,map,match_time,room_id,room_pass,entry_price,prize_pool,opts,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
  .run('m-default','FREE MATCH','free',MODES[getSet('mode')]?getSet('mode'):'squad',getSet('map','Bermuda'),getSet('booking_open')==='1'?getSet('match_time')||null:null,getSet('room_id'),getSet('room_password'),parseInt(getSet('entry_price','0'))||0,parseInt(getSet('prize_pool','0'))||0,JSON.stringify(opts),now());
  db.prepare("UPDATE bookings SET match_id='m-default' WHERE match_id IS NULL OR match_id=''").run();}
-seedMatch();
+/* seedMatch() initDb() me restore ke baad chalta hai */
 const getMatch=id=>id?db.prepare('SELECT * FROM matches WHERE id=?').get(String(id)):db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_time IS NULL THEN 1 ELSE 0 END,match_time,created').get();
 const allMatches=()=>db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_time IS NULL THEN 1 ELSE 0 END,match_time,created').all();
 function isBooked(m,a){if(!m||!a)return null;let bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);
@@ -105,8 +211,10 @@ const server=http.createServer(async(req,res)=>{
    if(!uid||!gmail||!name||!password)return send(res,400,{error:'UID, Gmail, name and password are required'});
    if(age16===false)return send(res,400,{error:'Please confirm you are 16+'});
    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(gmail)))return send(res,400,{error:'Enter a valid Gmail address'});
-   if(db.prepare('SELECT id FROM accounts WHERE uid=?').get(String(uid)))return send(res,409,{error:'This UID is already registered. Please log in.'});
-   if(db.prepare('SELECT id FROM accounts WHERE gmail=?').get(String(gmail).toLowerCase()))return send(res,409,{error:'This Gmail is already registered. Please log in.'});
+   const dupUid=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(uid)));
+   if(dupUid)return send(res,409,{error:dupUid.status!=='active'?'🚫 This account is BANNED — naya account nahi banega. Login karke ban reason + timer dekho.':'This UID is already registered. Please log in.',account:dupUid.status!=='active'?pub(dupUid):undefined});
+   const dupGmail=expireBan(db.prepare('SELECT * FROM accounts WHERE gmail=?').get(String(gmail).toLowerCase()));
+   if(dupGmail)return send(res,409,{error:dupGmail.status!=='active'?'🚫 This account is BANNED — naya account nahi banega. Login karke ban reason + timer dekho.':'This Gmail is already registered. Please log in.',account:dupGmail.status!=='active'?pub(dupGmail):undefined});
    const recovery='PGA-'+crypto.randomBytes(4).toString('hex').toUpperCase();
    const r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created) VALUES(?,?,?,?,?,?,?)').run(String(uid),String(gmail).toLowerCase(),name,realName||'',hash(password),hash(recovery),now());
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('New player registered: '+name+' (UID '+uid+')',now());
@@ -118,7 +226,15 @@ const server=http.createServer(async(req,res)=>{
    let a=db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=?').get(idf,idf.toLowerCase());
    if(!a||!verify(b.password||'',a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong UID/Gmail or password'})}
    if(a.ban_type==='temp'&&a.ban_until&&new Date(a.ban_until)<new Date()){db.prepare("UPDATE accounts SET status='active',ban_type=NULL,ban_until=NULL WHERE id=?").run(a.id);a=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id)}
-   a=expireBan(a);if(a.status!=='active')return send(res,403,{error:a.ban_type==='perm'?'This account is PERMANENTLY BANNED.':a.ban_type==='freeze'?'This account is FROZEN by admin.':'Account is banned until '+(a.ban_until||''),account:pub(a)});
+   a=expireBan(a);if(a.status!=='active'){
+     const reason=a.ban_reason||'Rules todne par admin ne ban kiya hai.';
+     let msg;
+     if(a.ban_type==='perm')msg='🚫 ACCOUNT PERMANENTLY BANNED. Reason: '+reason+' Ye account nahi khulega.';
+     else if(a.ban_type==='freeze')msg='🚫 ACCOUNT FROZEN by admin. Reason: '+reason;
+     else{const ms=a.ban_until?new Date(a.ban_until).getTime()-Date.now():0;
+       const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),mn=Math.floor(ms%3600000/60000);
+       msg='🚫 ACCOUNT BANNED. Reason: '+reason+' ⏳ Ban khatm hone me '+d+' din '+h+' ghante '+mn+' minute bache hain ('+new Date(a.ban_until).toLocaleString('en-IN')+' tak).';}
+     return send(res,403,{error:msg,banned:true,account:pub(a)});}
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,a.id,now());
    return send(res,200,{token:t,account:pub(a)});
@@ -322,7 +438,20 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/clips'&&req.method==='POST'){if(!['edit','drop'].includes(b.folder)||!b.title)return send(res,400,{error:'Choose folder and title'});db.prepare('INSERT INTO clips(folder,title,url,note,created) VALUES(?,?,?,?,?)').run(b.folder,b.title,b.url||'',b.note||'',now());return send(res,200,{ok:true})}
    if(p==='/api/admin/clips/delete'&&req.method==='POST'){db.prepare('DELETE FROM clips WHERE id=?').run(b.id);return send(res,200,{ok:true})}
    if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id').all(since)})}
-   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c});
+   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c,db:{persistent:TURSO_ON,mode:TURSO_ON?'turso-permanent':'local-temporary'}});
+   if(p==='/api/admin/backup'&&req.method==='GET'){
+     return send(res,200,{app:'pga-esports',version:1,exportedAt:now(),persistent:TURSO_ON,tables:localSnapshot()});}
+   if(p==='/api/admin/restore'&&req.method==='POST'){
+     const tables=b.tables||b;
+     if(!tables||typeof tables!=='object'||!Array.isArray(tables.accounts))return send(res,400,{error:'Ye sahi PGA backup file nahi hai'});
+     const clean={};for(const t of TABLES)clean[t]=Array.isArray(tables[t])?tables[t]:[];
+     journalOn=false;
+     try{applySnapshotLocal(clean);
+       if(TURSO_ON)await pushSnapshotToTurso(clean);
+     }finally{journalOn=true}
+     seedMatch();
+     const counts={};for(const t of TABLES)counts[t]=clean[t].length;
+     return send(res,200,{ok:true,restored:counts,persistent:TURSO_ON});}
   }
   return send(res,404,{error:'Not found'});
  }
@@ -351,4 +480,8 @@ const server=http.createServer(async(req,res)=>{
  else fs.createReadStream(fp).pipe(res);
  }catch(e){console.error(e);send(res,500,{error:'Server error'})}
 });
-server.listen(PORT,()=>console.log('PGA ESPORTS running on port '+PORT));
+initDb().catch(e=>console.error('initDb',e)).finally(()=>{
+ server.listen(PORT,()=>console.log('PGA ESPORTS running on port '+PORT+(TURSO_ON?' (permanent Turso DB ON)':' (local DB)')));});
+for(const sig of['SIGTERM','SIGINT'])process.on(sig,async()=>{
+ try{await flushJournal()}catch(e){}
+ process.exit(0);});

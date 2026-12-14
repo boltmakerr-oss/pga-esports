@@ -2254,7 +2254,7 @@ document.addEventListener("keydown",function onceKey(){
   var voice=$("#welcomeAudio");voice.volume=1;
   var played=false;
   function tryVoice(){if(played)return;voice.play().then(function(){played=true}).catch(function(){})}
-  var returning=!!(me()&&!banInfo(me())); /* if logged in, short splash, straight to interface */
+  var returning=!!((me()&&!banInfo(me()))||localStorage.getItem("pga_api_token")); /* login banda: update ke baad bhi seedha profile, password nahi */
   var bar=$("#splashBar");
   if(bar)bar.style.animationDuration=returning?".9s":"2.8s";
   if(!returning)tryVoice();
@@ -6144,7 +6144,7 @@ function api(path,method,data,admin){
     "Authorization":"Bearer "+(admin?atok():tok())},
     body:data?JSON.stringify(data):undefined}).then(function(r){
     return r.json().catch(function(){return{}}).then(function(j){
-      if(!r.ok)throw new Error(j.error||"Server error");return j})});
+      if(!r.ok){var e=new Error(j.error||"Server error");e.data=j;e.status=r.status;throw e}return j})});
 }
 
 var __origProofHTML=(typeof proofHTML==="function")?proofHTML:null;
@@ -6298,7 +6298,12 @@ cap("loginForm",function(){
   api("/api/login","POST",{uid:idf,password:$("#liPass").value}).then(function(r){
     localStorage.setItem("pga_api_token",r.token);var u=setMe(r.account);
     toast("🔥 Welcome back, "+u.ign+"!");enterApp();window.__pgaSync();
-  }).catch(function(e){err.textContent="⚠️ "+e.message});
+  }).catch(function(e){
+    err.textContent="🚫 "+e.message;
+    if(e.data&&e.data.account&&e.data.account.ban){
+      var bu=mapUser(e.data.account);
+      if(window.showBanScreen)showBanScreen(bu);
+    }});
 });
 cap("forgotForm",function(){
   var err=$("#fgErr"),ok=$("#fgOk");err.textContent="";ok.textContent="";
@@ -6545,7 +6550,62 @@ setInterval(function(){window.__pgaNotifSync()},8000);
 setTimeout(function(){window.__pgaNotifSync()},1200);
 setTimeout(function(){window.__pgaSync()},300);
 setInterval(function(){window.__pgaSync()},20000);
+/* Admin Settings: permanent DB status + Backup/Restore (data kabhi gayab na ho) */
+(function(){
+  var panel=document.querySelector('[data-panel="settings"]');if(!panel)return;
+  var box=document.createElement("div");box.className="admin-box";
+  box.innerHTML='<h3>💾 DATA SAFETY — ACCOUNT / LOGIN / BAN HISTORY</h3>'+
+   '<p id="dbStatus" style="color:var(--muted);font-weight:700;margin:0 0 10px">Database status check ho raha hai…</p>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+   '<button class="btn btn-cyan btn-sm" id="dbBackupBtn" type="button">⬇️ Backup Download</button>'+
+   '<button class="btn btn-ghost btn-sm" id="dbRestoreBtn" type="button">⬆️ Backup Restore</button>'+
+   '<input type="file" id="dbRestoreFile" accept=".json,application/json" style="display:none"></div>'+
+   '<p style="color:var(--muted);font-weight:700;margin:10px 0 0">Update se pehle backup download kar lo. Permanent DB ON hone ke baad har update me account, login, admin aur ban history apne aap safe rahegi.</p>';
+  panel.appendChild(box);
+  function status(){
+    if(!atok())return;
+    api("/api/admin/stats","GET",null,true).then(function(s){
+      var el=document.getElementById("dbStatus");if(!el)return;
+      el.innerHTML=s.db&&s.db.persistent
+        ?"✅ <b style='color:#2ee66b'>Permanent database ON hai</b> — update/redeploy ke baad bhi sab data safe rahega."
+        :"⚠️ <b style='color:#ffcf4d'>Permanent database abhi ON nahi hai</b> — free Turso database jodna baki hai, tab tak har update se pehle backup lo.";
+    }).catch(function(){});
+  }
+  setInterval(status,15000);setTimeout(status,1500);
+  document.addEventListener("click",function(e){
+    if(e.target.id==="dbBackupBtn"){
+      api("/api/admin/backup","GET",null,true).then(function(b){
+        var blob=new Blob([JSON.stringify(b)],{type:"application/json"});
+        var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+        a.download="pga-esports-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();
+        setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+        toast("💾 Backup download ho gaya — safe jagah rakho");
+      }).catch(function(er){toast("⚠️ Backup nahi hua: "+er.message)});
+    }
+    if(e.target.id==="dbRestoreBtn")document.getElementById("dbRestoreFile").click();
+  });
+  document.addEventListener("change",function(e){
+    if(e.target.id!=="dbRestoreFile"||!e.target.files||!e.target.files[0])return;
+    var f=e.target.files[0];e.target.value="";
+    if(!confirm("Backup restore karne se abhi ka data backup wale data se badal jayega. Pakka restore karna hai?"))return;
+    f.text().then(function(txt){
+      return api("/api/admin/restore","POST",JSON.parse(txt),true);
+    }).then(function(r){
+      toast("✅ Restore ho gaya — accounts: "+(r.restored.accounts||0)+", admins: "+(r.restored.admins||0));
+      window.__pgaAdminSync();window.__pgaSync();status();
+    }).catch(function(er){toast("⚠️ Restore nahi hua: "+er.message)});
+  });
+})();
 })();
 </script>
+<style>
+/* Entrance logo bilkul beech center (mobile + PC) */
+#splash{display:flex!important;flex-direction:column;align-items:center!important;justify-content:center!important;text-align:center}
+#splashLogo{display:block;margin:0 auto!important}
+#splashTitle,#splashSub,#splashBarWrap{margin-left:auto!important;margin-right:auto!important}
+#splash .ring{left:50%;top:50%;animation:ringPulseC 2.5s ease-in-out infinite}
+#splash .ring.r2{animation-delay:.5s}
+@keyframes ringPulseC{0%,100%{transform:translate(-50%,-50%) scale(.96);opacity:.65}50%{transform:translate(-50%,-50%) scale(1.03);opacity:1}}
+</style>
 </body>
 </html>
