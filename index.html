@@ -1713,7 +1713,7 @@ body.day .syslog{color:#33415e}
 body.day .empty,body.day .list-count{color:var(--muted)}
 
 /* ---- client notification panel ---- */
-#notifModal{z-index:330}
+#notifModal{display:none!important} /* notification sirf side-slide panel se khulega, bottom sheet kabhi nahi */
 .client-notif{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;
   font-family:inherit;cursor:pointer;border-radius:18px;padding:14px;margin-bottom:11px;
   border:1.5px solid rgba(255,45,80,.45);color:var(--text);
@@ -12911,7 +12911,7 @@ window.__pgaToast=toast;
 /* notifications: bell + chat, 1s poll */
 var lastNotifs=[];
 function openNotifs(){var html=lastNotifs.length?lastNotifs.map(function(n){return '<div class="pga-card"><b style="color:#ffd84d">'+esc(n.title||'PGA ESPORTS')+'</b><div class="pga-red">'+esc(n.text)+'</div><small>'+esc(n.created||'')+'</small></div>'}).join(''):'<div class="pga-card">No notifications yet.</div>';slide('🔔 Notifications',html);if(lastNotifs[0]){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen)}}
-document.addEventListener('click',function(e){var el=e.target.closest('button,a,[role=button]');if(!el||el.id==='bellBtn')return;var t=(el.textContent||'')+(el.getAttribute('aria-label')||'');if(/🔔|notification/i.test(t)&&tok()){e.preventDefault();e.stopPropagation();openNotifs()}},true);
+/* purana notification handler band — ek hi side-slide panel (pga-notif-fix) chalega */
 function pollNotif(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){lastNotifs=j.notifications||[];var fresh=lastNotifs.filter(function(n){return n.id>seen});if(fresh.length&&seen){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA')+': '+n.text);injectChat('👑 Admin: '+n.text)});seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}else if(lastNotifs[0]&&!seen){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}}).catch(function(){})}
 function injectChat(t){var c=document.querySelector('#chatPanel .chat-body,#chatMessages,.chat-messages,.support-thread');if(c){var d=document.createElement('div');d.className='pga-bubble';d.innerHTML='<span class="pga-red">'+esc(t)+'</span>';c.appendChild(d);c.scrollTop=c.scrollHeight}}
 /* instant ban/badge/PGAID via /api/me 1s */
@@ -13011,48 +13011,155 @@ setInterval(function(){
    if(!atok())return toast('🔒 Pehle admin login karo');
    api('/api/admin/broadcast',true,{text:f+', {name}! 🦅 — Team PGA ESPORTS',target:'all'}).then(function(r){toast('🎉 '+f+' gaya — '+r.sent+' ID par naam ke saath')}).catch(function(er){toast(er.message)})});
 },1500);
-/* BELL BADGE + panel: server notifications, title PGA ESPORTS / Admin message, message red */
-var seen=+(localStorage.getItem('pga_notif_seen2')||0),last=[];
+/* ===== EK HI NOTIFICATION PANEL: side se slide, stable, sab ek jagah =====
+   Broadcast (PGA ESPORTS) + Admin message + FREE MATCH + Room IDP + Done —
+   sab isi ek box me. Panel ek baar banta hai, list sirf badalne par repaint
+   hoti hai (1s poll par flicker/scroll-jump nahi). */
+var seen=+(localStorage.getItem('pga_notif_seen2')||0),last=[],lastSig='',panelOpen=false;
+var style=document.createElement('style');
+style.textContent=
+'#pgaNotifWrap{position:fixed;inset:0;z-index:100002;background:rgba(2,4,10,.62);opacity:0;pointer-events:none;transition:opacity .25s}'+
+'#pgaNotifWrap.open{opacity:1;pointer-events:auto}'+
+'#pgaNotifSlide{position:absolute;top:0;right:0;height:100dvh;width:min(430px,94vw);background:linear-gradient(165deg,#16040a,#07142e 58%,#020617);color:#fff;border-left:2px solid rgba(255,45,85,.7);box-shadow:-18px 0 50px rgba(0,0,0,.65),0 0 34px rgba(255,45,85,.35);transform:translateX(105%);transition:transform .32s cubic-bezier(.2,.9,.25,1);display:flex;flex-direction:column}'+
+'#pgaNotifWrap.open #pgaNotifSlide{transform:none}'+
+'#pgaNotifHead{flex:none;display:flex;align-items:center;gap:10px;padding:16px 16px 12px;border-bottom:1px solid rgba(255,45,85,.35)}'+
+'#pgaNotifHead img{width:44px;height:44px;border-radius:12px;object-fit:cover;border:2px solid #ffd84d;box-shadow:0 0 16px rgba(255,216,77,.55)}'+
+'#pgaNotifHead h2{margin:0;font-family:Orbitron;font-size:19px;letter-spacing:1px;text-shadow:0 0 16px #ff2d55}'+
+'#pgaNotifHead p{margin:2px 0 0;font-size:12.5px;font-weight:700;color:#aebadd}'+
+'#pgaNotifClose{margin-left:auto;flex:none;width:42px;height:42px;border-radius:12px;border:1.5px solid #ff2d55;background:#3b0714;color:#fff;font-size:18px;font-weight:900;cursor:pointer}'+
+'#pgaNotifList{flex:1;overflow-y:auto;padding:6px 14px 22px;-webkit-overflow-scrolling:touch}'+
+'.pga-ncard{display:block;width:100%;text-align:left;font-family:inherit;cursor:pointer;background:linear-gradient(160deg,rgba(255,45,85,.16),rgba(13,23,48,.96));border:1.5px solid rgba(255,45,85,.6);border-radius:18px;padding:14px;margin:10px 0;color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.5)}'+
+'.pga-ncard .nt{color:#ffd84d;font-family:Orbitron;font-weight:900;font-size:14.5px;letter-spacing:.4px}'+
+'.pga-ncard .nx{color:#ff8296;font-weight:800;white-space:pre-line;margin:5px 0;line-height:1.45;word-break:break-word}'+
+'.pga-ncard .nx.plain{color:#e8efff}'+
+'.pga-ncard small{color:#93a4c8;font-weight:800}'+
+'.pga-ncard .nnew{float:right;background:#ff1638;color:#fff;font-family:Orbitron;font-size:10px;font-weight:900;letter-spacing:1px;padding:4px 9px;border-radius:99px}';
+document.head.appendChild(style);
 function fmt(d){try{return new Date(d).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return d||''}}
-function paint(){var bd=document.getElementById('bellBadge');if(!bd)return;var n=last.filter(function(x){return x.id>seen}).length;bd.textContent=n;bd.classList.toggle('hidden',n<=0)}
 function titleOf(n){if(n.kind==='admin')return 'Admin message';if(n.kind==='broadcast'||n.kind==='client')return 'PGA ESPORTS';return n.title||'PGA ESPORTS'}
 function merged(serverRows){
- var out=(serverRows||[]).map(function(n){return {id:'srv-'+n.id,srvId:n.id,title:titleOf(n),text:n.text||'',created:n.created,kind:n.kind||''}});
- var serverText=out.map(function(n){return String(n.text).toLowerCase()}).join(' | ');
+ var out=[],keys={};
+ function push(it){
+  var tg=/admin/i.test(it.title||'')?'admin':/pga esports/i.test(it.title||'')?'pga':String(it.title||'').toLowerCase();
+  var key=tg+'|'+String(it.text||'').trim().toLowerCase().slice(0,120);
+  if(!String(it.text||'').trim()||keys[key])return;
+  keys[key]=1;out.push(it);
+ }
+ (serverRows||[]).forEach(function(n){
+  push({id:'srv-'+n.id,title:titleOf(n),text:n.text||'',created:n.created,kind:n.kind||'',
+        unread:n.id>seen,red:n.kind!=='winner'});
+ });
  try{
   var local=(typeof clientNotifications==='function')?clientNotifications():[];
   (local||[]).forEach(function(it){
-   var txt=String(it.text||'').trim();if(!txt)return;
-   /* server par wahi broadcast pehle se hai to duplicate mat dikhao */
-   if(serverText.indexOf(txt.toLowerCase().slice(0,60))>=0)return;
-   out.push({id:it.id,title:it.title||'PGA ESPORTS',text:txt,created:it.displayAt||it.at||Date.now(),kind:'local',unread:it.unread});
+   push({id:it.id,title:it.title||'PGA ESPORTS',text:String(it.text||'').trim(),
+         created:it.displayAt||it.at||Date.now(),kind:'local',unread:!!it.unread,
+         action:it.action||'',matchId:it.matchId||'',timerTo:it.timerTo||0,
+         timerLabel:it.timerLabel||'',red:false});
   });
  }catch(e){}
  out.sort(function(a,b){return (new Date(b.created).getTime()||0)-(new Date(a.created).getTime()||0)});
  return out.slice(0,60);
 }
-function renderPanel(){
- var d=document.getElementById('pgaNotifSlide');if(!d)return;
- var rows=merged(last);
- d.innerHTML='<button class="pga-btn" onclick="document.getElementById(\'pgaNotifSlide\').remove()">← Back</button><h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">🔔 Notifications</h2>'+
-  (rows.length?rows.map(function(n){return '<div class="pga-card"><b style="color:#ffd84d">'+esc(n.title||'PGA ESPORTS')+'</b><div class="pga-red" style="white-space:pre-line;margin:4px 0">'+esc(n.text)+'</div><small>🕐 '+esc(fmt(n.created))+'</small></div>'}).join(''):'<div class="pga-card">No notifications yet.</div>');
+function paintBadge(rows){
+ var bd=document.getElementById('bellBadge');if(!bd)return;
+ var n=(rows||merged(last)).filter(function(x){return x.unread}).length;
+ if(bd.textContent!=String(n))bd.textContent=n;
+ bd.classList.toggle('hidden',n<=0);
 }
-function poll(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){
- var rows=j.notifications||[];var fresh=rows.filter(function(x){return x.id>seen});
- if(seen&&fresh.length){fresh.slice(0,3).forEach(function(n){toast('🔔 '+titleOf(n)+': '+n.text)});seen=rows[0].id;localStorage.setItem('pga_notif_seen2',seen);localStorage.setItem('pga_notif_seen',seen)}
- last=rows;paint();renderPanel();
-}).catch(function(){})}
+function ensurePanel(){
+ var w=document.getElementById('pgaNotifWrap');
+ if(w)return w;
+ w=document.createElement('div');w.id='pgaNotifWrap';
+ w.innerHTML='<div id="pgaNotifSlide" role="dialog" aria-label="Notifications">'+
+  '<div id="pgaNotifHead"><img src="eagle.jpg" alt="PGA eagle"><div><h2>🔔 NOTIFICATIONS</h2>'+
+  '<p>Admin messages, Room ID + Password, FREE MATCH alerts and timers — every update will appear here.</p></div>'+
+  '<button id="pgaNotifClose" type="button" aria-label="Close notifications">✕</button></div>'+
+  '<div id="pgaNotifList"></div></div>';
+ document.body.appendChild(w);
+ w.addEventListener('click',function(e){if(e.target===w)closePanel()});
+ document.getElementById('pgaNotifClose').addEventListener('click',closePanel);
+ document.getElementById('pgaNotifList').addEventListener('click',function(e){
+  var card=e.target.closest&&e.target.closest('[data-nact]');if(!card)return;
+  var act=card.getAttribute('data-nact'),mid=card.getAttribute('data-nmatch');
+  if(!act)return;
+  closePanel();
+  try{
+   if(act==='match'&&mid&&window.openMatchDetail)openMatchDetail(mid,'all');
+   else if(act==='bookings'&&window.switchTab)switchTab('bookings');
+   else if(act==='chat'){var p=document.getElementById('chatPanel');
+     if(p&&p.classList.contains('hidden'))document.getElementById('chatFab').click();}
+  }catch(err){}
+ });
+ return w;
+}
+function renderPanel(force){
+ var list=document.getElementById('pgaNotifList');if(!list)return;
+ var rows=merged(last);
+ var sig=rows.map(function(n){return n.id+':'+(n.unread?1:0)}).join(',');
+ paintBadge(rows);
+ if(!force&&sig===lastSig)return; /* kuch nahi badla — panel stable, no flicker */
+ lastSig=sig;
+ var scroll=list.scrollTop;
+ list.innerHTML=rows.length?rows.map(function(n){
+  return '<button type="button" class="pga-ncard" data-nact="'+esc(n.action||'')+'" data-nmatch="'+esc(n.matchId||'')+'">'+
+   (n.unread?'<span class="nnew">NEW</span>':'')+
+   '<span class="nt">'+esc(n.title||'PGA ESPORTS')+'</span>'+
+   '<div class="nx'+(n.red?'':' plain')+'">'+esc(n.text)+'</div>'+
+   (n.timerTo?'<div class="nx" data-cn-timer="'+n.timerTo+'" data-cn-label="'+esc(n.timerLabel||'⏳ ')+'"></div>':'')+
+   '<small>🕐 '+esc(fmt(n.created))+'</small></button>';
+ }).join(''):'<div class="pga-ncard"><span class="nt">PGA ESPORTS</span><div class="nx plain">No notifications yet. Admin messages, Room IDP and FREE MATCH alerts will appear here 🔔</div></div>';
+ list.scrollTop=scroll;
+}
+function markSeen(){
+ if(last[0]&&last[0].id>seen){seen=last[0].id;
+  localStorage.setItem('pga_notif_seen2',seen);localStorage.setItem('pga_notif_seen',seen);}
+ try{ /* local wale bhi seen — badge saaf */
+  var u=(typeof me==='function')?me():null;
+  if(u&&typeof clientNotifications==='function'){
+   var all={};try{all=JSON.parse(localStorage.getItem('pga_client_notif_seen')||'{}')}catch(e){}
+   var mine=all[String(u.uid)]||{};
+   clientNotifications().forEach(function(it){mine[it.id]=1});
+   all[String(u.uid)]=mine;localStorage.setItem('pga_client_notif_seen',JSON.stringify(all));
+  }
+ }catch(e){}
+}
+function openPanel(){
+ var w=ensurePanel();
+ panelOpen=true;
+ renderPanel(true);
+ requestAnimationFrame(function(){w.classList.add('open')});
+ /* server se fresh lao, panel khula hi rahega — band/reopen nahi hoga */
+ if(tok())api('/api/notifications').then(function(j){last=j.notifications||[];renderPanel(false)}).catch(function(){});
+ setTimeout(function(){markSeen();paintBadge()},600);
+}
+function closePanel(){
+ panelOpen=false;
+ var w=document.getElementById('pgaNotifWrap');if(w)w.classList.remove('open');
+ markSeen();paintBadge();
+}
+window.__pgaOpenNotifs=openPanel;
+window.openClientNotifs=openPanel; /* purana modal wala rasta bhi isi panel par */
+function poll(){
+ if(!tok()||document.hidden)return;
+ api('/api/notifications').then(function(j){
+  var rows=j.notifications||[];
+  var fresh=rows.filter(function(x){return x.id>seen});
+  last=rows;
+  if(seen&&fresh.length&&!panelOpen){
+   fresh.slice(0,3).forEach(function(n){toast('🔔 '+titleOf(n)+': '+n.text)});
+  }
+  if(panelOpen)renderPanel(false);else paintBadge();
+ }).catch(function(){});
+}
 document.addEventListener('click',function(e){
- var el=e.target.closest&&e.target.closest('#bellBtn');if(!el||!tok())return;
+ var el=e.target.closest&&e.target.closest('#bellBtn');if(!el)return;
  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
- api('/api/notifications').then(function(j){last=j.notifications||[];
-  var old=document.getElementById('pgaNotifSlide');if(old)old.remove();
-  var d=document.createElement('div');d.className='pga-slide';d.id='pgaNotifSlide';
-  document.body.appendChild(d);renderPanel();
-  if(last[0]){seen=last[0].id;localStorage.setItem('pga_notif_seen2',seen);localStorage.setItem('pga_notif_seen',seen);paint()}
- }).catch(function(er){toast(er.message)});
+ if(panelOpen)closePanel();else openPanel();
 },true);
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&panelOpen)closePanel()});
 poll();setInterval(poll,1000);
+setInterval(function(){if(!panelOpen)paintBadge()},3000);
 })();
 </script>
 
