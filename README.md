@@ -6,7 +6,7 @@ Ek link milega, sab bande wahi se signup/booking karenge, data server par save h
 ## Package me kya hai
 - `server.js` — backend (Node 22, koi extra install nahi chahiye)
 - `public/index.html` — website (eagle logo, FREE MATCH booking, AI support)
-- `public/eagle.jpg`, `public/bermuda.mp3` — tumhara logo + music
+- `public/eagle.jpg`, `public/arena.webp`, `public/bermuda.mp3`, `public/welcome-voice.mp3` — tumhara logo, arena background, music + welcome voice (alag files, page halka aur fast load hota hai)
 - `render.yaml` — Render deploy setting
 - Database: SQLite file (`DB_PATH`)
 

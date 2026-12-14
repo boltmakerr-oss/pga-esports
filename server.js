@@ -1,6 +1,6 @@
 // PGA ESPORTS — zero-dependency Node server (Node 22+)
 // DB: node:sqlite file (DB_PATH env). See README for Postgres shift.
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),zlib=require('zlib');
 const {DatabaseSync}=require('node:sqlite');
 const PORT=process.env.PORT||3000;
 const DB_PATH=process.env.DB_PATH||path.join(__dirname,'data','pga.db');
@@ -91,7 +91,7 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
  const id='m-'+crypto.randomBytes(6).toString('hex');
  db.prepare('INSERT INTO matches(id,name,type,mode,map,match_time,room_id,room_pass,entry_price,prize_pool,opts,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(id,...vals,now());
  return{match:getMatch(id)}}
-const MIME={'.html':'text/html','.jpg':'image/jpeg','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
+const MIME={'.html':'text/html','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
 const server=http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://x'),p=u.pathname;
  try{
@@ -332,12 +332,23 @@ const server=http.createServer(async(req,res)=>{
  let fp=path.join(pubDir,rel);
  if(!fp.startsWith(pubDir)||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){
    const rootFp=path.join(__dirname,rel);
-   const allowed=['index.html','eagle.jpg','bermuda.mp3','welcome.mp3','robots.txt','sitemap.xml'].includes(rel);
+   const allowed=['index.html','eagle.jpg','arena.webp','bermuda.mp3','welcome.mp3','welcome-voice.mp3','robots.txt','sitemap.xml'].includes(rel);
    if(allowed&&fs.existsSync(rootFp)&&!fs.statSync(rootFp).isDirectory())fp=rootFp;
    else fp=fs.existsSync(path.join(pubDir,'index.html'))?path.join(pubDir,'index.html'):path.join(__dirname,'index.html');
  }
- res.writeHead(200,{'Content-Type':MIME[path.extname(fp)]||'text/html','Cache-Control':'no-cache'});
- fs.createReadStream(fp).pipe(res);
+ const st=fs.statSync(fp),type=MIME[path.extname(fp)]||'text/html';
+ const gzip=['text/html','text/plain','application/xml'].includes(type)&&/\bgzip\b/.test(req.headers['accept-encoding']||'');
+ const etag='"'+st.size+'-'+Math.floor(st.mtimeMs)+(gzip?'-gzip':'')+'"';
+ const inm=req.headers['if-none-match'];
+ if(inm&&inm.split(',').map(x=>x.trim().replace(/^W\//,'')).some(x=>x==='*'||x===etag)){
+   res.writeHead(304,{'ETag':etag,'Cache-Control':'no-cache','Vary':'Accept-Encoding'});return res.end();
+ }
+ const headers={'Content-Type':type,'Cache-Control':'no-cache','ETag':etag,'Vary':'Accept-Encoding'};
+ if(gzip)headers['Content-Encoding']='gzip';else headers['Content-Length']=st.size;
+ res.writeHead(200,headers);
+ if(req.method==='HEAD')return res.end();
+ if(gzip)fs.createReadStream(fp).pipe(zlib.createGzip()).pipe(res);
+ else fs.createReadStream(fp).pipe(res);
  }catch(e){console.error(e);send(res,500,{error:'Server error'})}
 });
 server.listen(PORT,()=>console.log('PGA ESPORTS running on port '+PORT));
