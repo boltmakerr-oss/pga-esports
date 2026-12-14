@@ -2730,7 +2730,7 @@ body{top:0!important}
       <section class="admin-panel" data-panel="accounts">
       <div class="admin-box goldbox">
       <h3 style="letter-spacing:1px;margin:2px 0 10px">🔔 ACCOUNT NOTIFICATIONS <span id="adAccountNotifBadge" class="hidden">0</span></h3>
-      <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Jab bhi <b style="color:var(--green)">naya account</b> banega, uska message sirf yahan aayega — <b style="color:var(--cyan)">PGAID</b> + naam + UID ke saath. Box par tap karo, poori detail khulegi. Slot booking ka message yahan nahi aayega, wo <b style="color:var(--gold)">Bookings box</b> me jayega.</p>
+      <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Jab bhi <b style="color:var(--green)">naya account</b> banega, uska message sirf yahan aayega — <b style="color:var(--cyan)">PGAID</b> + naam + UID ke saath. Box par tap karo, poori detail khulegi. Slot booking ka message yahan nahi aayega, wo <b style="color:var(--gold)">Bookings box</b> me jayega. Ye notification <b style="color:var(--gold)">2 minute baad khud saaf</b> ho jayega — account <b>Account History</b> me permanent rahega. <b>✕</b> dabakar turant bhi hata sakte ho.</p>
       <div id="adAccountNotifs"></div>
       </div>
       <div class="admin-box admin-searchbox"><h3>🔍 ACCOUNT SEARCH — PGAID / NAAM / UID</h3><p style="color:var(--muted);font-weight:700;margin:0 0 10px"><b style="color:var(--cyan)">PGAID #10001</b>, naam, IGN, Free Fire UID ya Gmail likho — account turant neeche aayega, wahin se <b style="color:var(--gold)">ban / unban / freeze / PGA Badge</b> karo.</p>      <div class="field"><input id="playerSearch" placeholder="Search PGAID #10001, name, IGN, UID or Gmail…" autocomplete="off"></div>
@@ -5194,8 +5194,13 @@ function bookingNotifItems(){
   });
   return items.sort(function(a,b){return (b.at||0)-(a.at||0)}).slice(0,12);
 }
+function accNotifKey(it){return String(it.uid||"")+"|"+String(it.at||0)+"|"+String(it.text||"").slice(0,60)}
 function accountNotifItems(){
   var items=[],seenUid={};
+  var dismissed={};try{dismissed=JSON.parse(localStorage.getItem("pga_acc_notif_dismissed")||"{}")}catch(e){}
+  var cutoff=Date.now()-120000; /* 2 minute baad notification khud saaf */
+  function fresh(it){var at=+it.at||0;if(at&&at<1000000000000)at*=1000;it.at=at;
+    return at>cutoff&&!dismissed[accNotifKey(it)]}
   adminNotifs.filter(function(n){return notifKind(n)==="account"}).forEach(function(n){
     var t=String(n.text||"");
     var uidM=t.match(/UID[:\s]*(\d{4,20})/i);
@@ -5220,7 +5225,7 @@ function accountNotifItems(){
           ign:u.ign||"",gmail:u.gmail||"",at:u.createdAt||0,seen:true});
       });
   }
-  return items.sort(function(a,b){return (b.at||0)-(a.at||0)}).slice(0,12);
+  return items.filter(fresh).sort(function(a,b){return (b.at||0)-(a.at||0)}).slice(0,12);
 }
 function renderAdminNotifs(){
   /* --- Bookings: sirf slot booked, tap par chaaro bande --- */
@@ -5253,10 +5258,10 @@ function renderAdminNotifs(){
   /* --- Accounts: sirf naya account / account action --- */
   var abox=$("#adAccountNotifs");
   if(abox){
-    var unseenA=unseenNotifs("account");
+    var aItems=accountNotifItems();
+    var unseenA=aItems.filter(function(it){return !it.seen}).length;
     var abadge=$("#adAccountNotifBadge");
     if(abadge){abadge.textContent=unseenA;abadge.classList.toggle("hidden",!unseenA)}
-    var aItems=accountNotifItems();
     abox.innerHTML=aItems.length?aItems.map(function(it){
       var title=it.action?"🛡️ ACCOUNT ACTION"
         :"👤 NEW ACCOUNT"+(it.name?" — "+esc(it.name):"");
@@ -5266,7 +5271,8 @@ function renderAdminNotifs(){
         (it.uid?'<div class="notif-player"><span>Free Fire UID</span><b>'+esc(it.uid)+'</b></div>':"")+
         (it.gmail?'<div class="notif-player"><span>Gmail</span><b>'+esc(it.gmail)+'</b></div>':"")+
         (it.text?'<div class="notif-player"><span>Message</span><b>'+esc(it.text)+'</b></div>':"");
-      return '<details class="notif notif-account"><summary>'+
+      return '<details class="notif notif-account" data-acc-at="'+esc(it.at||0)+'" data-acc-key="'+esc(accNotifKey(it))+'"><summary>'+
+        '<button type="button" data-acc-dismiss="'+esc(accNotifKey(it))+'" title="Notification hatao" style="float:right;background:#3b0714;color:#ff8296;border:1.5px solid #ff2d55;border-radius:10px;width:38px;height:38px;font-size:18px;font-weight:900;cursor:pointer;z-index:2;position:relative">✕</button>'+
         '<img src="eagle.jpg" alt="PGA eagle"><div style="min-width:0;flex:1">'+
         (it.seen?"":'<span class="newdot">NEW</span>')+
         '<div class="notif-title">'+title+'</div>'+
@@ -5277,7 +5283,7 @@ function renderAdminNotifs(){
         '</div></summary><div class="notif-body">'+
         (detail||'<div class="notif-player"><span>Detail</span><b>—</b></div>')+
         '</div></details>';
-    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle"><p>Abhi koi naya account nahi bana. Jaise hi koi player account banayega, uska naam + UID yahan aayega.</p></div>';
+    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle"><p>Abhi koi naya account notification nahi hai. Naya account bante hi naam + PGAID + UID yahan aayega, <b>2 minute baad khud saaf</b> ho jayega — account Account History me permanent rahega.</p></div>';
   }
 }
 window.renderAdminBookings=function(){
@@ -12891,8 +12897,10 @@ function toast(t){var old=document.querySelectorAll('.pga-toast');for(var i=0;i<
 function slide(title,html){closeSlide();var d=document.createElement('div');d.className='pga-slide';d.id='pgaSlide';d.innerHTML='<button class="pga-btn" onclick="document.getElementById(\'pgaSlide\').remove()">← Back</button><h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">'+esc(title)+'</h2>'+html;document.body.appendChild(d);return d}
 function closeSlide(){presenceOff();var d=document.getElementById('pgaSlide');if(d)d.remove()}
 var presenceUid='',presenceTimer=null;
-function presenceOff(){if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null}if(presenceUid&&atok()){var u=presenceUid;presenceUid='';api('/api/admin/presence',{admin:true,method:'POST',body:JSON.stringify({uid:u,open:false}),keepalive:true}).catch(function(){})}}
-function presenceOn(uid){presenceOff();presenceUid=String(uid);function beat(){api('/api/admin/presence',{admin:true,method:'POST',body:JSON.stringify({uid:presenceUid,open:true})}).catch(function(){})}beat();presenceTimer=setInterval(beat,2000)}
+function chatMarks(){try{return JSON.parse(localStorage.getItem('pga_chat_marks')||'{}')}catch(e){return{}}}
+function saveChatMarks(m){try{localStorage.setItem('pga_chat_marks',JSON.stringify(m))}catch(e){}}
+function presenceOff(){if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null}if(presenceUid){var m=chatMarks();m.disc=m.disc||{};m.disc[presenceUid]=Date.now();saveChatMarks(m)}if(presenceUid&&atok()){var u=presenceUid;presenceUid='';api('/api/admin/presence',{admin:true,method:'POST',body:JSON.stringify({uid:u,open:false}),keepalive:true}).catch(function(){})}else presenceUid=''}
+function presenceOn(uid){presenceOff();var m=chatMarks();if(m.disc)delete m.disc[String(uid)];if(m.dismissed)delete m.dismissed[String(uid)];saveChatMarks(m);presenceUid=String(uid);function beat(){api('/api/admin/presence',{admin:true,method:'POST',body:JSON.stringify({uid:presenceUid,open:true})}).catch(function(){})}beat();presenceTimer=setInterval(beat,2000)}
 window.__pgaPresenceOff=presenceOff;
 var adminPresent=null;
 function pollPresence(){if(!tok()||document.hidden)return;api('/api/support/presence').then(function(j){var c=!!j.connected;window.__adminPresent=c;
@@ -12928,11 +12936,31 @@ setInterval(bannerUI,2000);
 /* admin Telegram-type PGA Chats */
 function adminBtn(){var row=document.getElementById('pgaChatsRow'),b=document.getElementById('pgaChatsBtn');if(!row||!b)return;b.onclick=openChats;row.classList.toggle('hidden',!atok())}
 adminBtn();setInterval(adminBtn,800);
-function openChats(){presenceOff();var d=slide('🦅 PGA Chats','<input class="pga-in" id="pgaChatSearch" placeholder="Search PGAID / UID / Name"><div id="pgaChatList">Loading…</div>');
+function openChats(){presenceOff();var d=slide('🦅 PGA Chats','<input class="pga-in" id="pgaChatSearch" placeholder="Search PGAID / UID / Name — chat wapas lane ke liye"><div class="pga-card" style="font-size:13px">💬 Jo player chat karega wo yahan rahega. Chat band (disconnect) karne ke <b>2 minute baad</b> wo list se khud hat jayega, ya <b>✕</b> dabakar turant hatao. Galti se hat jaye to upar <b>PGAID / UID / naam search</b> karke chat wapas kholo.</div><div id="pgaChatList">Loading…</div>');
+ if(window.__pgaChatPoll)clearInterval(window.__pgaChatPoll);
+ window.__pgaChatPoll=setInterval(function(){var list=document.getElementById('pgaChatList');if(!list||!atok()){clearInterval(window.__pgaChatPoll);window.__pgaChatPoll=null;return}
+  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];var inp=document.getElementById('pgaChatSearch');renderChatList(inp?inp.value:'')}).catch(function(){})},5000);
  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];renderChatList('');
   document.getElementById('pgaChatSearch').oninput=function(e){renderChatList(e.target.value)}}).catch(function(e){document.getElementById('pgaChatList').textContent=e.message})}
-function renderChatList(q){q=String(q||'').toLowerCase();var list=(window.__pgaAcc||[]).filter(function(a){return !q||JSON.stringify(a).toLowerCase().includes(q)});
- document.getElementById('pgaChatList').innerHTML=list.map(function(a){var n=(window.__pgaTickets||[]).filter(function(t){return String(t.uid)===String(a.uid)}).length;return '<div class="pga-card" onclick="window.__pgaOpenThread(\''+a.uid+'\')" style="cursor:pointer"><span class="pga-uid">'+esc(a.pgaid)+' · UID '+esc(a.uid)+'</span> <b>'+esc(a.ign||a.name)+'</b>'+(a.badge?' 🦅':'')+(a.blueTick?' ✔️':'')+'<div>'+n+' messages · tap to open chat</div></div>'}).join('')||'<div class="pga-card">No player found.</div>'}
+function renderChatList(q){var searching=!!String(q||'').trim();q=String(q||'').toLowerCase();
+ var marks=chatMarks(),disc=marks.disc||{},dismissed=marks.dismissed||{},now=Date.now();
+ function lastAt(uid){var mx=0;(window.__pgaTickets||[]).forEach(function(t){if(String(t.uid)===String(uid))mx=Math.max(mx,t.createdAt||0,t.repliedAt||0)});return mx}
+ var list=(window.__pgaAcc||[]).filter(function(a){
+  if(searching)return JSON.stringify(a).toLowerCase().includes(q); /* search = hataya hua chat bhi wapas */
+  var la=lastAt(a.uid);if(!la)return false; /* sirf chat wale bande list me */
+  if(dismissed[a.uid]&&la<=dismissed[a.uid])return false; /* ✕ se hataya, naya message aaye to wapas */
+  if(disc[a.uid]&&now-disc[a.uid]>120000&&la<=disc[a.uid])return false; /* disconnect ke 2 min baad gayab */
+  return true});
+ list.sort(function(a,b){return lastAt(b.uid)-lastAt(a.uid)});
+ var el=document.getElementById('pgaChatList');if(!el)return;
+ el.innerHTML=list.map(function(a){var n=(window.__pgaTickets||[]).filter(function(t){return String(t.uid)===String(a.uid)}).length;
+  var note=n+' messages · tap to open chat';
+  if(!searching&&disc[a.uid]&&now-disc[a.uid]<=120000)note+=' · ⏳ disconnect — 2 minute me list se hat jayega';
+  if(searching&&!n)note='Search se mila — tap karke chat shuru karo';
+  return '<div class="pga-card" onclick="window.__pgaOpenThread(\''+a.uid+'\')" style="cursor:pointer;position:relative"><button type="button" title="Chat list se hatao" onclick="event.stopPropagation();window.__pgaDismissChat(\''+a.uid+'\')" style="float:right;background:#3b0714;color:#ff8296;border:1.5px solid #ff2d55;border-radius:10px;width:38px;height:38px;font-size:18px;font-weight:900;cursor:pointer">✕</button><span class="pga-uid">'+esc(a.pgaid)+' · UID '+esc(a.uid)+'</span> <b>'+esc(a.ign||a.name)+'</b>'+(a.badge?' 🦅':'')+(a.blueTick?' ✔️':'')+'<div>'+note+'</div></div>'}).join('')
+  ||'<div class="pga-card">'+(searching?'No player found.':'Abhi koi active chat nahi hai. Player message karega to yahan aayega — ya upar PGAID / UID / naam search karke kisi ka bhi chat kholo.')+'</div>'}
+window.__pgaDismissChat=function(uid){var m=chatMarks();m.dismissed=m.dismissed||{};m.dismissed[String(uid)]=Date.now();saveChatMarks(m);
+ var inp=document.getElementById('pgaChatSearch');if(inp)inp.value='';renderChatList('');toast('✕ Chat list se hataya — search karke wapas la sakte ho')};
 window.__pgaOpenThread=function(uid){presenceOn(uid);var a=(window.__pgaAcc||[]).find(function(x){return String(x.uid)===String(uid)})||{};var ts=(window.__pgaTickets||[]).filter(function(t){return String(t.uid)===String(uid)}).reverse();
  var html='<div class="pga-uid">'+esc(a.pgaid||'')+' · UID '+esc(uid)+' · '+esc(a.ign||a.name||'')+'</div><div id="pgaThread">'+ts.map(function(t){return '<div class="pga-bubble" data-tid="'+t.id+'"><span class="pga-uid">UID '+esc(t.uid)+'</span><div>'+esc(t.message)+'</div>'+(t.proof?'<div>📎 proof</div>':'')+'<button class="pga-btn" onclick="window.__pgaDelTicket('+t.id+')">✕</button></div>'+(t.adminReply?'<div class="pga-bubble pga-mine" data-tid="'+t.id+'"><span class="pga-red">'+esc(t.adminReply)+'</span></div>':'')}).join('')+'</div><div id="pgaQuote"></div><input class="pga-in" id="pgaReply" placeholder="Type a message…"><input type="file" accept="image/*,video/*" id="pgaReplyFile" class="pga-in"><button class="pga-btn" id="pgaSend">➤ Send</button>';
  slide('💬 '+(a.ign||uid),html);
@@ -13192,6 +13220,29 @@ document.addEventListener('click',function(e){
  shots=shots.filter(function(x){if(String(x.id)===id){URL.revokeObjectURL(x.url);return false}return true});
  processAll();
 });
+})();
+</script>
+<script id="pga-acc-notif-clear">
+(function(){'use strict';
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('[data-acc-dismiss]');if(!b)return;
+ e.preventDefault();e.stopPropagation();
+ var key=b.getAttribute('data-acc-dismiss'),d={};
+ try{d=JSON.parse(localStorage.getItem('pga_acc_notif_dismissed')||'{}')}catch(err){}
+ d[key]=Date.now();
+ /* purane dismissed keys saaf rakho */
+ Object.keys(d).forEach(function(k){if(Date.now()-d[k]>86400000)delete d[k]});
+ try{localStorage.setItem('pga_acc_notif_dismissed',JSON.stringify(d))}catch(err){}
+ if(typeof renderAdminNotifs==='function')renderAdminNotifs();
+ if(window.__pgaToast)__pgaToast('✕ Notification hataya — account Account History me hai');
+},true);
+/* 2 minute pure hote hi account notification khud saaf (panel khula ho tab bhi) */
+setInterval(function(){
+ var box=document.getElementById('adAccountNotifs');if(!box)return;
+ var cards=box.querySelectorAll('[data-acc-at]'),expired=false,now=Date.now();
+ cards.forEach(function(c){var at=+c.getAttribute('data-acc-at')||0;if(at&&now-at>120000)expired=true});
+ if(expired&&typeof renderAdminNotifs==='function')renderAdminNotifs();
+},1000);
 })();
 </script>
 </body>
