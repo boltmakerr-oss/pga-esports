@@ -12900,7 +12900,7 @@ window.__pgaToast=toast;
 /* notifications: bell + chat, 1s poll */
 var lastNotifs=[];
 function openNotifs(){var html=lastNotifs.length?lastNotifs.map(function(n){return '<div class="pga-card"><b style="color:#ffd84d">'+esc(n.title||'PGA ESPORTS')+'</b><div class="pga-red">'+esc(n.text)+'</div><small>'+esc(n.created||'')+'</small></div>'}).join(''):'<div class="pga-card">No notifications yet.</div>';slide('🔔 Notifications',html);if(lastNotifs[0]){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen)}}
-document.addEventListener('click',function(e){var el=e.target.closest('button,a,[role=button]');if(!el)return;var t=(el.textContent||'')+(el.getAttribute('aria-label')||'');if(/🔔|notification/i.test(t)&&tok()){e.preventDefault();e.stopPropagation();openNotifs()}},true);
+document.addEventListener('click',function(e){var el=e.target.closest('button,a,[role=button]');if(!el||el.id==='bellBtn')return;var t=(el.textContent||'')+(el.getAttribute('aria-label')||'');if(/🔔|notification/i.test(t)&&tok()){e.preventDefault();e.stopPropagation();openNotifs()}},true);
 function pollNotif(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){lastNotifs=j.notifications||[];var fresh=lastNotifs.filter(function(n){return n.id>seen});if(fresh.length&&seen){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA')+': '+n.text);injectChat('👑 Admin: '+n.text)});seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen)}else if(lastNotifs[0]&&!seen){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen)}}).catch(function(){})}
 function injectChat(t){var c=document.querySelector('#chatPanel .chat-body,#chatMessages,.chat-messages,.support-thread');if(c){var d=document.createElement('div');d.className='pga-bubble';d.innerHTML='<span class="pga-red">'+esc(t)+'</span>';c.appendChild(d);c.scrollTop=c.scrollHeight}}
 /* instant ban/badge/PGAID via /api/me 1s */
@@ -12984,10 +12984,32 @@ setInterval(function(){
 var seen=+(localStorage.getItem('pga_notif_seen2')||0),last=[];
 function fmt(d){try{return new Date(d).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return d||''}}
 function paint(){var bd=document.getElementById('bellBadge');if(!bd)return;var n=last.filter(function(x){return x.id>seen}).length;bd.textContent=n;bd.classList.toggle('hidden',n<=0)}
+function titleOf(n){if(n.kind==='admin')return 'Admin message';if(n.kind==='broadcast'||n.kind==='client')return 'PGA ESPORTS';return n.title||'PGA ESPORTS'}
+function merged(serverRows){
+ var out=(serverRows||[]).map(function(n){return {id:'srv-'+n.id,srvId:n.id,title:titleOf(n),text:n.text||'',created:n.created,kind:n.kind||''}});
+ var serverText=out.map(function(n){return String(n.text).toLowerCase()}).join(' | ');
+ try{
+  var local=(typeof clientNotifications==='function')?clientNotifications():[];
+  (local||[]).forEach(function(it){
+   var txt=String(it.text||'').trim();if(!txt)return;
+   /* server par wahi broadcast pehle se hai to duplicate mat dikhao */
+   if(serverText.indexOf(txt.toLowerCase().slice(0,60))>=0)return;
+   out.push({id:it.id,title:it.title||'PGA ESPORTS',text:txt,created:it.displayAt||it.at||Date.now(),kind:'local',unread:it.unread});
+  });
+ }catch(e){}
+ out.sort(function(a,b){return (new Date(b.created).getTime()||0)-(new Date(a.created).getTime()||0)});
+ return out.slice(0,60);
+}
+function renderPanel(){
+ var d=document.getElementById('pgaNotifSlide');if(!d)return;
+ var rows=merged(last);
+ d.innerHTML='<button class="pga-btn" onclick="document.getElementById(\'pgaNotifSlide\').remove()">← Back</button><h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">🔔 Notifications</h2>'+
+  (rows.length?rows.map(function(n){return '<div class="pga-card"><b style="color:#ffd84d">'+esc(n.title||'PGA ESPORTS')+'</b><div class="pga-red" style="white-space:pre-line;margin:4px 0">'+esc(n.text)+'</div><small>🕐 '+esc(fmt(n.created))+'</small></div>'}).join(''):'<div class="pga-card">No notifications yet.</div>');
+}
 function poll(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){
  var rows=j.notifications||[];var fresh=rows.filter(function(x){return x.id>seen});
- if(seen&&fresh.length){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA ESPORTS')+': '+n.text)})}
- last=rows;paint();
+ if(seen&&fresh.length){fresh.slice(0,3).forEach(function(n){toast('🔔 '+titleOf(n)+': '+n.text)})}
+ last=rows;paint();renderPanel();
 }).catch(function(){})}
 document.addEventListener('click',function(e){
  var el=e.target.closest&&e.target.closest('#bellBtn');if(!el||!tok())return;
@@ -12995,9 +13017,7 @@ document.addEventListener('click',function(e){
  api('/api/notifications').then(function(j){last=j.notifications||[];
   var old=document.getElementById('pgaNotifSlide');if(old)old.remove();
   var d=document.createElement('div');d.className='pga-slide';d.id='pgaNotifSlide';
-  d.innerHTML='<button class="pga-btn" onclick="document.getElementById(\'pgaNotifSlide\').remove()">← Back</button><h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">🔔 Notifications</h2>'+
-   (last.length?last.map(function(n){return '<div class="pga-card"><b style="color:#ffd84d">'+esc(n.title||'PGA ESPORTS')+'</b><div class="pga-red" style="white-space:pre-line;margin:4px 0">'+esc(n.text)+'</div><small>🕐 '+esc(fmt(n.created))+'</small></div>'}).join(''):'<div class="pga-card">No notifications yet.</div>');
-  document.body.appendChild(d);
+  document.body.appendChild(d);renderPanel();
   if(last[0]){seen=last[0].id;localStorage.setItem('pga_notif_seen2',seen);localStorage.setItem('pga_notif_seen',seen);paint()}
  }).catch(function(er){toast(er.message)});
 },true);
