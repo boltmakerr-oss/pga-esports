@@ -3156,10 +3156,13 @@ function save(k,v){try{memStore[k]=JSON.stringify(v)}catch(e){}
     persistMatches();
   }}
 function removeKey(k){delete memStore[k];try{localStorage.removeItem(k);localStorage.removeItem(k+"_backup")}catch(e){}}
+function pgaNotifSound(){try{if(typeof musicOn!=="undefined"&&!musicOn)return;var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var ctx=pgaNotifSound._c||(pgaNotifSound._c=new AC());if(ctx.state==="suspended")ctx.resume();[880,1318].forEach(function(f,i){var o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0.0001,ctx.currentTime+i*0.14);g.gain.exponentialRampToValueAtTime(0.18,ctx.currentTime+i*0.14+0.02);g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+i*0.14+0.32);o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+i*0.14);o.stop(ctx.currentTime+i*0.14+0.36)})}catch(e){}}
+window.__pgaNotifSound=pgaNotifSound;
 function toast(t){var el=$("#toast");
   if(!el.classList.contains("hidden")&&el.textContent===t)return;
   el.textContent=t;el.classList.remove("hidden");clearTimeout(el._t);
-  el._t=setTimeout(function(){el.classList.add("hidden")},3200)}
+  if(String(t).indexOf("🔔")===0)pgaNotifSound();
+  el._t=setTimeout(function(){el.classList.add("hidden")},3000)}
 
 
 /* ===== SECURITY + PROFILE CORE =====
@@ -12884,7 +12887,7 @@ header img,.logo img{filter:drop-shadow(0 0 14px #ff2d55) drop-shadow(0 4px 6px 
 function tok(){return localStorage.getItem('pga_api_token')||''}function atok(){return localStorage.getItem('pga_admin_token')||''}
 function api(p,o){o=o||{};o.headers=Object.assign({'Content-Type':'application/json'},o.headers||{});var t=o.admin?atok():tok();if(t)o.headers.Authorization='Bearer '+t;return fetch(p,o).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function toast(t){var d=document.createElement('div');d.className='pga-toast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},4500)}
+function toast(t){var old=document.querySelectorAll('.pga-toast');for(var i=0;i<old.length;i++){if(old[i].textContent===t)return}var d=document.createElement('div');d.className='pga-toast';d.textContent=t;document.body.appendChild(d);if(String(t).indexOf('🔔')===0&&window.__pgaNotifSound)__pgaNotifSound();setTimeout(function(){d.style.transition='opacity .35s';d.style.opacity='0';setTimeout(function(){d.remove()},360)},3000)}
 function slide(title,html){closeSlide();var d=document.createElement('div');d.className='pga-slide';d.id='pgaSlide';d.innerHTML='<button class="pga-btn" onclick="document.getElementById(\'pgaSlide\').remove()">← Back</button><h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">'+esc(title)+'</h2>'+html;document.body.appendChild(d);return d}
 function closeSlide(){presenceOff();var d=document.getElementById('pgaSlide');if(d)d.remove()}
 var presenceUid='',presenceTimer=null;
@@ -12901,7 +12904,7 @@ window.__pgaToast=toast;
 var lastNotifs=[];
 function openNotifs(){var html=lastNotifs.length?lastNotifs.map(function(n){return '<div class="pga-card"><b style="color:#ffd84d">'+esc(n.title||'PGA ESPORTS')+'</b><div class="pga-red">'+esc(n.text)+'</div><small>'+esc(n.created||'')+'</small></div>'}).join(''):'<div class="pga-card">No notifications yet.</div>';slide('🔔 Notifications',html);if(lastNotifs[0]){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen)}}
 document.addEventListener('click',function(e){var el=e.target.closest('button,a,[role=button]');if(!el||el.id==='bellBtn')return;var t=(el.textContent||'')+(el.getAttribute('aria-label')||'');if(/🔔|notification/i.test(t)&&tok()){e.preventDefault();e.stopPropagation();openNotifs()}},true);
-function pollNotif(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){lastNotifs=j.notifications||[];var fresh=lastNotifs.filter(function(n){return n.id>seen});if(fresh.length&&seen){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA')+': '+n.text);injectChat('👑 Admin: '+n.text)});seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen)}else if(lastNotifs[0]&&!seen){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen)}}).catch(function(){})}
+function pollNotif(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){lastNotifs=j.notifications||[];var fresh=lastNotifs.filter(function(n){return n.id>seen});if(fresh.length&&seen){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA')+': '+n.text);injectChat('👑 Admin: '+n.text)});seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}else if(lastNotifs[0]&&!seen){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}}).catch(function(){})}
 function injectChat(t){var c=document.querySelector('#chatPanel .chat-body,#chatMessages,.chat-messages,.support-thread');if(c){var d=document.createElement('div');d.className='pga-bubble';d.innerHTML='<span class="pga-red">'+esc(t)+'</span>';c.appendChild(d);c.scrollTop=c.scrollHeight}}
 /* instant ban/badge/PGAID via /api/me 1s */
 var lastMe='';
@@ -13008,7 +13011,7 @@ function renderPanel(){
 }
 function poll(){if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){
  var rows=j.notifications||[];var fresh=rows.filter(function(x){return x.id>seen});
- if(seen&&fresh.length){fresh.slice(0,3).forEach(function(n){toast('🔔 '+titleOf(n)+': '+n.text)})}
+ if(seen&&fresh.length){fresh.slice(0,3).forEach(function(n){toast('🔔 '+titleOf(n)+': '+n.text)});seen=rows[0].id;localStorage.setItem('pga_notif_seen2',seen);localStorage.setItem('pga_notif_seen',seen)}
  last=rows;paint();renderPanel();
 }).catch(function(){})}
 document.addEventListener('click',function(e){
