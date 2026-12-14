@@ -1197,6 +1197,130 @@ body.perf-lite .match-box .mb-img img.bg,body.perf-lite .splash-eagle-wrap::befo
 .admin-section-box>.admin-panel{padding:14px 12px 2px}
 .admin-section-box>.admin-panel .admin-box{margin-bottom:12px}
 @media(min-width:900px){#adminBody{padding-bottom:22px}}
+
+/* ============================================================
+   ADMIN CLIENT-TYPE BOXES (varieties): admin ke 7 box ab client
+   wale match boxes jaise sundar tile hain — upar image wala
+   header, har box ka apna rang, icon chip, chhota subtitle aur
+   Open pill. Matches wala box front me bada (ek front box),
+   baaki 2-2 ki line me. Jis box par tap karo wahi poori width
+   me khulta hai aur content usi box ke ANDAR aata hai.
+   ============================================================ */
+.match-box.featured{grid-column:1/-1}
+.match-box.featured .mb-img{height:136px}
+.match-box.featured .mb-name{font-size:22px}
+.match-box.featured .mb-when{font-size:15.5px}
+.match-box.featured .mb-meta{font-size:14.5px}
+@media(min-width:900px){.match-box.featured .mb-img{height:176px}}
+#adminBoxes{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}
+.admin-section-box{display:flex;flex-direction:column}
+.admin-section-box>.admin-nav-btn{flex:1}
+.admin-section-box.open>.admin-nav-btn{flex:none}
+@media(min-width:900px){#adminBoxes{grid-template-columns:repeat(4,1fr);gap:14px}}
+.admin-section-box{margin-bottom:0;border-radius:20px;--acc:var(--gold);--accSoft:rgba(255,197,49,.30)}
+.admin-section-box[data-section="matches"]{--acc:#ffc531;--accSoft:rgba(255,160,0,.34);grid-column:1/-1}
+@media(min-width:900px){.admin-section-box[data-section="matches"]{grid-column:span 2}}
+.admin-section-box[data-section="bookings"]{--acc:#00e5ff;--accSoft:rgba(0,190,255,.30)}
+.admin-section-box[data-section="accounts"]{--acc:#2dff8f;--accSoft:rgba(20,220,130,.28)}
+.admin-section-box[data-section="settings"]{--acc:#8fb7ff;--accSoft:rgba(90,140,255,.32)}
+.admin-section-box[data-section="profile"]{--acc:#ffcf5c;--accSoft:rgba(255,120,40,.32)}
+.admin-section-box[data-section="ai"]{--acc:#c792ff;--accSoft:rgba(150,80,255,.32)}
+.admin-section-box[data-section="clips"]{--acc:#ff6b9d;--accSoft:rgba(255,60,130,.30)}
+.admin-section-box.open{grid-column:1/-1;border-color:var(--acc);
+  box-shadow:0 0 22px var(--accSoft),0 16px 36px rgba(0,0,0,.55)}
+.admin-section-box>.admin-nav-btn{flex-direction:column;align-items:flex-start;justify-content:flex-start;
+  gap:7px;min-height:152px;padding:14px 14px 13px;text-align:left;color:#fff;
+  background:linear-gradient(165deg,var(--accSoft),rgba(7,13,32,.93) 64%),
+    url(arena.webp) center/cover no-repeat}
+.admin-section-box[data-section="matches"]>.admin-nav-btn{min-height:158px}
+.admin-section-box>.admin-nav-btn svg{width:48px;height:48px;padding:11px;border-radius:15px;
+  color:var(--acc);background:rgba(3,6,16,.62);border:1.5px solid var(--acc);
+  box-shadow:0 0 16px var(--accSoft);filter:none}
+.admin-tile-name{font-family:Orbitron;font-weight:900;font-size:17px;letter-spacing:1px;
+  color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.75);line-height:1.2;word-break:break-word}
+.admin-section-box[data-section="matches"] .admin-tile-name{font-size:22px}
+.admin-tile-sub{font-family:Rajdhani,sans-serif;font-weight:700;font-size:14.5px;
+  letter-spacing:.2px;color:#dbe7ff;line-height:1.3;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.admin-tile-open{margin-top:auto;display:inline-flex;align-items:center;gap:5px;
+  font-family:Orbitron;font-weight:900;font-size:11.5px;letter-spacing:1px;color:#10131f;
+  background:linear-gradient(90deg,var(--acc),#fff3c4);border-radius:99px;padding:5px 12px;
+  box-shadow:0 0 14px var(--accSoft)}
+.admin-section-box>.admin-nav-btn .anav-badge{position:absolute;top:11px;right:11px;margin:0;
+  min-width:26px;height:26px;font-size:13.5px}
+.admin-section-chev{right:11px;top:auto;bottom:11px;transform:none;width:30px;height:30px;
+  font-size:19px;color:#10131f;background:linear-gradient(180deg,#fff3c4,var(--acc));
+  box-shadow:0 0 14px var(--accSoft)}
+.admin-section-box.open .admin-section-chev{transform:rotate(180deg)}
+.admin-section-box>.admin-nav-btn.on{color:#fff;transform:none;
+  background:linear-gradient(120deg,var(--accSoft),rgba(7,13,32,.94) 58%),
+    url(arena.webp) center/cover no-repeat}
+.admin-section-box.open>.admin-nav-btn{flex-direction:row;align-items:center;flex-wrap:wrap;
+  min-height:82px;padding:13px 52px 13px 15px;gap:6px 13px}
+.admin-section-box.open>.admin-nav-btn svg{width:52px;height:52px}
+.admin-section-box.open .admin-tile-name{font-size:20px}
+.admin-section-box.open .admin-tile-sub{flex-basis:calc(100% - 68px);margin-left:65px;margin-top:-8px}
+.admin-section-box.open .admin-tile-open{margin:2px 0 0 65px}
+.admin-section-box.open .admin-section-chev{top:50%;bottom:auto;transform:translateY(-50%) rotate(180deg)}
+.admin-section-box>.admin-panel{padding:14px 12px 4px}
+@media(max-width:380px){
+  .admin-section-box>.admin-nav-btn{min-height:146px;padding:12px}
+  .admin-tile-name{font-size:15.5px}.admin-tile-sub{font-size:13.5px}
+}
+/* box ke andar wale chhote box bhi varieties me — har ek ka apna rang */
+.admin-panel .admin-box-collapsible{border-radius:18px}
+.admin-panel .admin-box-collapsible:nth-of-type(2n){border-color:rgba(0,229,255,.45)}
+.admin-panel .admin-box-collapsible:nth-of-type(3n){border-color:rgba(45,255,143,.40)}
+.admin-panel .admin-box-collapsible:nth-of-type(4n){border-color:rgba(199,146,255,.45)}
+.admin-panel .admin-box-head{background:linear-gradient(120deg,rgba(255,197,49,.16),rgba(9,15,34,.98) 62%)}
+.admin-panel .admin-box-collapsible:nth-of-type(2n) .admin-box-head{
+  background:linear-gradient(120deg,rgba(0,229,255,.16),rgba(9,15,34,.98) 62%)}
+.admin-panel .admin-box-collapsible:nth-of-type(3n) .admin-box-head{
+  background:linear-gradient(120deg,rgba(45,255,143,.14),rgba(9,15,34,.98) 62%)}
+.admin-panel .admin-box-collapsible:nth-of-type(4n) .admin-box-head{
+  background:linear-gradient(120deg,rgba(199,146,255,.16),rgba(9,15,34,.98) 62%)}
+.admin-panel .admin-box-collapsible.open{border-color:rgba(255,197,49,.75);box-shadow:var(--glow-gold)}
+/* front match box (Matches box ke sabse upar, ek bada box) */
+.admin-front-label{font-family:Orbitron;font-weight:900;letter-spacing:1.2px;font-size:13.5px;
+  color:var(--gold);margin:2px 2px 9px;text-shadow:0 0 12px rgba(255,197,49,.45)}
+.admin-front-match{margin-bottom:14px;border-color:rgba(255,197,49,.75);box-shadow:var(--glow-gold)}
+.admin-front-match .mb-open{color:#10131f;background:linear-gradient(90deg,var(--gold2),var(--gold));
+  border-radius:99px;padding:5px 12px;font-family:Orbitron;font-size:11.5px;letter-spacing:.6px}
+/* notification tap-box: upar squad + captain UID, tap par chaaro naam */
+details.notif{display:block;padding:0;overflow:hidden}
+details.notif>summary{display:flex;gap:11px;align-items:flex-start;cursor:pointer;
+  list-style:none;padding:13px;min-height:56px}
+details.notif>summary::-webkit-details-marker{display:none}
+details.notif .notif-title{font-family:Orbitron;font-weight:900;letter-spacing:.5px;
+  color:var(--gold);font-size:15.5px;line-height:1.35;word-break:break-word}
+details.notif .notif-sub{color:#e8eeff;font-weight:700;font-size:15.5px;line-height:1.45;margin-top:3px}
+details.notif .notif-sub b{color:var(--gold)}
+.tap-hint{display:inline-block;margin-top:8px;font-family:Orbitron;font-weight:900;
+  font-size:11px;letter-spacing:.8px;color:#00131a;padding:5px 11px;border-radius:99px;
+  background:linear-gradient(90deg,#0090c8,var(--cyan));box-shadow:var(--glow-cyan)}
+details.notif[open] .tap-hint{background:linear-gradient(90deg,var(--gold2),var(--gold))}
+.notif-body{border-top:1px solid rgba(255,197,49,.35);padding:6px 14px 12px;
+  background:rgba(3,6,16,.45)}
+.notif-player{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;
+  border-bottom:1px solid rgba(147,164,200,.16);font-weight:700}
+.notif-player:last-child{border-bottom:0}
+.notif-player span{color:var(--muted);flex:none}
+.notif-player b{text-align:right;word-break:break-word}
+.notif-player b small{display:block;color:var(--cyan);font-size:13.5px}
+details.notif-account{border-color:rgba(45,255,143,.60);
+  background:linear-gradient(160deg,rgba(6,70,42,.55),rgba(13,23,48,.95));
+  box-shadow:0 0 18px rgba(45,255,143,.30)}
+details.notif-account .notif-title{color:var(--green)}
+details.notif-account .notif-sub b{color:var(--green)}
+details.notif-account .notif-body{border-top-color:rgba(45,255,143,.35)}
+#adAccountNotifBadge{display:inline-flex;min-width:26px;height:26px;border-radius:99px;
+  background:var(--red);color:#fff;align-items:center;justify-content:center;
+  font-size:14px;font-weight:900;padding:0 7px;vertical-align:2px;
+  box-shadow:0 0 14px rgba(255,51,85,.85)}
+#adAccountNotifBadge.hidden{display:none}
+@media(prefers-reduced-motion:reduce){details.notif{animation:none!important}}
+.admin-box-head #adNotifBadge,.admin-box-head #adAccountNotifBadge{
+  -webkit-text-fill-color:#fff;color:#fff;background:var(--red)}
+details.notif:has(.newdot)>summary{padding-right:68px}
 </style>
 </head>
 <body>
@@ -1575,8 +1699,9 @@ body.perf-lite .match-box .mb-img img.bg,body.perf-lite .splash-eagle-wrap::befo
       <div class="admin-toprow"><span class="admin-who"><img src="eagle.jpg" alt=""><span id="adminWho">👑 OWNER</span></span>
       <button class="btn btn-ghost btn-sm" id="adminLogoutTop" type="button" style="margin-left:auto">🚪 Admin Logout</button>
 </div>
-      <p class="admin-box-hint">👆 Jis <b>box</b> par tap karoge, sirf usi ka content <b>box ke andar</b> khulega.</p>
+      <p class="admin-box-hint">👆 Client type boxes hain — jis <b>box</b> par tap karoge, sirf usi ka content <b>usi box ke andar</b> khulega.</p>
       <section class="admin-panel" data-panel="matches">
+      <div id="adFrontMatch"></div>
       <div class="admin-box goldbox">
       <h3 style="letter-spacing:1px;margin:16px 0 6px">🏆 MATCHES — CREATE / MANAGE (5-6+ LIVE + UPCOMING)</h3>
       <p style="color:var(--muted);font-weight:700;margin:0 0 10px">Har match ka apna chhota box Live / Upcoming me dikhega. Naam kuch bhi likho — <b style="color:var(--gold)">FREE MATCH, CUSTOM WAR, kuch bhi</b>. Mode Solo / Duo / Squad select karo, date-time set karo — timer khud chalega. <b style="color:var(--gold)">Room ID + Password sirf booked bande ko</b> dikhega, match se 10 minute pehle unlock hoga.</p>
@@ -1705,7 +1830,8 @@ body.perf-lite .match-box .mb-img img.bg,body.perf-lite .splash-eagle-wrap::befo
       </section>
       <section class="admin-panel" data-panel="bookings">
       <div class="admin-box goldbox">
-      <h3 style="letter-spacing:1px;margin:2px 0 10px">🔔 BOOKING NOTIFICATIONS <span id="adNotifBadge" class="hidden">0</span></h3>
+      <h3 style="letter-spacing:1px;margin:2px 0 10px">🔔 SLOT BOOKED NOTIFICATIONS <span id="adNotifBadge" class="hidden">0</span></h3>
+      <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Sirf <b style="color:var(--gold)">slot book</b> hone par yahan message aayega — <b style="color:var(--gold)">squad ka naam + captain UID</b> upar dikhega, box par <b style="color:var(--cyan)">tap karte hi chaaro bande ke naam</b> khulenge. Account banne ka message yahan nahi aayega, wo <b style="color:var(--green)">Accounts box</b> me jayega.</p>
       <div id="adNotifs"></div>
       </div>
       <div class="admin-box">
@@ -1715,6 +1841,11 @@ body.perf-lite .match-box .mb-img img.bg,body.perf-lite .splash-eagle-wrap::befo
       </div>
       </section>
       <section class="admin-panel" data-panel="accounts">
+      <div class="admin-box goldbox">
+      <h3 style="letter-spacing:1px;margin:2px 0 10px">🔔 ACCOUNT NOTIFICATIONS <span id="adAccountNotifBadge" class="hidden">0</span></h3>
+      <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Jab bhi <b style="color:var(--green)">naya account</b> banega, uska message sirf yahan aayega — naam + UID ke saath. Box par tap karo, poori detail khulegi. Slot booking ka message yahan nahi aayega, wo <b style="color:var(--gold)">Bookings box</b> me jayega.</p>
+      <div id="adAccountNotifs"></div>
+      </div>
       <div class="admin-box admin-searchbox"><h3>🔍 ACCOUNT SEARCH — NAAM / UID</h3><p style="color:var(--muted);font-weight:700;margin:0 0 10px">Naam, IGN, Free Fire UID, Gmail ya #ID likho — account turant neeche aayega, wahin se <b style="color:var(--gold)">ban / freeze</b> karo.</p>      <div class="field"><input id="playerSearch" placeholder="Search name, IGN, UID, Gmail or #ID…" autocomplete="off"></div>
 </div>
       <div class="admin-box">
@@ -2553,6 +2684,10 @@ $("#signupForm").addEventListener("submit",function(e){e.preventDefault();
     }
     var u=ensureUser({name:name,ign:ign,uid:uid,gmail:gmail,salt:salt,passHash:h,createdAt:Date.now()});
     users.push(u);save("pga_users",users);save("pga_users_backup",users);
+    /* naya account = Accounts box me notification, Bookings me kabhi nahi */
+    if(typeof pushAdminNotif==="function")
+      pushAdminNotif("New player registered: "+ign+" (UID "+uid+")",null,ign,
+        {kind:"account",uid:uid,name:name,ign:ign,gmail:gmail});
     sessionEmail=uid;save("pga_session",uid);save("pga_session_backup",uid);err.textContent="";
     stampLogin(u);
     toast("🦅 Welcome to PGA Esports, "+name+"! Your code: "+u.code);
@@ -2835,10 +2970,10 @@ function rulesHTML(m){
     '</ul>'+groupJoinNoteHTML(m)+'</div>';
 }
 /* chhota attractive match box — naam, date, time, mode, slots, timer */
-function matchCardHTML(m,i){
+function matchCardHTML(m,i,featured){
   var mi=modeInfo(m),total=mi.slots,taken=matchBookings(m).length,
       left=total-taken,mine=myBooking(m),st=matchStatus(m);
-  return '<button type="button" class="match-box is-'+st+(mine?" is-mine":"")+
+  return '<button type="button" class="match-box'+(featured?" featured":"")+' is-'+st+(mine?" is-mine":"")+
     '" style="animation-delay:'+Math.min((i||0)*60,420)+'ms" data-action="open-match" data-match="'+
     esc(m.id)+'" aria-label="Open match '+esc(m.name)+'">'+
     '<span class="mb-img" style="display:block"><img class="bg" src="arena.webp" alt="" loading="lazy" decoding="async">'+
@@ -2871,7 +3006,7 @@ function renderMatchLists(){
   var live=liveMatches(),up=upcomingMatches(),all=sortedMatches(matches);
   var next=up.filter(function(m){return matchStatus(m)==="upcoming"})[0];
   var el=$("#matchListLive");
-  if(el)el.innerHTML=live.length?live.map(matchCardHTML).join("")
+  if(el)el.innerHTML=live.length?live.map(function(m,i){return matchCardHTML(m,i)}).join("")
     :emptyMatchHTML("🔴 No match LIVE right now",
       next?"Next match <b style=\"color:var(--gold)\">"+esc(next.name)+"</b> starts "+
         esc(fmtTime(next.matchTime))+" — slot abhi book kar lo, live hote hi yahin dikhega."
@@ -2882,7 +3017,7 @@ function renderMatchLists(){
     ?"<b>"+live.length+"</b> match LIVE hai — box par tap karo, andar slots, timer aur Room ID milega."
     :"Live matches ke boxes yahan dikhenge — tap karte hi andar sab kuch khulega.";
   el=$("#matchListUpcoming");
-  if(el)el.innerHTML=up.length?up.map(matchCardHTML).join("")
+  if(el)el.innerHTML=up.length?up.map(function(m,i){return matchCardHTML(m,i)}).join("")
     :emptyMatchHTML("🗓️ No upcoming match yet",
       "Admin naya FREE / CUSTOM match banayega to uska box yahan date-time ke saath dikhega.",
       "goto-live","🔴 See Live Matches");
@@ -2891,7 +3026,8 @@ function renderMatchLists(){
     ?"<b>"+up.length+"</b> upcoming match — box par tap karo, andar slot book karo."
     :"Upcoming matches ke boxes yahan dikhenge.";
   el=$("#matchListAll");
-  if(el)el.innerHTML=all.map(matchCardHTML).join("");
+  /* front me ek bada match box (sabse pehla), uske neeche baaki chhote box */
+  if(el)el.innerHTML=all.map(function(m,i){return matchCardHTML(m,i,i===0)}).join("");
   el=$("#allMatchCount");
   if(el)el.innerHTML="<b>"+all.length+"</b> match total · <b>"+live.length+
     "</b> live · <b>"+up.length+"</b> upcoming — kisi bhi box par tap karo.";
@@ -3301,7 +3437,8 @@ $("#bookForm").addEventListener("submit",function(e){e.preventDefault();
   bookings.sort(function(a,b){return a.slot-b.slot});
   save("pga_bookings",bookings);
   /* admin panel me turant message: kisne kaunsa slot book kiya */
-  pushAdminNotif(bookedTeam+" booked Slot "+pickedSlot+" in "+settings.name+" ("+bookings.length+"/"+mi.slots+" "+mi.unit+") — "+mi.label+" "+settings.map+" · "+fmtTime(settings.matchTime)+" · Captain "+players[0].ign+" · UID "+players[0].uid+" · Rank "+rank+" · Entry "+priceText(),pickedSlot,bookedTeam);
+  pushAdminNotif(bookedTeam+" booked Slot "+pickedSlot+" in "+settings.name+" ("+bookings.length+"/"+mi.slots+" "+mi.unit+") — "+mi.label+" "+settings.map+" · "+fmtTime(settings.matchTime)+" · Captain "+players[0].ign+" · UID "+players[0].uid+" · Rank "+rank+" · Entry "+priceText(),pickedSlot,bookedTeam,
+    {kind:"booking",players:players,captainUid:players[0].uid,captainIgn:players[0].ign,matchId:settings.id,matchName:settings.name});
   addXp(me(),50);
   $("#bookModal").classList.add("hidden");
   renderAll();switchTab("bookings");
@@ -3709,12 +3846,43 @@ $("#adminPin").addEventListener("keydown",function(e){
   if(e.key==="Enter"){e.preventDefault();submitAdminPin()}});
 $("#adminUid").addEventListener("keydown",function(e){
   if(e.key==="Enter"){e.preventDefault();$("#adminPin").focus()}});
-/* ---- slot book hote hi admin ko turant notification ---- */
+/* ============================================================
+   ADMIN NOTIFICATIONS — DO ALAG BOX, MIX KABHI NAHI:
+   • Bookings box: SIRF slot book hone par. Upar squad naam +
+     captain UID, box par tap = chaaro bande ke naam + UID.
+   • Accounts box: SIRF naya account banne / account action par.
+   Server se aaye purane message (bina kind wale) bhi text se
+   pehchane jate hain, taaki "New player registered" ya
+   "Admin action" kabhi SLOT BOOKED bankar Bookings me na aaye.
+   ============================================================ */
 var adminNotifs=load("pga_admin_notifs",[]);
-function pushAdminNotif(text,slot,team){
-  adminNotifs.unshift({id:Date.now()+Math.random(),text:text,slot:slot,team:team,at:Date.now(),seen:false});
-  adminNotifs=adminNotifs.slice(0,30);save("pga_admin_notifs",adminNotifs);
+if(!Array.isArray(adminNotifs))adminNotifs=[];
+function notifKind(n){
+  if(!n||typeof n!=="object")return "other";
+  var k=String(n.kind||n.type||n.category||"").toLowerCase();
+  if(/book|slot/.test(k))return "booking";
+  if(/account|signup|sign_up|register|player|admin|ban|freeze|warn/.test(k))return "account";
+  var t=String(n.text||n.message||n.title||"");
+  if(/new player registered|new account|account created|account ban|admin action|registered\s*:|sign\s?up|banned|unbanned|freeze|frozen|warning/i.test(t))return "account";
+  if(/booked slot|slot\s*\d+\s*booked|slot booked|new booking|booking confirm/i.test(t))return "booking";
+  if(n.slot&&n.team)return "booking";
+  return "other";
+}
+function unseenNotifs(kind){
+  return (Array.isArray(adminNotifs)?adminNotifs:[]).filter(function(n){
+    return !n.seen&&notifKind(n)===kind}).length;
+}
+function pushAdminNotif(text,slot,team,extra){
+  extra=extra||{};
+  var kind=extra.kind||(slot?"booking":"account");
+  var rec={id:Date.now()+Math.random(),kind:kind,text:text,slot:slot||null,
+    team:team||"",at:Date.now(),seen:false};
+  ["players","captainUid","captainIgn","matchId","matchName","uid","name","ign","gmail"]
+    .forEach(function(key){if(extra[key]!=null)rec[key]=extra[key]});
+  adminNotifs.unshift(rec);
+  adminNotifs=adminNotifs.slice(0,60);save("pga_admin_notifs",adminNotifs);
   if(typeof renderAdminNotifs==="function")renderAdminNotifs();
+  if(window.updateAdminBadges)updateAdminBadges();
   try{ /* chhoti si ding, taaki turant pata chale */
     var AC=window.AudioContext||window.webkitAudioContext;
     if(AC){var ac=pushAdminNotif._ac||(pushAdminNotif._ac=new AC());
@@ -3725,19 +3893,159 @@ function pushAdminNotif(text,slot,team){
         o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+i*.14);o.stop(ac.currentTime+i*.14+.24)})}
   }catch(e){}
   try{ if(window.Notification&&Notification.permission==="granted")
-    new Notification("PGA ESPORTS — New Slot Booked!",{body:text,icon:"eagle.jpg"}); }catch(e){}
+    new Notification(kind==="booking"?"PGA ESPORTS — New Slot Booked!"
+      :"PGA ESPORTS — New Account Created!",
+      {body:text,icon:"eagle.jpg"}); }catch(e){}
+}
+/* saare matches ki asli bookings — notification inhi se banta hai,
+   isliye Bookings me sirf sach-much book hua slot hi dikhta hai */
+function flatBookings(){
+  var out=[];
+  if(typeof matches==="undefined"||!Array.isArray(matches))return out;
+  matches.forEach(function(m){
+    var list=(typeof matchBookings==="function")?matchBookings(m):(m.bookings||[]);
+    (list||[]).forEach(function(b){if(b)out.push({match:m,booking:b})});
+  });
+  return out;
+}
+function bookingNotifItems(){
+  var flat=flatBookings(),items=[],seenKey={};
+  function keyOf(slot,team,capUid){
+    return String(slot||"")+"|"+String(team||"").toLowerCase()+"|"+String(capUid||"");
+  }
+  function add(it){
+    var k=keyOf(it.slot,it.team,it.captainUid);
+    if(seenKey[k]){ /* ek hi booking do baar nahi — naya wala rakho */
+      if(!it.seen)seenKey[k].seen=false;
+      if((it.at||0)>(seenKey[k].at||0))seenKey[k].at=it.at;
+      return;
+    }
+    seenKey[k]=it;items.push(it);
+  }
+  adminNotifs.filter(function(n){return notifKind(n)==="booking"}).forEach(function(n){
+    var t=String(n.text||"");
+    var slotM=t.match(/slot\s*(\d+)/i);
+    var slot=n.slot||(slotM?+slotM[1]:null);
+    var uidM=t.match(/UID[:\s]*(\d{4,20})/i);
+    var capUid=String(n.captainUid||n.uid||(uidM?uidM[1]:"")||"");
+    var teamM=t.match(/^(.+?)\s+booked\s+slot/i);
+    var team=n.team||(teamM?teamM[1].trim():"");
+    var capM=t.match(/captain\s+([^·|,]+)/i);
+    var matchM=t.match(/booked\s+slot\s*\d+\s+in\s+(.+?)(?:\s*\(|\s*—|\s*-|$)/i);
+    /* asli booking dhundo — chaaro naam wahin se aayenge */
+    var found=null;
+    flat.forEach(function(f){
+      if(found)return;
+      var b=f.booking,cap=(b.players&&b.players[0])||{};
+      if(n.matchId&&String(f.match.id)===String(n.matchId)&&+b.slot===+slot)found=f;
+      else if(capUid&&String(cap.uid||"")===capUid&&(!slot||+b.slot===+slot))found=f;
+      else if(slot&&+b.slot===+slot&&team&&String(b.team||"").toLowerCase()===String(team).toLowerCase())found=f;
+    });
+    var b=found?found.booking:null;
+    var players=(Array.isArray(n.players)&&n.players.length)?n.players
+      :(b&&Array.isArray(b.players)?b.players:[]);
+    if(!team&&b)team=b.team||"";
+    if(!slot&&b)slot=b.slot;
+    var cap=players[0]||{};
+    add({slot:slot,team:team||"Squad",
+      captainIgn:n.captainIgn||cap.ign||(capM?capM[1].trim():""),
+      captainUid:capUid||String(cap.uid||(b&&b.email)||""),
+      matchName:n.matchName||(found?found.match.name:(matchM?matchM[1].trim():"")),
+      players:players,at:n.at||(b&&b.at)||0,seen:!!n.seen});
+  });
+  /* jo booking notification me nahi aayi, wo bhi yahan — sirf asli slot */
+  flat.forEach(function(f){
+    var b=f.booking,players=Array.isArray(b.players)?b.players:[],cap=players[0]||{};
+    add({slot:b.slot,team:b.team||cap.ign||"Squad",captainIgn:cap.ign||"",
+      captainUid:String(cap.uid||b.email||""),matchName:f.match.name||"",
+      players:players,at:b.at||0,seen:true});
+  });
+  return items.sort(function(a,b){return (b.at||0)-(a.at||0)}).slice(0,12);
+}
+function accountNotifItems(){
+  var items=[],seenUid={};
+  adminNotifs.filter(function(n){return notifKind(n)==="account"}).forEach(function(n){
+    var t=String(n.text||"");
+    var uidM=t.match(/UID[:\s]*(\d{4,20})/i);
+    var uid=String(n.uid||(uidM?uidM[1]:"")||"");
+    var nameM=t.match(/(?:registered|new account|account created)\s*[:\-]?\s*([^(\n]+)/i);
+    var isAction=/admin action|banned|unbanned|freeze|frozen|warning/i.test(t)&&
+      !/registered|new account|account created/i.test(t);
+    var u=(uid&&typeof userByUid==="function")?userByUid(uid):null;
+    if(uid)seenUid[uid]=1;
+    items.push({action:isAction,text:t,uid:uid,
+      name:n.name||(u?u.name:"")||(nameM?nameM[1].trim():"")||n.team||"",
+      ign:n.ign||(u?u.ign:""),gmail:n.gmail||(u?u.gmail:""),
+      at:n.at||0,seen:!!n.seen});
+  });
+  /* naye account seedha account list se bhi — notification miss na ho */
+  if(typeof users!=="undefined"&&Array.isArray(users)){
+    users.slice().sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0)})
+      .slice(0,8).forEach(function(u){
+        if(!u||!u.uid||seenUid[String(u.uid)])return;
+        seenUid[String(u.uid)]=1;
+        items.push({action:false,text:"",uid:String(u.uid),name:u.name||"",
+          ign:u.ign||"",gmail:u.gmail||"",at:u.createdAt||0,seen:true});
+      });
+  }
+  return items.sort(function(a,b){return (b.at||0)-(a.at||0)}).slice(0,12);
 }
 function renderAdminNotifs(){
-  var box=$("#adNotifs");if(!box)return;
-  var unseen=adminNotifs.filter(function(n){return !n.seen}).length;
-  var badge=$("#adNotifBadge");
-  if(badge){badge.textContent=unseen;badge.classList.toggle("hidden",!unseen)}
-  box.innerHTML=adminNotifs.length?adminNotifs.slice(0,8).map(function(n){
-    return '<div class="notif"><img src="eagle.jpg" alt="PGA eagle"><div style="min-width:0">'+
-      (n.seen?"":'<span class="newdot">NEW</span>')+
-      '<b>🎟️ SLOT '+n.slot+' BOOKED — '+esc(n.team)+'</b><div>'+esc(n.text)+'</div>'+
-      '<div class="nt">🕐 '+esc(fmtTime(n.at))+'</div></div></div>';
-  }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle"><p>No booking notification yet. As soon as a squad books a slot, the message lands here instantly.</p></div>';
+  /* --- Bookings: sirf slot booked, tap par chaaro bande --- */
+  var box=$("#adNotifs");
+  if(box){
+    var unseenB=unseenNotifs("booking");
+    var badge=$("#adNotifBadge");
+    if(badge){badge.textContent=unseenB;badge.classList.toggle("hidden",!unseenB)}
+    var bItems=bookingNotifItems();
+    box.innerHTML=bItems.length?bItems.map(function(it){
+      var players=it.players||[];
+      var rows=players.length?players.map(function(pl,i){
+        return '<div class="notif-player"><span>'+(i===0?"👑 Captain":"Player "+(i+1))+
+          '</span><b>'+esc(pl.ign||"—")+'<small>UID '+esc(pl.uid||"—")+'</small></b></div>';
+      }).join(""):'<div class="notif-player"><span>👑 Captain</span><b>'+
+        esc(it.captainIgn||it.team)+'<small>UID '+esc(it.captainUid||"—")+'</small></b></div>';
+      return '<details class="notif notif-booking"><summary>'+
+        '<img src="eagle.jpg" alt="PGA eagle"><div style="min-width:0;flex:1">'+
+        (it.seen?"":'<span class="newdot">NEW</span>')+
+        '<div class="notif-title">🎟️ SLOT '+esc(it.slot||"—")+' BOOKED — '+esc(it.team)+'</div>'+
+        '<div class="notif-sub">🛡️ Squad: <b>'+esc(it.team)+'</b><br>'+
+        '👑 Captain UID: <b>'+esc(it.captainUid||"—")+'</b>'+
+        (it.captainIgn?' · '+esc(it.captainIgn):"")+
+        (it.matchName?'<br>🏆 '+esc(it.matchName):"")+'</div>'+
+        '<div class="nt">🕐 '+esc(fmtTime(it.at))+'</div>'+
+        '<span class="tap-hint">👆 TAP — '+(players.length>1?"CHAAARO BANDE KE NAAM":"PLAYER DETAIL")+'</span>'+
+        '</div></summary><div class="notif-body">'+rows+'</div></details>';
+    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle"><p>Abhi koi slot book nahi hua. Jaise hi koi squad slot book karega, yahan <b>squad naam + captain UID</b> ke saath message aayega — tap karte hi chaaro bande ke naam khulenge.</p></div>';
+  }
+  /* --- Accounts: sirf naya account / account action --- */
+  var abox=$("#adAccountNotifs");
+  if(abox){
+    var unseenA=unseenNotifs("account");
+    var abadge=$("#adAccountNotifBadge");
+    if(abadge){abadge.textContent=unseenA;abadge.classList.toggle("hidden",!unseenA)}
+    var aItems=accountNotifItems();
+    abox.innerHTML=aItems.length?aItems.map(function(it){
+      var title=it.action?"🛡️ ACCOUNT ACTION"
+        :"👤 NEW ACCOUNT"+(it.name?" — "+esc(it.name):"");
+      var detail=(it.name?'<div class="notif-player"><span>Name</span><b>'+esc(it.name)+'</b></div>':"")+
+        (it.ign?'<div class="notif-player"><span>Game name (IGN)</span><b>'+esc(it.ign)+'</b></div>':"")+
+        (it.uid?'<div class="notif-player"><span>Free Fire UID</span><b>'+esc(it.uid)+'</b></div>':"")+
+        (it.gmail?'<div class="notif-player"><span>Gmail</span><b>'+esc(it.gmail)+'</b></div>':"")+
+        (it.text?'<div class="notif-player"><span>Message</span><b>'+esc(it.text)+'</b></div>':"");
+      return '<details class="notif notif-account"><summary>'+
+        '<img src="eagle.jpg" alt="PGA eagle"><div style="min-width:0;flex:1">'+
+        (it.seen?"":'<span class="newdot">NEW</span>')+
+        '<div class="notif-title">'+title+'</div>'+
+        '<div class="notif-sub">'+(it.action?esc(it.text)
+          :'🆔 UID: <b>'+esc(it.uid||"—")+'</b>'+(it.ign?' · 🎮 '+esc(it.ign):""))+'</div>'+
+        '<div class="nt">🕐 '+esc(fmtTime(it.at))+'</div>'+
+        '<span class="tap-hint">👆 TAP — ACCOUNT DETAIL</span>'+
+        '</div></summary><div class="notif-body">'+
+        (detail||'<div class="notif-player"><span>Detail</span><b>—</b></div>')+
+        '</div></details>';
+    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle"><p>Abhi koi naya account nahi bana. Jaise hi koi player account banayega, uska naam + UID yahan aayega.</p></div>';
+  }
 }
 window.renderAdminBookings=function(){
   var box=$("#adBookings");if(!box)return;
@@ -3835,7 +4143,33 @@ function adminSlotsHTML(m){
   }
   return html;
 }
+function renderAdminFrontMatch(){
+  var wrap=$("#adFrontMatch");if(!wrap)return;
+  var m=sortedMatches(matches)[0];
+  if(!m){wrap.innerHTML="";return}
+  var mi=modeInfo(m),taken=matchBookings(m).length,left=mi.slots-taken;
+  wrap.innerHTML='<div class="admin-front-label">⭐ FRONT MATCH — SABSE PEHLA BOX</div>'+
+    '<button type="button" class="match-box featured admin-front-match is-'+matchStatus(m)+
+    '" data-edit-match="'+esc(m.id)+'" aria-label="Edit front match '+esc(m.name)+'">'+
+    '<span class="mb-img" style="display:block"><img class="bg" src="arena.webp" alt="" loading="lazy" decoding="async">'+
+    '<span class="shade"></span>'+matchBadgeHTML(m)+
+    '<img class="mb-eagle" src="eagle.jpg" alt=""></span>'+
+    '<span class="mb-body" style="display:block">'+
+    '<span class="mb-name" style="display:block">'+esc(m.name)+'</span>'+
+    '<span class="mb-when" style="display:block">🗓️ '+esc(fmtTime(m.matchTime))+'</span>'+
+    '<span class="mb-meta" style="display:block">'+mi.icon+' <b>'+mi.label+'</b> '+
+      mi.slots+' slots × '+mi.per+' · 🏝️ '+esc(mapLabel(m))+'<br>Entry <b>'+
+      (m.entryPrice>0?"₹"+m.entryPrice:"FREE")+'</b>'+
+      (m.prizePool>0?' · 🏆 ₹'+m.prizePool:"")+' · '+taken+'/'+mi.slots+' booked'+
+      (left>0?' · <b>'+left+' left</b>':"")+'</span>'+
+    '<span class="slotbar" style="display:block"><i style="width:'+
+      (mi.slots?taken/mi.slots*100:0)+'%"></i></span>'+
+    '<span class="mb-foot"><span class="mb-timer" data-match-timer="'+esc(m.id)+'">'+
+      esc(matchTimerText(m))+'</span><span class="mb-open">✏️ Edit / Manage →</span></span>'+
+    '</span></button>';
+}
 function renderAdminMatchList(){
+  renderAdminFrontMatch();
   var box=$("#adMatchList");if(!box)return;
   var list=sortedMatches(matches);
   box.innerHTML='<div style="color:var(--muted);font-weight:800;margin-bottom:10px">Total matches: <b style="color:var(--gold)">'+
@@ -4453,6 +4787,12 @@ function runSelfCheck(){
   ck("Room QR beside Room ID",!!$("#adQrFile")&&typeof readQrFile==="function");
   ck("Free match group note",typeof groupJoinNoteHTML==="function");
   ck("Admin slots inside boxes",typeof adminSlotsHTML==="function");
+  ck("Booking/Account notification alag",typeof notifKind==="function"&&
+     notifKind({text:"New player registered: X (UID 123456)"})==="account"&&
+     notifKind({text:"Admin action: account #2 -> temp"})==="account"&&
+     notifKind({text:"TEAM PGA booked Slot 3 in FREE MATCH"})==="booking"&&
+     !!$("#adAccountNotifs")&&!!$("#adNotifs"));
+  ck("Admin front match box",!!$("#adFrontMatch")&&typeof renderAdminFrontMatch==="function");
   ck("AI ban/warning/freeze detail",typeof accountStatusText==="function");
   ck("UID support connect",typeof renderAdminSupport==="function"&&!!$("#adSupport"));
   ck("Entrance eagle center",!!document.querySelector(".splash-eagle-wrap #splashLogo"));
@@ -4693,15 +5033,18 @@ function syncState(){
       selectedMatchId=keep.id;settings=keep;bookings=keep.bookings;
       window.__matchesReady=true;
     }
-    var prevUnseen=(typeof adminNotifs!=="undefined"?adminNotifs:[]).filter(function(n){return !n.seen}).length;
+    var prevBook=(typeof unseenNotifs==="function")?unseenNotifs("booking"):0;
+    var prevAcc=(typeof unseenNotifs==="function")?unseenNotifs("account"):0;
     if(typeof adminNotifs!=="undefined")adminNotifs=load("pga_admin_notifs",adminNotifs);
     users=load("pga_users",users);users.forEach(ensureUser);
     var modalOpen=!$("#bookModal").classList.contains("hidden")||
                   !$("#adminModal").classList.contains("hidden");
     if(adminUnlocked&&!$("#adminModal").classList.contains("hidden")){
       if(typeof renderAdminNotifs==="function")renderAdminNotifs();
-      var nowUnseen=(typeof adminNotifs!=="undefined"?adminNotifs:[]).filter(function(n){return !n.seen}).length;
-      if(nowUnseen>prevUnseen)toast("🔔 New slot booked! Notification upar dekho 👑");
+      var nowBook=(typeof unseenNotifs==="function")?unseenNotifs("booking"):0;
+      var nowAcc=(typeof unseenNotifs==="function")?unseenNotifs("account"):0;
+      if(nowBook>prevBook)toast("🔔 New slot booked! Bookings box me squad + captain UID dekho 👑");
+      else if(nowAcc>prevAcc)toast("👤 Naya account bana! Accounts box me dekho 🦅");
       if(window.renderAdminBookings)renderAdminBookings(); /* booked squads live */
       if(typeof renderAdminMatchList==="function")renderAdminMatchList();
       if(window.renderAdminPlayers)renderAdminPlayers();
@@ -5624,6 +5967,28 @@ function buildAdminSectionBoxes(){
     panel.id="adminPanel-"+name;
     panel.classList.remove("on");
     if(btn){
+      /* client type tile: icon chip + naam + chhota subtitle + Open pill */
+      var subs={matches:"Live + upcoming match boxes — front me ek bada match box",
+        bookings:"Slot booked — squad naam + captain UID",
+        accounts:"Naya account notification + saare players",
+        settings:"FPS, sound aur system health",
+        profile:"Owner + max 4 admins",
+        ai:"Support board + database check",
+        clips:"Edit clips + drop footage"};
+      Array.prototype.slice.call(btn.childNodes).forEach(function(node){
+        if(node.nodeType===3&&node.textContent.trim()){
+          var nameSpan=document.createElement("span");
+          nameSpan.className="admin-tile-name";
+          nameSpan.textContent=node.textContent.trim();
+          btn.replaceChild(nameSpan,node);
+        }
+      });
+      var sub=document.createElement("span");
+      sub.className="admin-tile-sub";sub.textContent=subs[name]||"";
+      btn.appendChild(sub);
+      var openPill=document.createElement("span");
+      openPill.className="admin-tile-open";openPill.textContent="Open →";
+      btn.appendChild(openPill);
       btn.classList.remove("on");
       btn.setAttribute("aria-expanded","false");
       btn.setAttribute("aria-controls",panel.id);
@@ -5648,9 +6013,10 @@ window.updateAdminBadges=function(){
     el.textContent=n;el.classList.toggle("hidden",!n)}
   try{
     setBadge("anavMatchesBadge",typeof matches!=="undefined"&&matches?matches.length:0);
-    var unseen=(typeof adminNotifs!=="undefined"?adminNotifs:[]).filter(function(n){return !n.seen}).length;
-    setBadge("anavBookingsBadge",unseen);
-    setBadge("anavAccountsBadge",typeof users!=="undefined"&&users?users.length:0);
+    var unseenB=(typeof unseenNotifs==="function")?unseenNotifs("booking"):0;
+    var unseenA=(typeof unseenNotifs==="function")?unseenNotifs("account"):0;
+    setBadge("anavBookingsBadge",unseenB);
+    setBadge("anavAccountsBadge",unseenA);
   }catch(e){}
 };
 window.showAdminPanel=function(name,keepScroll){
@@ -5665,6 +6031,8 @@ window.showAdminPanel=function(name,keepScroll){
     b.classList.toggle("on",on);
     b.setAttribute("aria-selected",on?"true":"false");
     b.setAttribute("aria-expanded",on?"true":"false");
+    var pill=b.querySelector(".admin-tile-open");
+    if(pill)pill.textContent=on?"Close ↑":"Open →";
   });
   if(!name){updateAdminBadges();return}
   if(!keepScroll){
@@ -5674,15 +6042,23 @@ window.showAdminPanel=function(name,keepScroll){
       openBox.scrollIntoView({behavior:"smooth",block:"start"})},40);
   }
   if(name==="bookings"){
-    /* notifications dekhi gayi = seen, badge saaf */
-    if(typeof adminNotifs!=="undefined"&&adminNotifs.some(function(n){return !n.seen})){
-      adminNotifs.forEach(function(n){n.seen=true});
+    /* sirf slot-booked notifications seen — account wale Accounts me rahenge */
+    if(typeof adminNotifs!=="undefined"&&adminNotifs.some(function(n){
+        return !n.seen&&notifKind(n)==="booking"})){
+      adminNotifs.forEach(function(n){if(notifKind(n)==="booking")n.seen=true});
       save("pga_admin_notifs",adminNotifs);
-      if(typeof renderAdminNotifs==="function")renderAdminNotifs();
     }
+    if(typeof renderAdminNotifs==="function")renderAdminNotifs();
     if(typeof window.renderAdminBookings==="function")renderAdminBookings();
   }
   if(name==="accounts"){
+    /* sirf account notifications seen — booking wale Bookings me rahenge */
+    if(typeof adminNotifs!=="undefined"&&adminNotifs.some(function(n){
+        return !n.seen&&notifKind(n)==="account"})){
+      adminNotifs.forEach(function(n){if(notifKind(n)==="account")n.seen=true});
+      save("pga_admin_notifs",adminNotifs);
+    }
+    if(typeof renderAdminNotifs==="function")renderAdminNotifs();
     if(typeof renderAdminPlayers==="function")renderAdminPlayers();
     if(window.innerWidth>=900)setTimeout(function(){
       var inp=$("#playerSearch");if(inp)inp.focus({preventScroll:true})},250);
@@ -7046,8 +7422,8 @@ function makeAdminBoxes(){
   /* har panel me sirf ek zaroori box pehle khula, baaki band chhote box */
   var preferred={
     matches:"MATCHES — CREATE",
-    bookings:"BOOKING NOTIFICATIONS",
-    accounts:"ACCOUNT HISTORY",
+    bookings:"SLOT BOOKED NOTIFICATIONS",
+    accounts:"ACCOUNT NOTIFICATIONS",
     settings:"APP SETTINGS",
     profile:"ALL ADMINS",
     ai:"CUSTOMER SUPPORT",
