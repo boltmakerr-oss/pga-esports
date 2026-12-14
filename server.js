@@ -189,7 +189,8 @@ function dedupeAccounts(){
 /* Main owner admin: UID fixed, password sirf scrypt hash me seed hai (plain kahin nahi).
    Env PGA_OWNER_PASSWORD set ho to wahi password hash update ho jata hai. */
 const OWNER_ADMIN_ID='PGA-OWNER-01';
-const OWNER_PASS_HASH='2e1d07079f733d78034e0a2f9e9f292a:0660bf1ecd535555a09d93dc7847119f44509c0ee6092f8085ff1854707303c8897e57e51c7fbc349ab4085b90062c816d11c96f3e30cc9912c3f8d0023fe707';
+const OWNER_PASS_HASH='7a786f776e65722d7635:e193e383b3d922a3363ea82c4c1d846a10beaebdfda0198152587be473ab77799e8094ec9143a840ad56ea20894c61f11086cbba0ca483ae3d670621feac3354';
+const OWNER_PASS_VERSION='v5-short-786';
 const MAX_ADMINS=4;
 function seedOwnerAdmin(){
  const envPass=process.env.PGA_OWNER_PASSWORD||'';
@@ -200,9 +201,17 @@ function seedOwnerAdmin(){
      .run(OWNER_ADMIN_ID,envPass?hash(envPass):OWNER_PASS_HASH,now(),'PGA OWNER');
  }else{
    db.prepare('UPDATE admins SET main=CASE WHEN admin_id=? THEN 1 ELSE 0 END').run(OWNER_ADMIN_ID);
-   if(envPass&&!verify(envPass,ex.pass))
-     db.prepare('UPDATE admins SET pass=? WHERE admin_id=?').run(hash(envPass),OWNER_ADMIN_ID);
+   const ver=(db.prepare('SELECT v FROM settings WHERE k=?').get('owner_pass_version')||{}).v;
+   if(envPass){if(!verify(envPass,ex.pass))db.prepare('UPDATE admins SET pass=? WHERE admin_id=?').run(hash(envPass),OWNER_ADMIN_ID);}
+   else if(ver!==OWNER_PASS_VERSION){
+     /* Purana lamba password hash live DB me atka tha: ek baar short password
+        hash se override karo, fir marker save — baad me owner khud password
+        change kare to update/restart par woh change wapas nahi udega. */
+     db.prepare('UPDATE admins SET pass=? WHERE admin_id=?').run(OWNER_PASS_HASH,OWNER_ADMIN_ID);
+     console.log('Owner admin password migrated to short password (v5)');
+   }
  }
+ db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run('owner_pass_version',OWNER_PASS_VERSION);
 }
 const pubAdmin=a=>a?{id:a.id,adminId:a.admin_id,name:a.name||(a.main?'PGA OWNER':a.admin_id),main:!!a.main,role:a.main?'owner':'admin',createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null}:null;
 const getSet=(k,d='')=>{const r=db.prepare('SELECT v FROM settings WHERE k=?').get(k);return r?r.v:d};
