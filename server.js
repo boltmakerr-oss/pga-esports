@@ -159,9 +159,16 @@ const server=http.createServer(async(req,res)=>{
   }
   return send(res,404,{error:'Not found'});
  }
- // static
- let fp=path.join(__dirname,'public',p==='/'?'index.html':p);
- if(!fp.startsWith(path.join(__dirname,'public'))||!fs.existsSync(fp)||fs.statSync(fp).isDirectory())fp=path.join(__dirname,'public','index.html');
+ // static: public/ first, root fallback (GitHub upload may place files at root)
+ const rel=p==='/'?'index.html':p.replace(/^\//,'');
+ const pubDir=path.join(__dirname,'public');
+ let fp=path.join(pubDir,rel);
+ if(!fp.startsWith(pubDir)||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){
+   const rootFp=path.join(__dirname,rel);
+   const allowed=['index.html','eagle.jpg','bermuda.mp3'].includes(rel);
+   if(allowed&&fs.existsSync(rootFp)&&!fs.statSync(rootFp).isDirectory())fp=rootFp;
+   else fp=fs.existsSync(path.join(pubDir,'index.html'))?path.join(pubDir,'index.html'):path.join(__dirname,'index.html');
+ }
  res.writeHead(200,{'Content-Type':MIME[path.extname(fp)]||'text/html','Cache-Control':'no-cache'});
  fs.createReadStream(fp).pipe(res);
  }catch(e){console.error(e);send(res,500,{error:'Server error'})}
