@@ -3091,8 +3091,7 @@ body{top:0!important}
 <div class="modal hidden" id="notifModal" role="dialog" aria-label="Notifications">
   <div class="sheet">
     <button class="iconbtn x" id="notifClose" type="button" aria-label="Close notifications">✕</button>
-    <div class="sheet-head"><img class="book-eagle" src="eagle.jpg" alt="PGA eagle logo"><h2>🔔 NOTIFICATIONS</h2></div>
-    <p style="color:var(--muted);font-weight:700;margin:2px 0 14px">Admin messages, Room ID + Password, FREE MATCH alerts and timers — every update will appear here.</p>
+    <div class="sheet-head"><img class="book-eagle" src="eagle.jpg" alt="PGA eagle logo"><h2>🔔 NOTIFICATION</h2></div>
     <div id="notifList"></div>
   </div>
 </div>
@@ -8928,7 +8927,7 @@ function renderClientNotifs(){
   var items=clientNotifications();
   if(!items.length){
     box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle.jpg" alt="PGA eagle">'+
-      '<p>No notifications yet.<br>Admin messages, Room IDP and FREE MATCH alerts will appear here as soon as they arrive 🔔</p></div>';
+      '<p>No notifications yet 🔔</p></div>';
     return;
   }
   box.innerHTML=items.map(function(it){
@@ -12998,6 +12997,7 @@ document.addEventListener('click',function(e){
    document.getElementById('bcTitle').value='';document.getElementById('bcText').value='';
    if(ok)ok.textContent='✅ Notification bhej diya — '+r.sent+' ID par gaya. Player ke 🔔 bell + AI chat me dikhega.';
    toast('📣 Broadcast gaya — '+r.sent+' ID par');
+   setTimeout(poll,300);
  }).catch(function(er){b.disabled=false;if(err)err.textContent='⚠️ '+er.message});
 },true);
 /* festival quick-send: naam ke saath har ID ko */
@@ -13036,7 +13036,7 @@ style.textContent=
 '.pga-ncard .nnew{float:right;background:#ff1638;color:#fff;font-family:Orbitron;font-size:10px;font-weight:900;letter-spacing:1px;padding:4px 9px;border-radius:99px}';
 document.head.appendChild(style);
 function fmt(d){try{return new Date(d).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return d||''}}
-function titleOf(n){if(n.kind==='admin')return 'Admin message';if(n.kind==='broadcast'||n.kind==='client')return 'PGA ESPORTS';return n.title||'PGA ESPORTS'}
+function titleOf(n){if(n.kind==='admin')return 'Admin message';if(n.kind==='broadcast'||n.kind==='bot'||n.kind==='client')return 'PGA ESPORTS';return n.title||'PGA ESPORTS'}
 function merged(serverRows){
  var out=[],keys={};
  function push(it){
@@ -13052,10 +13052,13 @@ function merged(serverRows){
  try{
   var local=(typeof clientNotifications==='function')?clientNotifications():[];
   (local||[]).forEach(function(it){
-   push({id:it.id,title:it.title||'PGA ESPORTS',text:String(it.text||'').trim(),
+   var isBc=String(it.id||'').indexOf('bc-')===0;
+   var isSup=String(it.id||'').indexOf('sup-')===0;
+   push({id:it.id,title:isBc?'PGA ESPORTS':isSup?'Admin message':(it.title||'PGA ESPORTS'),
+         text:String(it.text||'').trim(),
          created:it.displayAt||it.at||Date.now(),kind:'local',unread:!!it.unread,
          action:it.action||'',matchId:it.matchId||'',timerTo:it.timerTo||0,
-         timerLabel:it.timerLabel||'',red:false});
+         timerLabel:it.timerLabel||'',red:isBc||isSup});
   });
  }catch(e){}
  out.sort(function(a,b){return (new Date(b.created).getTime()||0)-(new Date(a.created).getTime()||0)});
@@ -13072,8 +13075,7 @@ function ensurePanel(){
  if(w)return w;
  w=document.createElement('div');w.id='pgaNotifWrap';
  w.innerHTML='<div id="pgaNotifSlide" role="dialog" aria-label="Notifications">'+
-  '<div id="pgaNotifHead"><img src="eagle.jpg" alt="PGA eagle"><div><h2>🔔 NOTIFICATIONS</h2>'+
-  '<p>Admin messages, Room ID + Password, FREE MATCH alerts and timers — every update will appear here.</p></div>'+
+  '<div id="pgaNotifHead"><img src="eagle.jpg" alt="PGA eagle"><div><h2>🔔 NOTIFICATION</h2></div>'+
   '<button id="pgaNotifClose" type="button" aria-label="Close notifications">✕</button></div>'+
   '<div id="pgaNotifList"></div></div>';
  document.body.appendChild(w);
@@ -13096,7 +13098,7 @@ function ensurePanel(){
 function renderPanel(force){
  var list=document.getElementById('pgaNotifList');if(!list)return;
  var rows=merged(last);
- var sig=rows.map(function(n){return n.id+':'+(n.unread?1:0)}).join(',');
+ var sig=rows.map(function(n){return n.id+':'+(n.unread?1:0)+':'+String(n.text||'').length}).join(',');
  paintBadge(rows);
  if(!force&&sig===lastSig)return; /* kuch nahi badla — panel stable, no flicker */
  lastSig=sig;
@@ -13108,7 +13110,7 @@ function renderPanel(force){
    '<div class="nx'+(n.red?'':' plain')+'">'+esc(n.text)+'</div>'+
    (n.timerTo?'<div class="nx" data-cn-timer="'+n.timerTo+'" data-cn-label="'+esc(n.timerLabel||'⏳ ')+'"></div>':'')+
    '<small>🕐 '+esc(fmt(n.created))+'</small></button>';
- }).join(''):'<div class="pga-ncard"><span class="nt">PGA ESPORTS</span><div class="nx plain">No notifications yet. Admin messages, Room IDP and FREE MATCH alerts will appear here 🔔</div></div>';
+ }).join(''):'<div class="pga-ncard"><span class="nt">PGA ESPORTS</span><div class="nx plain">No notifications yet 🔔</div></div>';
  list.scrollTop=scroll;
 }
 function markSeen(){
@@ -13130,7 +13132,7 @@ function openPanel(){
  renderPanel(true);
  requestAnimationFrame(function(){w.classList.add('open')});
  /* server se fresh lao, panel khula hi rahega — band/reopen nahi hoga */
- if(tok())api('/api/notifications').then(function(j){last=j.notifications||[];renderPanel(false)}).catch(function(){});
+ if(tok())api('/api/notifications').then(function(j){last=j.notifications||[];renderPanel(true)}).catch(function(){});
  setTimeout(function(){markSeen();paintBadge()},600);
 }
 function closePanel(){
@@ -13158,6 +13160,29 @@ document.addEventListener('click',function(e){
  if(panelOpen)closePanel();else openPanel();
 },true);
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&panelOpen)closePanel()});
+/* BOT notification server par bhi: bot/winner/badge ka client notification
+   pehle sirf isi phone ke local storage me rehta tha — dusre phone ke panel
+   me kabhi nahi aata tha. Ab admin token ho to server broadcast bhi jayega,
+   title PGA ESPORTS (peela), message red. Local wala dedupe se ek hi dikhega. */
+if(typeof pushAdminNotif==='function'&&!pushAdminNotif.__srv){
+ var __origPush=pushAdminNotif;
+ var __wrapped=function(text,slot,team,extra){
+  var r=__origPush(text,slot,team,extra);
+  try{
+   extra=extra||{};
+   if(extra.kind==='client'&&atok()&&String(text||'').trim().length>=3){
+    var body={text:String(text).trim().slice(0,500),kind:'bot'};
+    if(extra.audience==='booked')body.target='booked';
+    else if(Array.isArray(extra.uids)&&extra.uids.length)body.uids=extra.uids.map(String);
+    else body.target='all';
+    api('/api/admin/broadcast',true,body).then(function(){setTimeout(poll,300)}).catch(function(){});
+   }
+  }catch(e){}
+  return r;
+ };
+ __wrapped.__srv=1;
+ window.pushAdminNotif=__wrapped;
+}
 poll();setInterval(poll,1000);
 setInterval(function(){if(!panelOpen)paintBadge()},3000);
 })();
