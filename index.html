@@ -2893,28 +2893,22 @@ body{top:0!important}
         <div id="aiResults"></div>
       </div>
       <div class="admin-box goldbox">
-        <h3>🚪 ROOM KICK / BAN LIST — UNFAIR BANDA</h3>
-        <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Room me koi <b style="color:#ff8296">unregistered / unfair banda</b> bulaya gaya aur tumne <b style="color:var(--gold)">kick</b> kiya? Yahan uska record save karo — <b style="color:var(--gold)">screenshot</b> ke saath. Jis <b style="color:var(--cyan)">registered team captain</b> ki team me wo tha, usko <b style="color:#ff8296">BAN</b> karo — wo account tab tak nahi khulega jab tak player login page se <b style="color:var(--gold)">Admin Support</b> me baat karke admin se unban na karaye. AI check me ❌ galat bande ke neeche <b style="color:var(--gold)">🚪 Kick Record</b> button dabate hi ye form khud bhar jayega.</p>
+        <h3>🚪 ROOM KICK — CAPTAIN FREEZE</h3>
+        <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Bas <b style="color:var(--gold)">3 cheez</b> bharo. <b style="color:#ff8296">🧊 Captain FREEZE</b> dabate hi registered captain ka account <b style="color:var(--gold)">server par turant freeze</b> ho jayega — unban sirf tum karoge, Admin Support me baat ke baad.</p>
         <div id="kickStats" style="margin-bottom:12px"></div>
-        <div class="grid2">
-          <div class="field"><label>Kick kiya gaya banda (naam / IGN)</label><input id="kickName" placeholder="e.g. UnknownPlayer123" autocomplete="off"></div>
-          <div class="field"><label>Kick bande ka UID (optional)</label><input id="kickUid" inputmode="numeric" placeholder="UID ho to likho" autocomplete="off"></div>
-          <div class="field"><label>Slot Number</label><input id="kickSlot" inputmode="numeric" placeholder="e.g. 3" autocomplete="off"></div>
-          <div class="field"><label>Team Name</label><input id="kickTeam" placeholder="e.g. TEAM PGA" autocomplete="off"></div>
-          <div class="field"><label>Registered Captain — PGAID / UID / IGN</label><input id="kickCaptain" placeholder="PGAID #10001 / UID / Captain IGN" autocomplete="off"></div>
-          <div class="field"><label>Kitni baar warning di?</label><input id="kickWarnings" inputmode="numeric" placeholder="e.g. 4" autocomplete="off"></div>
-        </div>
-        <div class="field"><label>Kick / Ban Reason</label><input id="kickReason" placeholder="e.g. Warning ke baad bhi unregistered banda room me bulaya" maxlength="180" autocomplete="off"></div>
+        <div class="field"><label>1) Unregistered banda ka naam *</label><input id="kickName" placeholder="e.g. UnknownPlayer123" autocomplete="off"></div>
+        <div class="field"><label>2) Us bande ka ID / UID (optional)</label><input id="kickUid" inputmode="numeric" placeholder="ID ho to likho, na ho to khali chhodo" autocomplete="off"></div>
+        <div class="field"><label>3) Captain ka registered ID — PGAID / UID / IGN</label><input id="kickCaptain" placeholder="PGAID #10001 / UID / Captain IGN" autocomplete="off"></div>
         <label class="proof-btn">📸 KICK SCREENSHOT LAGAO (PROOF)
           <input type="file" id="kickShotFile" accept="image/*" class="hidden"></label>
         <div id="kickShotPreview" class="hidden" style="margin-top:11px"></div>
         <div class="err" id="kickErr"></div><div class="okmsg" id="kickOk"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn btn-cyan btn-sm" id="kickSaveBtn" type="button">🚪 Kick Record Save Karo</button>
-          <button class="btn btn-red btn-sm" id="kickBanBtn" type="button">🚫 Kick + Registered Captain BAN Karo</button>
+          <button class="btn btn-red btn-sm" id="kickBanBtn" type="button">🧊 Kick + Captain FREEZE Karo</button>
         </div>
         <h3 style="letter-spacing:1px;margin:20px 0 10px">🚫 KICK / BAN LIST — SEARCHABLE</h3>
-        <div class="field"><input id="kickSearch" placeholder="Search naam, UID, PGAID, team, slot ya captain…" autocomplete="off"></div>
+        <div class="field"><input id="kickSearch" placeholder="Search naam, ID, PGAID ya captain…" autocomplete="off"></div>
         <div id="kickList"></div>
       </div>
       <div class="admin-box goldbox">
@@ -10121,21 +10115,17 @@ window.renderKickList=function(){
       (k.captainBanned?' <span class="badge live">🚫 CAPTAIN BANNED</span>':
         ' <span class="badge">🚪 KICK RECORD</span>')+
       '<div class="kv"><span>Kick banda UID</span><b>'+esc(k.kickedUid||"— UID nahi mila")+'</b></div>'+
-      '<div class="kv"><span>Slot / Team</span><b>'+(k.slot?"Slot "+esc(k.slot):"—")+
-        (k.team?" · "+esc(k.team):"")+'</b></div>'+
       '<div class="kv"><span>Registered Captain</span><b>'+
         esc(k.captainIgn||"—")+(k.captainPgaSeq?" · PGAID #"+esc(k.captainPgaSeq):"")+
         (k.captainUid?" · UID "+esc(k.captainUid):"")+'</b></div>'+
-      '<div class="kv"><span>Warning di gayi</span><b>'+esc(k.warnings||"—")+' baar</b></div>'+
-      '<div class="kv"><span>Reason</span><b>'+esc(k.reason||"—")+'</b></div>'+
       '<div class="kv"><span>Kick time</span><b>'+esc(fmtTime(k.at))+'</b></div>'+
       (cap?'<div style="font-weight:900;margin-top:8px;color:'+(capBan?"#ff8296":"var(--green)")+'">'+
         esc(banStatusLine(cap).split("\n")[0])+'</div>':"")+
       (k.screenshot?'<img class="kick-shot" src="'+k.screenshot+'" alt="Kick screenshot proof">':
         '<div style="color:var(--muted);font-weight:800;margin-top:8px">📸 Screenshot attached nahi hai.</div>')+
       '<div class="kick-actions">'+
-      (cap&&!capBan?'<button class="btn btn-red btn-sm" data-kick-ban="'+k.id+'" type="button">🚫 Captain BAN Karo</button>':"")+
-      (cap&&capBan?'<button class="btn btn-cyan btn-sm" data-kick-unban="'+k.id+'" type="button">✅ Captain Unban Karo</button>':"")+
+      (cap&&!capBan?'<button class="btn btn-red btn-sm" data-kick-ban="'+k.id+'" type="button">🧊 Captain FREEZE Karo</button>':"")+
+      (cap&&capBan?'<button class="btn btn-cyan btn-sm" data-kick-unban="'+k.id+'" type="button">✅ Captain Unfreeze Karo</button>':"")+
       (cap?'<button class="btn btn-gold btn-sm" data-support-connect="'+esc(cap.uid)+'" type="button">👑 Captain Se Baat</button>':"")+
       '<button class="btn btn-ghost btn-sm" data-kick-del="'+k.id+'" type="button">🗑 Record Hatao</button>'+
       '</div></div>';
@@ -10152,44 +10142,48 @@ function saveKickRecord(banCaptain){
   var err=$("#kickErr"),ok=$("#kickOk");
   err.textContent="";ok.textContent="";
   var name=$("#kickName").value.trim();
-  if(name.length<2){err.textContent="⚠️ Kick kiye gaye bande ka naam likho.";$("#kickName").focus();return}
+  if(name.length<2){err.textContent="⚠️ 1) Unregistered bande ka naam likho — naam mandatory hai.";$("#kickName").focus();return}
   var capRaw=$("#kickCaptain").value.trim();
-  var cap=kickFormCaptain();
-  if(banCaptain&&!cap){
-    err.textContent="⚠️ Registered captain nahi mila — captain ka sahi PGAID (#10001), UID ya IGN likho, tabhi BAN hoga. Bina ban ke sirf kick record save kar sakte ho.";
+  if(banCaptain&&!capRaw){
+    err.textContent="⚠️ 3) Captain ka registered ID likho — PGAID (#10001), UID ya IGN. Tabhi freeze hoga.";
     $("#kickCaptain").focus();return;
   }
-  var slot=$("#kickSlot").value.trim(),team=$("#kickTeam").value.trim();
-  var reason=$("#kickReason").value.trim()||
-    "Room me unregistered / unfair banda bulaya — warning ke baad kick kiya gaya.";
-  var rec={id:Date.now()+Math.floor(Math.random()*9999),at:Date.now(),
-    kickedName:name,kickedUid:$("#kickUid").value.replace(/\D/g,""),
-    slot:slot,team:team,
-    captainIgn:cap?cap.ign:capRaw,captainUid:cap?String(cap.uid):"",
-    captainPgaSeq:cap?pgaSeqOf(cap):"",
-    warnings:$("#kickWarnings").value.trim(),
-    reason:reason,
-    screenshot:pendingKickShot?pendingKickShot.proofData:"",
-    captainBanned:false};
-  if(banCaptain&&cap){
-    var banReason="Room me unregistered/unfair player '"+name+"' bulaya"+
-      (slot?" (Slot "+slot+")":"")+(team?" — Team "+team:"")+
-      ". The kick happened after warnings, so the registered captain account is banned/frozen. "+
-      "To get unbanned, talk to Admin Support on the login page. Reason: "+reason;
-    applyAccountBan(cap,{type:"freeze",reason:banReason,source:"room-kick",
-      proof:pendingKickShot||null});
-    rec.captainBanned=true;rec.bannedAt=Date.now();
+  var reason="Room me unregistered/unfair player '"+name+"' bulaya gaya — kick ke baad registered captain account freeze kiya gaya. Unban ke liye login page Admin Support me baat karo.";
+  function finish(cap){
+    var rec={id:Date.now()+Math.floor(Math.random()*9999),at:Date.now(),
+      kickedName:name,kickedUid:$("#kickUid").value.replace(/\D/g,""),
+      captainIgn:cap?(cap.ign||cap.name||""):capRaw,
+      captainUid:cap?String(cap.uid):"",
+      captainPgaSeq:cap?(cap.pgaSeq||String(cap.pgaid||"").replace(/\D/g,"")):"",
+      reason:reason,
+      screenshot:pendingKickShot?pendingKickShot.proofData:"",
+      captainBanned:!!banCaptain,bannedAt:banCaptain?Date.now():0};
+    var list=loadKicks();list.unshift(rec);saveKicks(list);
+    renderKickList();
+    ok.textContent=banCaptain
+      ?"✅ Done — "+name+" kick record save + captain "+rec.captainIgn+
+        " (PGAID #"+rec.captainPgaSeq+" · UID "+rec.captainUid+") server par FREEZE ho gaya. Uske phone par turant ban screen aayegi, account tab tak nahi khulega jab tak tum unfreeze na karo."
+      :"✅ Done — "+name+" ka kick record save ho gaya. Captain freeze karna hai to neeche list se 🧊 Captain FREEZE dabao.";
+    toast(banCaptain?"🧊 Captain FREEZE ho gaya — "+rec.captainIgn:"🚪 Kick record save ho gaya");
+    ["kickName","kickUid","kickCaptain"]
+      .forEach(function(id){document.getElementById(id).value=""});
+    pendingKickShot=null;renderKickShotPreview();
   }
-  var list=loadKicks();list.unshift(rec);saveKicks(list);
-  renderKickList();
-  ok.textContent=banCaptain
-    ?"✅ Done — "+name+" kick record save + registered captain "+cap.ign+
-      " ("+pgaIdText(cap)+") is BAN/FREEZE. That account will not open until you unban it after talking on login page Admin Support."
-    :"✅ Done — "+name+" ka kick record screenshot ke saath save ho gaya. Captain ban karna hai to neeche list se 🚫 Captain BAN dabao.";
-  toast(banCaptain?"🚫 Captain BAN ho gaya — "+cap.ign:"🚪 Kick record save ho gaya");
-  ["kickName","kickUid","kickSlot","kickTeam","kickCaptain","kickWarnings","kickReason"]
-    .forEach(function(id){document.getElementById(id).value=""});
-  pendingKickShot=null;renderKickShotPreview();
+  if(!banCaptain){finish(kickFormCaptain());return}
+  /* FREEZE server par pakka — pehle local-only tha, isliye captain freeze
+     hota hi nahi tha (admin sync local ban ko mita deta tha) */
+  if(typeof window.__pgaKickServerAction!=="function"){
+    err.textContent="⚠️ Server freeze abhi ready nahi — page refresh karke admin login check karo, phir dobara dabao.";
+    return;
+  }
+  var btn=$("#kickBanBtn");if(btn){btn.disabled=true;btn.textContent="🧊 Freeze ho raha hai…"}
+  window.__pgaKickServerAction(capRaw,true,reason,pendingKickShot||null)
+  .then(function(cap){finish(cap)})
+  .catch(function(e){
+    err.textContent="⚠️ Captain freeze nahi hua: "+e.message;
+  }).then(function(){
+    if(btn){btn.disabled=false;btn.textContent="🧊 Kick + Captain FREEZE Karo"}
+  });
 }
 document.addEventListener("change",function(e){
   if(!e.target||e.target.id!=="kickShotFile"||!adminUnlocked)return;
@@ -10213,8 +10207,6 @@ document.addEventListener("click",function(e){
   if(fill&&adminUnlocked){
     $("#kickName").value=fill.dataset.kickName||"";
     $("#kickUid").value=fill.dataset.kickUid||"";
-    $("#kickSlot").value=fill.dataset.kickSlot||"";
-    $("#kickTeam").value=fill.dataset.kickTeam||"";
     $("#kickCaptain").value=fill.dataset.kickCaptain||"";
     if(window.openAdminBox)openAdminBox($("#kickName"));
     setTimeout(function(){
@@ -10228,7 +10220,7 @@ document.addEventListener("click",function(e){
         pendingKickShot=proof;renderKickShotPreview();
       }).catch(function(){});
     }
-    toast("🚪 Kick form bhar gaya — screenshot check karke Captain BAN dabao");
+    toast("🚪 Kick form bhar gaya — 🧊 Captain FREEZE dabao");
     return;
   }
   if(!adminUnlocked)return;
@@ -10237,27 +10229,39 @@ document.addEventListener("click",function(e){
     var list=loadKicks(),rec=null;
     list.forEach(function(k){if(String(k.id)===banBtn.dataset.kickBan)rec=k});
     if(!rec)return;
-    var cap=userByUid(rec.captainUid);
-    if(!cap){toast("⚠️ Registered captain account nahi mila");return}
-    applyAccountBan(cap,{type:"freeze",source:"room-kick",
-      reason:"Room me unregistered/unfair player '"+rec.kickedName+"' bulaya"+
-        (rec.slot?" (Slot "+rec.slot+")":"")+(rec.team?" — Team "+rec.team:"")+
-        ". The registered captain account is banned/frozen. To get unbanned, talk to Admin Support on the login page. Reason: "+(rec.reason||""),
-      proof:rec.screenshot?{proofType:"image",proofData:rec.screenshot,proofName:"kick-screenshot.jpg"}:null});
-    rec.captainBanned=true;rec.bannedAt=Date.now();saveKicks(list);
-    renderKickList();
-    toast("🚫 Captain BAN — "+cap.ign+" ("+pgaIdText(cap)+")");
+    if(!rec.captainUid){toast("⚠️ Is record me captain ka registered ID nahi hai — upar form me captain ID bhar ke freeze karo");return}
+    if(typeof window.__pgaKickServerAction!=="function"){toast("⚠️ Server freeze ready nahi — page refresh karo");return}
+    banBtn.disabled=true;banBtn.textContent="🧊 Freeze ho raha hai…";
+    window.__pgaKickServerAction(rec.captainUid,true,
+      "Room me unregistered/unfair player '"+rec.kickedName+"' bulaya gaya — registered captain account freeze. Unban ke liye login page Admin Support me baat karo.",
+      rec.screenshot?{proofType:"image",proofData:rec.screenshot,proofName:"kick-screenshot.jpg"}:null)
+    .then(function(cap){
+      rec.captainBanned=true;rec.bannedAt=Date.now();
+      rec.captainIgn=cap.ign||rec.captainIgn;
+      rec.captainPgaSeq=cap.pgaSeq||rec.captainPgaSeq;
+      saveKicks(list);renderKickList();
+      toast("🧊 Captain FREEZE — "+rec.captainIgn+" (PGAID #"+rec.captainPgaSeq+")");
+    }).catch(function(e){
+      banBtn.disabled=false;banBtn.textContent="🧊 Captain FREEZE Karo";
+      toast("⚠️ Freeze nahi hua: "+e.message);
+    });
     return;
   }
   var unbanBtn=e.target.closest?e.target.closest("[data-kick-unban]"):null;
   if(unbanBtn){
     var list2=loadKicks(),rec2=null;
     list2.forEach(function(k){if(String(k.id)===unbanBtn.dataset.kickUnban)rec2=k});
-    if(!rec2)return;
-    var cap2=userByUid(rec2.captainUid);
-    if(cap2)applyAccountUnban(cap2,"room-kick");
-    rec2.captainBanned=false;saveKicks(list2);renderKickList();
-    toast("✅ Captain unban ho gaya");
+    if(!rec2||!rec2.captainUid)return;
+    if(typeof window.__pgaKickServerAction!=="function"){toast("⚠️ Server ready nahi — page refresh karo");return}
+    unbanBtn.disabled=true;unbanBtn.textContent="✅ Unfreeze ho raha hai…";
+    window.__pgaKickServerAction(rec2.captainUid,false,"",null)
+    .then(function(){
+      rec2.captainBanned=false;saveKicks(list2);renderKickList();
+      toast("✅ Captain unfreeze ho gaya");
+    }).catch(function(e){
+      unbanBtn.disabled=false;unbanBtn.textContent="✅ Captain Unfreeze Karo";
+      toast("⚠️ Unfreeze nahi hua: "+e.message);
+    });
     return;
   }
   var delBtn=e.target.closest?e.target.closest("[data-kick-del]"):null;
@@ -12067,6 +12071,66 @@ window.__pgaBadgeServer=function(uid,on,reject){
       if(window.__pgaMePoll)window.__pgaMePoll();})
     .catch(function(e){try{toast("⚠️ Badge server par save nahi hua: "+e.message)}catch(_){}});
 };
+/* ROOM KICK captain freeze server par pakka (pehle local-only tha —
+   captain freeze hota hi nahi tha). raw = PGAID / UID / IGN / Gmail. */
+window.__pgaKickServerAction=function(raw,freeze,reason,proof){
+  if(!atok())return Promise.reject(new Error("Admin server login nahi hai — admin panel dobara login karke try karo."));
+  var q=String(raw||"").trim();
+  if(!q)return Promise.reject(new Error("Captain ka registered ID likho."));
+  var digits=q.replace(/\D/g,"");
+  var searchQ=/#|pga\s*id/i.test(q)&&digits?digits:q;
+  return api("/api/admin/accounts?q="+encodeURIComponent(searchQ),"GET",null,true)
+  .then(function(r){
+    var accs=r.accounts||[],low=q.toLowerCase();
+    var exact=accs.filter(function(a){
+      return String(a.uid)===digits&&digits.length>=5||
+        String(a.pgaid||"").toLowerCase()===("#"+digits)||
+        String(a.ign||"").toLowerCase()===low||
+        String(a.name||"").toLowerCase()===low||
+        String(a.gmail||"").toLowerCase()===low});
+    var acc=exact.length===1?exact[0]:(accs.length===1?accs[0]:null);
+    if(!acc){
+      if(accs.length>1)throw new Error("'"+q+"' se "+accs.length+" account mile — sahi captain ka PGAID likho: "+
+        accs.slice(0,4).map(function(a){return (a.pgaid||"")+" "+(a.ign||"")}).join(" · "));
+      throw new Error("Registered captain account nahi mila: '"+q+"' — sahi PGAID (#10001), UID ya IGN likho.");
+    }
+    return api("/api/admin/action","POST",{accountId:acc.id,
+      status:freeze?"freeze":"active",reason:String(reason||"").slice(0,160),
+      proof:proof||null},true).then(function(res){
+        if(window.__pgaAdminSync)window.__pgaAdminSync();
+        if(window.__pgaMePoll)window.__pgaMePoll();
+        return res.account||acc;
+      });
+  });
+};
+/* Bot/accounts wala ban-unban bhi server par jaye (local-only gadbad band) */
+if(typeof window.applyAccountBan==="function"&&!window.__pgaBanWrapped){
+  window.__pgaBanWrapped=true;
+  var __origBan=window.applyAccountBan,__origUnban=window.applyAccountUnban;
+  window.applyAccountBan=function(u,opts){
+    var ban=__origBan(u,opts);
+    if(u&&u.uid&&atok()&&opts&&opts.source!=="room-kick"){
+      var st=opts.type==="perm"?"perm":opts.type==="temp"?"temp":"freeze";
+      api("/api/admin/accounts?q="+encodeURIComponent(u.uid),"GET",null,true)
+      .then(function(r){
+        var acc=(r.accounts||[]).filter(function(a){return String(a.uid)===String(u.uid)})[0];
+        if(!acc)throw new Error("Account server par nahi mila");
+        return api("/api/admin/action","POST",{accountId:acc.id,status:st,
+          days:opts.days||7,reason:String(opts.reason||"").slice(0,160),
+          proof:opts.proof||null},true);
+      }).then(function(){if(window.__pgaAdminSync)window.__pgaAdminSync();
+        if(window.__pgaMePoll)window.__pgaMePoll();})
+      .catch(function(e){try{toast("⚠️ Ban server par save nahi hua: "+e.message)}catch(_){}});
+    }
+    return ban;
+  };
+  if(typeof __origUnban==="function")window.applyAccountUnban=function(u,source){
+    __origUnban(u,source);
+    if(u&&u.uid&&atok())
+      window.__pgaKickServerAction(String(u.uid),false,"",null)
+      .catch(function(e){try{toast("⚠️ Unban server par save nahi hua: "+e.message)}catch(_){}});
+  };
+}
 window.__pgaBadgeApply=function(){if(!tok())return Promise.resolve();return api("/api/badge/apply","POST",{}).catch(function(){})};
 window.__pgaMePoll=function(){
   if(!tok())return;

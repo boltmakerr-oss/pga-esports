@@ -511,7 +511,7 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/accounts'){
      const rawQ=String(u.searchParams.get('q')||'').trim();
      const q='%'+rawQ+'%',qd='%'+normUid(rawQ)+'%',qg='%'+normGmail(rawQ)+'%';
-     const rows=db.prepare('SELECT * FROM accounts WHERE name LIKE ? OR real_name LIKE ? OR uid LIKE ? OR uid LIKE ? OR gmail LIKE ? OR gmail LIKE ? ORDER BY id DESC').all(q,q,q,qd,q,qg);
+     const rows=db.prepare('SELECT * FROM accounts WHERE name LIKE ? OR real_name LIKE ? OR uid LIKE ? OR uid LIKE ? OR gmail LIKE ? OR gmail LIKE ? OR pgaid LIKE ? OR pgaid LIKE ? ORDER BY id DESC').all(q,q,q,qd,q,qg,q,'%#'+normUid(rawQ)+'%');
      return send(res,200,{accounts:rows.map(r=>pub(expireBan(r))),total:rows.length});
    }
    if(p==='/api/admin/action'&&req.method==='POST'){
