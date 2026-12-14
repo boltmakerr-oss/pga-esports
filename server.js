@@ -23,9 +23,10 @@ CREATE TABLE IF NOT EXISTS reset_requests(id INTEGER PRIMARY KEY,uid TEXT,gmail 
 CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,folder TEXT,title TEXT,url TEXT,note TEXT,created TEXT);
 CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot INTEGER,team TEXT,created TEXT);
 CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT);
+CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT);
 CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);`);
 try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
-for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT'])try{db.exec(q)}catch(e){}
+for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT','ALTER TABLE tickets ADD COLUMN reply_proof TEXT'])try{db.exec(q)}catch(e){}
 try{db.exec('ALTER TABLE bookings ADD COLUMN match_id TEXT')}catch(e){}
 // migrate old single-match bookings: slot/captain were globally UNIQUE -> per-match unique
 try{const sql=(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='bookings'").get()||{}).sql||'';
@@ -34,8 +35,8 @@ try{const sql=(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND 
  DROP TABLE bookings;ALTER TABLE bookings_new RENAME TO bookings;`)}}catch(e){console.error('booking migration',e)}
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot);CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id);');
 /* ---------- FREE permanent DB: Turso (libSQL) mirror + journal ---------- */
-const TABLES=['accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs'];
-const ID_TABLES=new Set(['accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs']);
+const TABLES=['accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes'];
+const ID_TABLES=new Set(['accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes']);
 const TURSO_URL=(process.env.TURSO_DATABASE_URL||(/^libsql:/.test(process.env.DATABASE_URL||'')?process.env.DATABASE_URL:'')).replace(/^libsql:\/\//,'https://').replace(/\/$/,'');
 const TURSO_TOKEN=process.env.TURSO_AUTH_TOKEN||process.env.DATABASE_AUTH_TOKEN||'';
 const TURSO_ON=!!(TURSO_URL&&TURSO_TOKEN);
@@ -46,12 +47,13 @@ const TURSO_SCHEMA=[
 `CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY,admin_id INTEGER,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY,slot INTEGER,team TEXT,captain_id INTEGER,players TEXT,created TEXT,rank TEXT,mode TEXT,match_id TEXT)`,
 `CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)`,
-`CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,account_id INTEGER,msg TEXT,proof TEXT,status TEXT DEFAULT 'open',created TEXT,uid TEXT,ign TEXT,admin_reply TEXT,replied_at TEXT,reply_by TEXT)`,
+`CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,account_id INTEGER,msg TEXT,proof TEXT,status TEXT DEFAULT 'open',created TEXT,uid TEXT,ign TEXT,admin_reply TEXT,replied_at TEXT,reply_by TEXT,reply_proof TEXT)`,
 `CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY,title TEXT,detail TEXT,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS reset_requests(id INTEGER PRIMARY KEY,uid TEXT,gmail TEXT,note TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
 `CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,folder TEXT,title TEXT,url TEXT,note TEXT,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot INTEGER,team TEXT,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
+`CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT,room_qr TEXT)`,
 `ALTER TABLE admins ADD COLUMN name TEXT`,`ALTER TABLE admins ADD COLUMN last_login TEXT`,`ALTER TABLE matches ADD COLUMN room_qr TEXT`,`ALTER TABLE tickets ADD COLUMN uid TEXT`,`ALTER TABLE tickets ADD COLUMN ign TEXT`,`ALTER TABLE tickets ADD COLUMN admin_reply TEXT`,`ALTER TABLE tickets ADD COLUMN replied_at TEXT`,`ALTER TABLE tickets ADD COLUMN reply_by TEXT`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_uid ON accounts(uid)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_gmail ON accounts(gmail)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
@@ -135,6 +137,7 @@ async function initDb(){
  journalOn=true;
  dedupeAccounts();
  seedOwnerAdmin();
+ factoryReset(false);
  seedMatch();
 }
 const MODES={solo:{slots:48,perSlot:1,label:'SOLO'},duo:{slots:24,perSlot:2,label:'DUO'},squad:{slots:12,perSlot:4,label:'SQUAD'}};
@@ -236,6 +239,21 @@ function seedMatch(){if(db.prepare('SELECT COUNT(*) c FROM matches').get().c)ret
  db.prepare('INSERT INTO matches(id,name,type,mode,map,match_time,room_id,room_pass,entry_price,prize_pool,opts,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
  .run('m-default','FREE MATCH','free',MODES[getSet('mode')]?getSet('mode'):'squad',getSet('map','Bermuda'),getSet('booking_open')==='1'?getSet('match_time')||null:null,getSet('room_id'),getSet('room_password'),parseInt(getSet('entry_price','0'))||0,parseInt(getSet('prize_pool','0'))||0,JSON.stringify(opts),now());
  db.prepare("UPDATE bookings SET match_id='m-default' WHERE match_id IS NULL OR match_id=''").run();}
+/* ONE-TIME FACTORY RESET (2026-12-14 order): sab player ID + tournament data
+   saaf, sirf admin panel/admins bache. Marker settings me save hota hai
+   (Turso par bhi), isliye ye sirf EK baar chalega — naye account/update
+   par dobara data nahi udega. */
+const RESET_VERSION='reset-2026-12-14-v1';
+function factoryReset(force){
+ const done=(db.prepare('SELECT v FROM settings WHERE k=?').get('factory_reset_version')||{}).v;
+ if(!force&&done===RESET_VERSION)return false;
+ for(const t of ['bookings','tickets','proofs','notifications','records','reset_requests','clips','otp_codes','sessions','matches','accounts'])
+   db.prepare('DELETE FROM '+t).run();
+ for(const k of ['mode','map','match_time','booking_open','room_id','room_password','entry_price','prize_pool','min_rank','perspective','char_skill','gun_attr','headshot_only','airdrop','room_type','extra_rules'])
+   db.prepare('DELETE FROM settings WHERE k=?').run(k);
+ db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run('factory_reset_version',RESET_VERSION);
+ console.log('Factory reset done: player/tournament data cleared, admins kept');
+ return true;}
 /* seedMatch() initDb() me restore ke baad chalta hai */
 const getMatch=id=>id?db.prepare('SELECT * FROM matches WHERE id=?').get(String(id)):db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_time IS NULL THEN 1 ELSE 0 END,match_time,created').get();
 const allMatches=()=>db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_time IS NULL THEN 1 ELSE 0 END,match_time,created').all();
@@ -361,25 +379,31 @@ const server=http.createServer(async(req,res)=>{
    const r=db.prepare('INSERT INTO proofs(account_id,uid,ign,name,proof_type,proof_data,proof_name,created) VALUES(?,?,?,?,?,?,?,?)')
      .run(a?a.id:null,a?a.uid:String(b.uid||'guest'),a?a.name:String(b.ign||'Guest'),a?(a.real_name||a.name):String(b.name||'Guest'),type,data,String(b.proofName||'proof').slice(0,160),now());
    db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('📎 Proof uploaded by '+(a?a.name:'Guest')+' (UID '+(a?a.uid:'guest')+') — admin review pending',now());
+   if(a)db.prepare('INSERT INTO tickets(account_id,msg,proof,created,uid,ign) VALUES(?,?,?,?,?,?)')
+     .run(a.id,'📎 Proof '+(type==='video'?'video':'photo')+' bheja: '+String(b.proofName||'proof').slice(0,80),data,now(),String(a.uid),a.name);
    return send(res,200,{ok:true,id:Number(r.lastInsertRowid),status:'pending'});
   }
   if(p==='/api/support'&&req.method==='POST'){
-   const a=auth(req);const msg=String(b.message||'').trim().slice(0,2000);
+   const a=auth(req);let msg=String(b.message||'').trim().slice(0,2000);
+   const proofData=String(b.proofData||b.proof||'');
+   if(proofData&&!/^(data:(image|video)\/|https?:\/\/)/.test(proofData))return send(res,400,{error:'Send a photo/video proof file or a valid link.'});
+   if(proofData.length>14000000)return send(res,413,{error:'Proof file is too large. Send a smaller photo/clip.'});
+   if(!msg&&proofData)msg='📎 Proof photo bheja';
    if(!msg)return send(res,400,{error:'Write a message first.'});
-   if(/hacker|refund|cheat|hack/i.test(msg)&&!b.proof)return send(res,400,{error:'No. Proof required — send a video proof link with details.'});
+   if(/hacker|refund|cheat|hack/i.test(msg)&&!proofData)return send(res,400,{error:'No. Proof required — send a video proof link with details.'});
    const uid=a?String(a.uid):String(b.uid||'').replace(/\D/g,'');
    if(!uid)return send(res,400,{error:'Please log in first, so your message connects to your UID.'});
    const acc=a||db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
    if(!acc)return send(res,404,{error:'This UID is not registered. Sign up first with this UID, then message admin.'});
    const r=db.prepare('INSERT INTO tickets(account_id,msg,proof,created,uid,ign) VALUES(?,?,?,?,?,?)')
-     .run(acc?acc.id:null,msg,b.proof||'',now(),uid,acc?acc.name:String(b.ign||'Guest'));
+     .run(acc?acc.id:null,msg,proofData,now(),uid,acc?acc.name:String(b.ign||'Guest'));
    db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('💬 Support message — UID '+uid+': '+msg.slice(0,120),now());
    return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid,reply:'Ticket sent to admin ✅ Admin ka jawab isi chat me UID par aayega.'});
   }
   if(p==='/api/support/mine'){
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
    const rows=db.prepare('SELECT * FROM tickets WHERE account_id=? OR uid=? ORDER BY id DESC LIMIT 30').all(a.id,String(a.uid));
-   return send(res,200,{uid:String(a.uid),tickets:rows.map(t=>({id:t.id,uid:t.uid||String(a.uid),ign:t.ign||a.name,message:t.msg,status:t.status,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||''}))});
+   return send(res,200,{uid:String(a.uid),tickets:rows.map(t=>({id:t.id,uid:t.uid||String(a.uid),ign:t.ign||a.name,message:t.msg,proof:t.proof||'',status:t.status,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',replyProof:t.reply_proof||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||''}))});
   }
   if(p==='/api/forgot'&&req.method==='POST'){
    const a=b.gmail?db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(normUid(b.uid),normGmail(b.gmail)):db.prepare('SELECT * FROM accounts WHERE uid=?').get(normUid(b.uid));
@@ -392,6 +416,40 @@ const server=http.createServer(async(req,res)=>{
    if(b.recoveryCode)return send(res,400,{error:'Wrong recovery code'});
    db.prepare('INSERT INTO reset_requests(uid,gmail,note,created) VALUES(?,?,?,?)').run(a.uid,a.gmail,b.note||'No recovery code',now());
    return send(res,200,{ok:true,reply:'Request sent to admin. Send a clear Free Fire profile screenshot in support; it will be approved after UID match.'});
+  }
+  if(p==='/api/forgot/otp'&&req.method==='POST'){
+   const a=db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(normUid(b.uid),normGmail(b.gmail));
+   if(!a)return send(res,404,{error:'Account not found. Check UID + Gmail.'});
+   if(rate('otp:'+a.uid))return send(res,429,{error:'Too many code requests. Please wait 10 minutes.'});
+   const key=process.env.PGA_RESEND_API_KEY||process.env.RESEND_API_KEY||'';
+   const from=process.env.PGA_OTP_FROM||process.env.OTP_FROM||'';
+   if(!key||!from)return send(res,503,{error:'Gmail code sending is not switched on yet on the server. Use your Recovery Code above, or request Admin Approval below — both work right now.',emailNotConfigured:true});
+   const code=String(crypto.randomInt(100000,1000000));
+   const mail=await fetch('https://api.resend.com/emails',{method:'POST',
+     headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+     body:JSON.stringify({from,to:[a.gmail],subject:'PGA ESPORTS password code: '+code,
+       text:'Your PGA ESPORTS password reset code is '+code+'. It works for 10 minutes. Never share this code with anyone.'})});
+   if(!mail.ok){console.error('OTP mail fail',mail.status);return send(res,502,{error:'Gmail code could not be sent. Use your Recovery Code, or request Admin Approval.'})}
+   db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);
+   db.prepare('INSERT INTO otp_codes(account_id,code_hash,expires,attempts,created) VALUES(?,?,?,?,?)')
+     .run(a.id,hash(code),new Date(Date.now()+600000).toISOString(),0,now());
+   fail('otp:'+a.uid);
+   return send(res,200,{ok:true,reply:'Code sent to your Gmail. Copy it from Gmail and paste it here — it works for 10 minutes.'});
+  }
+  if(p==='/api/forgot/otp/verify'&&req.method==='POST'){
+   const a=db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(normUid(b.uid),normGmail(b.gmail));
+   if(!a)return send(res,404,{error:'Account not found. Check UID + Gmail.'});
+   if(!b.newPassword)return send(res,400,{error:'Enter a new password.'});
+   const row=db.prepare('SELECT * FROM otp_codes WHERE account_id=? ORDER BY id DESC').get(a.id);
+   if(!row||new Date(row.expires)<new Date())return send(res,400,{error:'Code expired. Send a new code to Gmail.'});
+   if(row.attempts>=5)return send(res,429,{error:'Too many wrong codes. Send a new code to Gmail.'});
+   if(!verify(String(b.code||'').trim(),row.code_hash)){
+     db.prepare('UPDATE otp_codes SET attempts=attempts+1 WHERE id=?').run(row.id);
+     return send(res,400,{error:'Wrong Gmail code. Copy the 6-digit code from Gmail exactly.'});}
+   db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);
+   db.prepare('UPDATE accounts SET pass=? WHERE id=?').run(hash(b.newPassword),a.id);
+   db.prepare('DELETE FROM sessions WHERE account_id=?').run(a.id);
+   return send(res,200,{ok:true,reply:'Password reset done. Please log in.'});
   }
   // ADMIN
   if(p==='/api/admin/status'){const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;return send(res,200,{configured:true,count:c,max:MAX_ADMINS,ownerId:OWNER_ADMIN_ID})}
@@ -545,33 +603,46 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{ok:true,admin:pubAdmin(created),count:c+1,max:MAX_ADMINS});
    }
    if(p==='/api/admin/message'&&req.method==='POST'){
-     const uid=normUid(b.uid),message=String(b.message||'').trim().slice(0,2000);
+     const uid=normUid(b.uid);let message=String(b.message||'').trim().slice(0,2000);
+     const replyProof=String(b.proofData||b.replyProof||'');
+     if(replyProof&&!/^data:(image|video)\//.test(replyProof))return send(res,400,{error:'Send a photo/video file.'});
+     if(replyProof.length>14000000)return send(res,413,{error:'Photo is too large. Send a smaller photo.'});
      if(!uid)return send(res,400,{error:'Enter the player UID.'});
+     if(!message&&replyProof)message='📎 Admin ne photo bheja';
      if(!message)return send(res,400,{error:'Write a message first.'});
      const acc=db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
      if(!acc)return send(res,404,{error:'This UID is not registered on the server. Only a registered UID can receive admin messages.'});
-     const r=db.prepare("INSERT INTO tickets(account_id,msg,proof,created,uid,ign,admin_reply,replied_at,reply_by,status) VALUES(?,?,?,?,?,?,?,?,?,'replied')")
-       .run(acc.id,'Admin message', '',now(),String(acc.uid),acc.name,message,now(),adm.admin_id);
+     const r=db.prepare("INSERT INTO tickets(account_id,msg,proof,created,uid,ign,admin_reply,replied_at,reply_by,status,reply_proof) VALUES(?,?,?,?,?,?,?,?,?,'replied',?)")
+       .run(acc.id,'Admin message', '',now(),String(acc.uid),acc.name,message,now(),adm.admin_id,replyProof);
      db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('👑 Admin message sent to '+acc.name+' (UID '+acc.uid+'): '+message.slice(0,100),now());
-     return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid:String(acc.uid),ign:acc.name,adminReply:message});}
+     return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid:String(acc.uid),ign:acc.name,adminReply:message,replyProof});}
    if(p==='/api/admin/tickets'){
      const rows=db.prepare('SELECT t.*,a.uid acc_uid,a.name acc_name FROM tickets t LEFT JOIN accounts a ON a.id=t.account_id ORDER BY t.id DESC LIMIT 80').all();
-     return send(res,200,{tickets:rows.map(t=>({id:t.id,accountId:t.account_id,uid:t.uid||t.acc_uid||'',ign:t.ign||t.acc_name||'',message:t.msg,msg:t.msg,proof:t.proof,status:t.status,created:t.created,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||''})),
+     return send(res,200,{tickets:rows.map(t=>({id:t.id,accountId:t.account_id,uid:t.uid||t.acc_uid||'',ign:t.ign||t.acc_name||'',message:t.msg,msg:t.msg,proof:t.proof||'',status:t.status,created:t.created,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',replyProof:t.reply_proof||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||''})),
        resets:db.prepare('SELECT * FROM reset_requests ORDER BY id DESC').all()});}
    if(p==='/api/admin/tickets/reply'&&req.method==='POST'){
      const t=db.prepare('SELECT * FROM tickets WHERE id=?').get(b.id);
      if(!t)return send(res,404,{error:'Support ticket not found'});
-     const reply=String(b.reply||'').trim().slice(0,2000);
+     let reply=String(b.reply||'').trim().slice(0,2000);
+     const replyProof=String(b.proofData||b.replyProof||'');
+     if(replyProof&&!/^data:(image|video)\//.test(replyProof))return send(res,400,{error:'Send a photo/video file.'});
+     if(replyProof.length>14000000)return send(res,413,{error:'Photo is too large. Send a smaller photo.'});
+     if(!reply&&replyProof)reply='📎 Admin ne photo bheja';
      if(!reply)return send(res,400,{error:'Reply likho'});
-     db.prepare("UPDATE tickets SET admin_reply=?,replied_at=?,reply_by=?,status='replied' WHERE id=?")
-       .run(reply,now(),adm.admin_id,t.id);
-     return send(res,200,{ok:true,id:t.id,uid:t.uid||'',adminReply:reply})}
+     db.prepare("UPDATE tickets SET admin_reply=?,replied_at=?,reply_by=?,status='replied',reply_proof=? WHERE id=?")
+       .run(reply,now(),adm.admin_id,replyProof,t.id);
+     return send(res,200,{ok:true,id:t.id,uid:t.uid||'',adminReply:reply,replyProof})}
    if(p==='/api/admin/records'){const q='%'+(u.searchParams.get('q')||'')+'%';return send(res,200,{records:db.prepare('SELECT * FROM records WHERE title LIKE ? OR detail LIKE ? OR created LIKE ? ORDER BY id DESC').all(q,q,q)})}
    if(p==='/api/admin/clips'&&req.method==='GET')return send(res,200,{clips:db.prepare('SELECT * FROM clips ORDER BY id DESC').all()});
    if(p==='/api/admin/clips'&&req.method==='POST'){if(!['edit','drop'].includes(b.folder)||!b.title)return send(res,400,{error:'Choose folder and title'});db.prepare('INSERT INTO clips(folder,title,url,note,created) VALUES(?,?,?,?,?)').run(b.folder,b.title,b.url||'',b.note||'',now());return send(res,200,{ok:true})}
    if(p==='/api/admin/clips/delete'&&req.method==='POST'){db.prepare('DELETE FROM clips WHERE id=?').run(b.id);return send(res,200,{ok:true})}
    if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id').all(since)})}
-   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c,maxAdmins:MAX_ADMINS,db:{persistent:TURSO_ON,mode:TURSO_ON?'turso-permanent':'local-temporary'}});
+   if(p==='/api/admin/factory-reset'&&req.method==='POST'){
+     if(!adm.main)return send(res,403,{error:'Only the owner admin can factory reset'});
+     if(b.confirm!=='RESET')return send(res,400,{error:'Type RESET to confirm'});
+     factoryReset(true);seedMatch();
+     return send(res,200,{ok:true,accounts:0,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c});}
+   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c,maxAdmins:MAX_ADMINS,db:{persistent:TURSO_ON,mode:TURSO_ON?'turso-permanent':'local-temporary'},emailOtp:!!((process.env.PGA_RESEND_API_KEY||process.env.RESEND_API_KEY)&&(process.env.PGA_OTP_FROM||process.env.OTP_FROM))});
    if(p==='/api/admin/backup'&&req.method==='GET'){
      return send(res,200,{app:'pga-esports',version:1,exportedAt:now(),persistent:TURSO_ON,tables:localSnapshot()});}
    if(p==='/api/admin/restore'&&req.method==='POST'){

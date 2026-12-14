@@ -1386,7 +1386,7 @@ details.notif:has(.newdot)>summary{padding-right:68px}
         <div class="field" style="margin-top:12px"><label>Code received on Gmail (copy-paste it)</label>
           <input id="fgGmailCode" inputmode="numeric" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="6-digit code"></div>
         <button class="btn btn-ghost" id="fgGmailVerifyBtn" type="button" style="width:100%">✅ Verify Code & Set New Password</button>
-        <p style="color:var(--muted);font-weight:700;font-size:14px;margin:10px 0 0">ℹ️ This is a demo version — no real email is sent here. On the final server the code will go to your Gmail. Until then, reset with the Recovery Code above, or request Admin Approval below — both work right now.</p>
+        <p style="color:var(--muted);font-weight:700;font-size:14px;margin:10px 0 0">ℹ️ Code Gmail par tabhi jayega jab server par email sending ON ho. Code na aaye to Recovery Code ya Admin Approval use karo — dono abhi kaam karte hain.</p>
       </div>
       <button class="linkbtn" type="button" id="fgNoCodeBtn">No recovery code? Request admin approval</button>
       <div id="fgAdminBox" class="hidden" style="text-align:left;margin-top:8px">
@@ -7248,6 +7248,7 @@ window.renderAdminSupport=function(){
       '<div class="field"><label>Reply to UID '+esc(th.uid)+'</label>'+
       '<input data-support-input="'+esc(th.uid)+'" placeholder="Admin reply likho…" autocomplete="off"></div>'+
       '<div style="display:flex;gap:7px;flex-wrap:wrap">'+
+      '<input type="file" accept="image/*,video/*" data-support-photo="'+esc(th.uid)+'" style="width:100%;margin:8px 0">'+
       '<button class="btn btn-gold btn-sm" data-support-reply="'+esc(th.uid)+'" type="button">📩 Reply Bhejo</button>'+
       '<button class="btn btn-ghost btn-sm" data-support-resolve="'+esc(th.uid)+'" type="button">'+
       (th.status==="resolved"?"↩ Reopen":"✅ Resolved")+'</button></div></details></div>';
@@ -7294,7 +7295,7 @@ document.addEventListener("click",function(e){
     var ruid=reply.dataset.supportReply;
     var input=document.querySelector('[data-support-input="'+ruid+'"]');
     var rtext=input?input.value.trim():"";
-    if(!rtext){toast("⚠️ Reply likho pehle");if(input)input.focus();return}
+    var __rf=document.querySelector('[data-support-photo="'+ruid+'"]');if(!rtext&&!(__rf&&__rf.files&&__rf.files[0])){toast("⚠️ Reply likho ya photo chuno");if(input)input.focus();return}
     addSupportMessage(ruid,"admin",rtext);
     toast("📩 Reply UID "+ruid+" ko bhej diya");
     renderAdminSupport();
@@ -7655,6 +7656,26 @@ cap("forgotForm",function(){
       $("#liUid").value=$("#fgUid").value.replace(/\D/g,"")}
   }).catch(function(e){err.textContent="⚠️ "+e.message});
 });
+document.addEventListener("click",function(e){
+  if(!e.target||(e.target.id!=="fgGmailSendBtn"&&e.target.id!=="fgGmailVerifyBtn"))return;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  var err=$("#fgErr"),ok=$("#fgOk");err.textContent="";ok.textContent="";
+  var uid=$("#fgUid").value.replace(/\D/g,""),gmail=$("#fgGmail").value.trim().toLowerCase();
+  if(!uid||!gmail){err.textContent="⚠️ Enter UID + account Gmail first.";return}
+  if(e.target.id==="fgGmailSendBtn"){
+    ok.textContent="📧 Sending code to Gmail…";
+    api("/api/forgot/otp","POST",{uid:uid,gmail:gmail}).then(function(r){
+      ok.textContent="✅ "+r.reply;
+    }).catch(function(er){ok.textContent="";err.textContent="⚠️ "+er.message});
+  }else{
+    var code=$("#fgGmailCode").value.trim(),np=$("#fgPass").value;
+    if(!code){err.textContent="⚠️ Copy-paste the 6-digit code from Gmail.";return}
+    if(!np){err.textContent="⚠️ Enter a new password above first.";return}
+    api("/api/forgot/otp/verify","POST",{uid:uid,gmail:gmail,code:code,newPassword:np})
+    .then(function(r){ok.textContent="✅ "+r.reply;showAuthForm("login");$("#liUid").value=uid})
+    .catch(function(er){err.textContent="⚠️ "+er.message});
+  }
+},true);
 cap("bookForm",function(){
   var err=$("#bkErr");err.textContent="";var mi=modeInfo();
   if(!pickedSlot){err.textContent="⚠️ First pick an OPEN slot above.";return}
@@ -8112,13 +8133,18 @@ window.roomHTML=function(m){
       var seen={};try{seen=JSON.parse(localStorage.getItem(seenKey)||"{}")}catch(e){}
       var changed=false;
       (r.tickets||[]).slice().reverse().forEach(function(t){
-        if(t.adminReply&&seen[t.id]!==t.adminReply){
+        if(t.adminReply&&seen[t.id]!==t.adminReply+"|"+(t.replyProof?"photo":"")){
           var fresh=!t.repliedAt||(Date.now()-t.repliedAt<10*60*1000);
           var firstEver=!localStorage.getItem(seenKey);
-          seen[t.id]=t.adminReply;changed=true;
+          seen[t.id]=t.adminReply+"|"+(t.replyProof?"photo":"");changed=true;
           if(fresh||!firstEver){
-            if(typeof addMsg==="function")
+            if(typeof addMsg==="function"){
               addMsg("👑 Admin reply (UID "+t.uid+"):\n"+t.adminReply,"bot");
+              if(t.replyProof&&/^data:image\//.test(t.replyProof)&&typeof addProofMsg==="function")
+                addProofMsg({proofType:"image",proofData:t.replyProof},"👑 Admin photo");
+              else if(t.replyProof&&/^data:video\//.test(t.replyProof)&&typeof addProofMsg==="function")
+                addProofMsg({proofType:"video",proofData:t.replyProof},"👑 Admin video");
+            }
             toast("💬 Admin ka reply aaya — AI chat kholo");
           }
         }
@@ -8138,7 +8164,8 @@ if(typeof addSupportMessage==="function"&&!window.__supportWrapped){
   window.addSupportMessage=function(uid,from,text,proof){
     var msg=__origAddSupport(uid,from,text,proof);
     if(from==="user"&&String(text||"").indexOf("Proof bheja")<0){
-      api("/api/support","POST",{message:String(text||""),uid:String(uid||"")})
+      api("/api/support","POST",{message:String(text||""),uid:String(uid||""),
+        proofData:(proof&&proof.proofData)||""})
         .then(function(){if(window.__pgaAdminSync)window.__pgaAdminSync()})
         .catch(function(er){
           if(typeof addMsg==="function")
@@ -8163,12 +8190,32 @@ window.renderSupportBoard=function(){
        (t.ign?' · '+esc(t.ign):"")+' <span style="color:var(--muted);font-size:12.5px">'+
        esc(t.createdAt?fmtTime(t.createdAt):"")+'</span></div>'+
        '<p style="margin:6px 0;font-weight:700">'+esc(t.message||t.msg||"")+'</p>'+
+       (t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
+       (t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>':"")+
        (t.adminReply?'<p style="margin:6px 0;color:var(--green);font-weight:800">👑 Tumhara reply: '+esc(t.adminReply)+'</p>':"")+
+       (t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
        '<div style="display:flex;gap:8px;margin-top:8px"><input data-support-reply="'+t.id+'" placeholder="Reply likho…" style="flex:1">'+
        '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div></div>';
    }).join(""):'<p style="color:var(--muted);font-weight:700">Abhi koi support message nahi aaya.</p>');
 };
-function adminMessageToUid(uid,text,okEl,errEl){
+(function(){
+  var st=document.getElementById("supportText");
+  if(st&&!document.getElementById("supportPhoto")){
+    var f=document.createElement("input");f.type="file";f.id="supportPhoto";
+    f.accept="image/*,video/*";f.style.cssText="width:100%;margin-top:8px";
+    st.parentNode.appendChild(f);
+    var h=document.createElement("div");h.className="proof-warn";
+    h.textContent="📎 Photo/video bhi bhej sakte ho — player ki AI chat me dikhega.";
+    st.parentNode.appendChild(h);
+  }
+})();
+function adminMessageToUid(uid,text,okEl,errEl,fileEl){
+  var file=(fileEl&&fileEl.files&&fileEl.files[0])||
+    (document.getElementById("supportPhoto")&&document.getElementById("supportPhoto").files[0]);
+  var proofP=file?(typeof fileToProof==="function"?fileToProof(file):Promise.resolve(null)):Promise.resolve(null);
+  return proofP.then(function(proof){
+  return api("/api/admin/message","POST",{uid:String(uid||"").replace(/\D/g,""),message:text,
+    proofData:(proof&&proof.proofData)||""},true)
   return api("/api/admin/message","POST",{uid:String(uid||"").replace(/\D/g,""),message:text},true)
   .then(function(r){
     var msg="✅ Message sent to "+(r.ign||"player")+" (UID "+r.uid+") — player ke AI chat me dikhega.";
@@ -8176,6 +8223,7 @@ function adminMessageToUid(uid,text,okEl,errEl){
     return window.__pgaAdminSync();
   }).catch(function(er){
     if(errEl)errEl.textContent="⚠️ "+er.message;toast("⚠️ "+er.message);throw er;});
+  });
 }
 document.addEventListener("click",function(e){
   if(!adminUnlocked)return;
@@ -8188,7 +8236,7 @@ document.addEventListener("click",function(e){
     if(!/^\d{4,20}$/.test(uid)){if(err)err.textContent="⚠️ Enter a valid player UID.";return}
     if(!text){if(err)err.textContent="⚠️ Write a message first.";return}
     adminMessageToUid(uid,text,ok,err).then(function(){
-      if($("#supportText"))$("#supportText").value="";
+      if($("#supportText"))$("#supportText").value="";if($("#supportPhoto"))$("#supportPhoto").value="";
       if(window.renderAdminSupport)renderAdminSupport();
     }).catch(function(){});
     return;
@@ -8199,8 +8247,8 @@ document.addEventListener("click",function(e){
     var ruid=threadReply.dataset.supportReply;
     var input=document.querySelector('[data-support-input="'+ruid+'"]');
     var rtext=input?input.value.trim():"";
-    if(!rtext){toast("⚠️ Reply likho pehle");if(input)input.focus();return}
-    adminMessageToUid(ruid,rtext,null,null).then(function(){
+    var __rf=document.querySelector('[data-support-photo="'+ruid+'"]');if(!rtext&&!(__rf&&__rf.files&&__rf.files[0])){toast("⚠️ Reply likho ya photo chuno");if(input)input.focus();return}
+    adminMessageToUid(ruid,rtext,null,null,document.querySelector('[data-support-photo="'+ruid+'"]')).then(function(){
       if(input)input.value="";
       if(window.renderAdminSupport)renderAdminSupport();
     }).catch(function(){});
@@ -8243,8 +8291,16 @@ window.renderAdminSupport=function(){
       var out="";
       if(t.message&&t.message!=="Admin message")
         out+='<div class="support-msg user"><b>👤 Player</b> · '+esc(t.createdAt?fmtTime(t.createdAt):"")+'\n'+esc(t.message)+'</div>';
+      if(t.proof&&/^data:image\//.test(t.proof))
+        out+='<img src="'+t.proof+'" alt="Player proof photo" style="max-width:100%;border-radius:12px;margin:6px 0">';
+      if(t.proof&&/^data:video\//.test(t.proof))
+        out+='<video controls playsinline src="'+t.proof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>';
       if(t.adminReply)
         out+='<div class="support-msg admin"><b>👑 Admin</b> · '+esc(t.repliedAt?fmtTime(t.repliedAt):"")+'\n'+esc(t.adminReply)+'</div>';
+      if(t.replyProof&&/^data:image\//.test(t.replyProof))
+        out+='<img src="'+t.replyProof+'" alt="Admin photo" style="max-width:100%;border-radius:12px;margin:6px 0">';
+      if(t.replyProof&&/^data:video\//.test(t.replyProof))
+        out+='<video controls playsinline src="'+t.replyProof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>';
       return out;
     }).join("");
     return '<div class="support-thread">'+

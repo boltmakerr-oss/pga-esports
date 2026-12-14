@@ -49,3 +49,9 @@ Node 22 install karo, fir: `node server.js` → browser me `http://localhost:300
 - `PORT` — hosting khud deta hai
 - `PGA_OWNER_PASSWORD` — optional: set karne par owner password wahi ho jayega (secret rakho, GitHub par mat likho)
 - `DB_PATH` — database file ki jagah (default `./data/pga.db`)
+
+## Gmail OTP (optional)
+Gmail code bhejne ke liye Render Environment me `PGA_RESEND_API_KEY` + `PGA_OTP_FROM` (verified sender) set karo. Bina iske site sach bolegi ki email sending ON nahi hai — Recovery Code + Admin Approval kaam karte rahenge, koi fake OTP nahi jayega.
+
+## One-time reset 2026-12-14
+Is update ke pehle live start par sab player account/tournament data ek baar saaf hoga, admin panel/admins bachege, ek FREE MATCH (time not set) rahega. Marker save hone ke baad dobara reset nahi hoga.
