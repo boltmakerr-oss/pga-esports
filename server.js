@@ -776,6 +776,40 @@ const server=http.createServer(async(req,res)=>{
      db.exec('BEGIN');try{for(const t of targets){const msg=text.replace(/\{name\}/gi,t.ign||t.name||'Warrior').replace(/\{ign\}/gi,t.ign||t.name||'Warrior').replace(/\{pgaid\}/gi,t.pgaid||'');db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(msg,now(),t.id,kind,'PGA ESPORTS')}db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
      return send(res,200,{ok:true,sent:targets.length})}
    if(p==='/api/admin/winner'&&req.method==='POST'){const w=b.winner||b;const withRanking=b.withRanking!==false;const prevId=getSet('winnerId','');if(!w.id)w.id='w-'+crypto.createHash('sha256').update(JSON.stringify(w.players||[])+(w.team||'')).digest('hex').slice(0,16);const dup=withRanking&&String(w.id)===String(prevId);setSet('winner',JSON.stringify(w));if(withRanking&&!dup){setSet('winnerId',String(w.id));const seenPl=new Set();const players=(w.players||[]).filter(pl=>{const k=String(pl.uid||pl.pgaid||pl.name||'');if(seenPl.has(k))return false;seenPl.add(k);return true});db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run('🏆 BOOYAH! '+(w.team||'Winner squad')+' won the match — winner slide Home par live hai!',now(),null,'winner','PGA ESPORTS');for(const pl of players){if(pl.registered===false)continue;const a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||''),String(pl.pgaid||''));if(a){const k=Math.max(0,Math.min(60,parseInt(pl.kills)||0));db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id)}}}return send(res,200,{ok:true,winner:w,duplicate:!!dup})}
+if(p==='/api/admin/ranking-official'&&req.method==='POST'){
+     /* OFFICIAL RANKING (Abdullah 2026-12-15): screenshot se 48 naam+kills.
+        Sirf registered (game IGN match) player ka kills/XP/matches/level badhega,
+        unregistered bilkul ignore. Ek batch dobara OK = double nahi. */
+     const playersIn=Array.isArray(b.players)?b.players.slice(0,48):[];
+     if(!playersIn.length)return send(res,400,{error:'Screenshot se naam detect karke bhejo — list khali hai'});
+     const matchName=String(b.matchName||'Official PGA Match').trim().slice(0,60)||'Official PGA Match';
+     const batchId=String(b.batchId||'').slice(0,80)||('rk-'+crypto.createHash('sha256').update(JSON.stringify(playersIn)+matchName).digest('hex').slice(0,16));
+     if(batchId===getSet('rankingBatchId',''))return send(res,200,{ok:true,duplicate:true,updated:[],ignored:playersIn.map(x=>String(x.name||'')),note:'Yehi screenshot pehle OK ho chuka hai — ranking dobara nahi badhi'});
+     const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+     const core=s=>norm(s).replace(/\d+$/,'');
+     const accs=db.prepare("SELECT * FROM accounts WHERE status='active'").all();
+     const updated=[],ignored=[],seenAcc=new Set(),seenName=new Set();
+     db.exec('BEGIN');
+     try{
+       for(const pl of playersIn){
+         const name=String(pl.name||'').trim().slice(0,40); if(!name)continue;
+         const nk=norm(name); if(!nk||seenName.has(nk))continue; seenName.add(nk);
+         const kills=Math.max(0,Math.min(60,parseInt(pl.kills)||0));
+         let cand=accs.filter(a=>norm(a.name)===nk);
+         if(!cand.length&&core(name).length>=3)cand=accs.filter(a=>core(a.name)===core(name));
+         if(cand.length!==1){ignored.push(name+(cand.length>1?' (same naam ke 2 account — PGAID se check karo)':''));continue}
+         const a=cand[0]; if(seenAcc.has(a.id))continue; seenAcc.add(a.id);
+         const xpGain=100+kills*10; /* official match +100 XP, 1 kill +10 XP */
+         db.prepare('UPDATE accounts SET kills=COALESCE(kills,0)+?,xp=COALESCE(xp,0)+?,matches=COALESCE(matches,0)+1 WHERE id=?').run(kills,xpGain,a.id);
+         const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);
+         playerNotif(a.id,'🏆 Official match ranking update! '+matchName+' — 🎯 '+kills+' kills, +'+xpGain+' XP. Total kills '+(after.kills||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'. Leaderboard par live hai!','winner');
+         updated.push({name:a.name,pgaid:a.pgaid||'',uid:a.uid,kills,points:kills*2,xpGain,totalKills:after.kills||0,totalXp:after.xp||0,matches:after.matches||0,level:Math.floor(Math.sqrt((after.xp||0)/100))+1});
+       }
+       setSet('rankingBatchId',batchId);
+       setSet('rankingLast',JSON.stringify({matchName,at:now(),updated:updated.length,ignored:ignored.length}));
+       db.exec('COMMIT');
+     }catch(e){db.exec('ROLLBACK');throw e}
+     return send(res,200,{ok:true,duplicate:false,matchName,updated,ignored})}
    if(p==='/api/admin/badge'&&req.method==='POST'){const a=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(!a)return send(res,404,{error:'Account not found'});const on=(b.approve!==undefined?!!b.approve:(b.give!==undefined?!!b.give:!!b.on));db.prepare('UPDATE accounts SET badge=?,blue_tick=?,badge_status=? WHERE id=?').run(on?1:0,on?1:0,on?'approved':(b.reject?'rejected':'removed'),a.id);playerNotif(a.id,on?('Congratulations '+(a.name||'Warrior')+'! The admin watched your gameplay and gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings. '+(a.pgaid||'')):('Warrior, the admin has removed your PGA Badge. '+(a.pgaid||'')),'bot');return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
    if(p==='/api/admin/booking/delete'&&req.method==='POST'){const bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND slot=?').get(b.matchId,parseInt(b.slot));const r=db.prepare('DELETE FROM bookings WHERE match_id=? AND slot=?').run(b.matchId,parseInt(b.slot));if(r.changes&&bk)db.prepare('UPDATE accounts SET xp=MAX(0,xp-50),matches=MAX(0,matches-1) WHERE id=?').run(bk.captain_id);return send(res,200,{ok:true,removed:r.changes})}
    if(p==='/api/admin/tickets/delete'&&req.method==='POST'){db.prepare('DELETE FROM tickets WHERE id=?').run(b.id);return send(res,200,{ok:true})}

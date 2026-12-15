@@ -2320,7 +2320,7 @@ body{top:0!important}
   <!-- RANKINGS -->
   <section class="tabpage" id="page-rankings">
     <h2 class="page-title">🏆 <span>RANKINGS</span></h2>
-    <p class="list-count">Ranking grows from official PGA tournaments — booking <b>+50 XP</b> · playing a match <b>+100 XP</b> · <b>1 kill = +10 XP</b> · <b>BOOYAH = +100 XP</b>. Kills, wins and level all update here. XP does not grow from an organizer's separate matches.</p>
+    <p class="list-count" style="font-size:12.5px">⭐ Ranking grows only from <b>official PGA matches</b> — no other match counts.</p>
     <div id="rankingsBox"></div>
   </section>
 
@@ -2678,6 +2678,25 @@ body{top:0!important}
       </div>
       </section>
 
+
+      <section class="admin-panel" data-panel="ranking">
+      <div class="admin-box goldbox">
+        <h3>📊 RANKING — OFFICIAL MATCH SCREENSHOT</h3>
+        <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Official custom room ke result screenshot dalo (ek saath kai pic, <b style="color:var(--gold)">48 player</b> tak) — sirf <b style="color:var(--gold)">naam + kills</b> detect hoga. OK dabate hi jo player <b style="color:var(--green)">registered</b> hai (game naam app account se mila) uska <b style="color:var(--green)">kills · points (1 kill = 2) · XP (match +100, 1 kill = +10) · matches · level · leaderboard</b> turant update ho jayega. <b style="color:#ff8296">Unregistered player bilkul ignore</b> — uska kuch nahi badhega (room me ho to kick karna hai). Naam galat padha ho to OK se pehle row me theek kar do.</p>
+        <div class="field"><label>Official Match Name</label><input id="rankMatchName" placeholder="e.g. FREE MATCH — Bermuda Official" maxlength="60" autocomplete="off"></div>
+        <input type="file" id="rankShotFile" accept="image/*" multiple>
+        <div id="rankShotStatus" style="font-weight:800;color:var(--cyan);margin:8px 0"></div>
+        <div id="rankShotPreview" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"></div>
+        <div id="rankRows"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn btn-cyan btn-sm" id="rankAddRow" type="button">➕ Naam khud add karo</button>
+          <button class="btn btn-gold btn-sm" id="rankOkBtn" type="button">✅ OK — Ranking Update Karo</button>
+          <button class="btn btn-red btn-sm" id="rankClearBtn" type="button">🗑️ Clear</button>
+        </div>
+        <div class="err" id="rankErr"></div><div class="okmsg" id="rankOk"></div>
+      </div>
+      </section>
+
       <section class="admin-panel" data-panel="winner">
       <div class="admin-box goldbox">
         <h3>🏆 WINNER BOOYAH — POINT TABLE PUBLISH KARO</h3>
@@ -3001,6 +3020,8 @@ body{top:0!important}
           <span class="anav-badge hidden" id="anavAccountsBadge">0</span></button>
         <button class="admin-nav-btn" type="button" data-admin-panel="winner" aria-label="Winner Booyah panel">
           <svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7M10 17h4l.7 3H9.3z"/></svg>Winner</button>
+        <button class="admin-nav-btn" type="button" data-admin-panel="ranking" aria-label="Ranking panel">
+          <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Ranking</button>
         <button class="admin-nav-btn" type="button" data-admin-panel="badge" aria-label="PGA Badge panel">
           <svg viewBox="0 0 24 24"><path d="M12 3l7 2.6v5.2c0 4.6-3 8-7 9.7-4-1.7-7-5.1-7-9.7V5.6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg>PGA Badge
           <span class="anav-badge hidden" id="anavBadgeBadge">0</span></button>
@@ -4172,7 +4193,7 @@ function renderHomeFeatured(){
     '<span class="hf-open">Open →</span></span>'+
     '</span></button>';
 }
-/* ---- RANKINGS: XP ke hisab se asli list ---- */
+/* ---- RANKINGS: zyada kills wala top, phir XP ---- */
 function renderRankings(){
   var box=$("#rankingsBox");if(!box)return;
   var u=me();
@@ -4194,7 +4215,7 @@ function renderRankings(){
   var list=Object.keys(byUid).map(function(k){return byUid[k]})
     .filter(function(x){return x&&!banInfo(x)})
     .slice().sort(function(a,b){
-      return (b.xp||0)-(a.xp||0)||(b.kills||0)-(a.kills||0)||(b.wins||0)-(a.wins||0)||(b.matches||0)-(a.matches||0)||
+      return (b.kills||0)-(a.kills||0)||(b.xp||0)-(a.xp||0)||(b.wins||0)-(a.wins||0)||(b.matches||0)-(a.matches||0)||
         String(a.ign||a.name).localeCompare(String(b.ign||b.name));
     }).slice(0,20);
   if(!list.length){
@@ -14340,6 +14361,153 @@ function applyBanner(){
  }).catch(function(){});
 }
 applyBanner();setInterval(function(){if(!document.hidden)applyBanner()},15000);
+})();
+</script>
+
+<script id="pga-ranking-official">
+/* ===== RANKING admin box (Abdullah 2026-12-15) =====
+   Official match screenshot -> naam+kills detect (48 tak) -> OK ->
+   sirf registered player ka kills/points/XP/matches/level/leaderboard
+   server par update, unregistered ignore. */
+(function(){'use strict';
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var shots=[],seq=0,rows=[],batchId='';
+var STOP={booyah:1,winner:1,win:1,kills:1,kill:1,points:1,point:1,pts:1,team:1,match:1,rank:1,total:1,squad:1,player:1,damage:1,survival:1,score:1,scoreboard:1,result:1,results:1,bermuda:1,battle:1,royale:1,classic:1,free:1,fire:1,registered:1,pga:1,esports:1,placement:1,headshot:1,assists:1,assist:1,revive:1,heal:1,top:1,alive:1,lobby:1,room:1,custom:1,official:1};
+function parseRankText(text){
+ var players=[],seen={};
+ String(text||'').split(/\n+/).forEach(function(raw){
+  var line=String(raw||'').trim();if(!line)return;
+  var killM=line.match(/(?:kills?|🎯)\s*[:x]?\s*(\d{1,2})/i)||line.match(/(?<![A-Za-z0-9])(\d{1,2})\s*(?:kills?|🎯)/i);
+  var kills=killM?parseInt(killM[1],10):null;
+  var clean=line.replace(/#\s*10\d{3,5}/g,' ').replace(/kills?\s*[:x]?\s*\d{1,2}/ig,' ').replace(/(?<![A-Za-z0-9])\d{1,2}\s*kills?/ig,' ');
+  if(kills===null){var tail=clean.match(/^(.*?)[\s:.-]+(\d{1,2})\s*$/);
+   if(tail&&/[A-Za-z]/.test(tail[1])){kills=parseInt(tail[2],10);clean=tail[1];}}
+  clean=clean.replace(/^[^A-Za-z0-9@]+/,'').replace(/[^A-Za-z0-9@._\- ]+$/,'').trim();
+  var words=clean.split(/\s+/).filter(function(w){
+   var c=w.toLowerCase().replace(/[^a-z0-9]/g,'');
+   return c.length>=2&&!STOP[c]&&!/^\d+$/.test(c);});
+  var name=words.join(' ').trim();
+  if(!name||name.replace(/[^A-Za-z0-9]/g,'').length<3)return;
+  var key=name.toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(seen[key])return;seen[key]=1;
+  players.push({name:name,kills:kills==null?0:kills});
+ });
+ return players.slice(0,48);
+}
+window.__rankParse=parseRankText;
+function regGuess(name){
+ /* sirf preview ke liye — final faisla server ka */
+ try{
+  var accs=[];
+  (window.__pgaAcc||[]).forEach(function(a){accs.push({name:a.ign||a.name,pgaid:a.pgaid})});
+  (window.users||[]).forEach(function(u){accs.push({name:u.ign||u.name,pgaid:u.pgaid})});
+  if(typeof pgaBestNameMatch==='function'&&typeof pgaNameOk==='function'){
+   var best=pgaBestNameMatch(name,accs);
+   if(pgaNameOk(best))return best.candidate;
+  }
+ }catch(e){}
+ return null;
+}
+function renderRows(){
+ var box=$('rankRows');if(!box)return;
+ if(!rows.length){box.innerHTML='<div class="empty">Screenshot dalo — naam yahan row ban kar aayenge, OK se pehle check/theek kar sakte ho.</div>';return}
+ var reg=0;
+ box.innerHTML=rows.map(function(r,i){
+  var g=regGuess(r.name);if(g)reg++;
+  return '<div style="display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap">'+
+   '<span style="font-weight:900;min-width:30px">'+(i+1)+'.</span>'+
+   '<input data-rank-name="'+i+'" value="'+esc(r.name)+'" style="flex:1;min-width:130px" maxlength="40" autocomplete="off">'+
+   '<input data-rank-kills="'+i+'" value="'+(+r.kills||0)+'" inputmode="numeric" style="width:64px" aria-label="Kills">'+
+   '<span style="font-weight:800;font-size:13px">'+(g?'<span style="color:var(--green)">✅ Registered'+(g.pgaid?' '+esc(g.pgaid):'')+'</span>':'<span style="color:#ff8296">❌ Unregistered — ignore</span>')+'</span>'+
+   '<button type="button" class="btn btn-red btn-sm" data-rank-cut="'+i+'">✕</button></div>';
+ }).join('')+'<p style="color:var(--muted);font-weight:800;margin:8px 0 0">'+rows.length+' player · ✅ '+reg+' registered (ranking badhegi) · ❌ '+(rows.length-reg)+' unregistered (ignore)</p>';
+}
+function status(t){var s=$('rankShotStatus');if(s)s.textContent=t}
+function renderShots(){
+ var box=$('rankShotPreview');if(!box)return;
+ box.innerHTML=shots.map(function(sh){
+  return '<div style="width:130px"><img src="'+sh.url+'" style="width:130px;height:86px;object-fit:cover;border-radius:12px;border:1.5px solid var(--gold)">'+
+  '<button type="button" class="btn btn-red btn-sm" data-rank-shot-cut="'+sh.id+'" style="margin-top:6px">✕ Cut</button></div>';
+ }).join('');
+}
+function ocrFile(url){
+ return new Promise(function(resolve,reject){
+  var img=new Image();img.onload=function(){resolve(img)};img.onerror=reject;img.src=url;
+ }).then(function(img){
+  var cv=(typeof cropCanvas==='function')?cropCanvas(img,0,0,1,1,false):null;
+  if(!cv||typeof ocrCanvas!=='function')throw new Error('ocr');
+  return ocrCanvas(cv);
+ }).then(function(data){return parseRankText(data.text||'')});
+}
+function processAll(){
+ renderShots();
+ if(!shots.length){status('');rows=[];renderRows();return}
+ status('📸 Screenshot padha ja raha hai — sirf naam + kills (48 player tak)…');
+ var all=[],queue=Promise.resolve();
+ shots.forEach(function(sh){
+  queue=queue.then(function(){return ocrFile(sh.url).then(function(pls){
+   pls.forEach(function(pl){
+    if(all.length<48&&!all.some(function(x){return x.name.toLowerCase().replace(/[^a-z0-9]/g,'')===pl.name.toLowerCase().replace(/[^a-z0-9]/g,'')}))all.push(pl);
+   });
+  }).catch(function(){})});
+ });
+ queue.then(function(){
+  if(!all.length){status('⚠️ Naam auto nahi padha (internet/OCR band ho sakta hai ya pic saaf nahi) — "Naam khud add karo" se naam+kills bhar do, phir OK dabao.');return}
+  rows=all;renderRows();
+  status('✅ '+all.length+' player detect hue — naam/kills check karke OK dabao. Registered ka ranking update hoga, unregistered ignore.');
+ });
+}
+document.addEventListener('change',function(e){
+ if(e.target.id==='rankShotFile'){
+  var files=Array.prototype.slice.call(e.target.files||[]).filter(function(f){return /^image\//.test(f.type)});
+  e.target.value='';
+  if(files.length)batchId='rk-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+  files.forEach(function(f){shots.push({id:++seq,file:f,url:URL.createObjectURL(f)})});
+  processAll();
+ }
+});
+document.addEventListener('input',function(e){
+ var n=e.target.getAttribute&&e.target.getAttribute('data-rank-name');
+ var k=e.target.getAttribute&&e.target.getAttribute('data-rank-kills');
+ if(n!=null&&rows[+n])rows[+n].name=e.target.value;
+ if(k!=null&&rows[+k])rows[+k].kills=parseInt(e.target.value)||0;
+});
+document.addEventListener('click',function(e){
+ var cut=e.target.closest&&e.target.closest('[data-rank-cut]');
+ if(cut){rows.splice(+cut.getAttribute('data-rank-cut'),1);renderRows();return}
+ var sc=e.target.closest&&e.target.closest('[data-rank-shot-cut]');
+ if(sc){var id=sc.getAttribute('data-rank-shot-cut');
+  shots=shots.filter(function(x){if(String(x.id)===id){URL.revokeObjectURL(x.url);return false}return true});
+  processAll();return}
+ if(e.target.id==='rankAddRow'){if(rows.length<48){rows.push({name:'',kills:0});renderRows()}return}
+ if(e.target.id==='rankClearBtn'){shots.forEach(function(x){URL.revokeObjectURL(x.url)});shots=[];rows=[];batchId='';renderShots();renderRows();status('');return}
+ if(e.target.id==='rankOkBtn'){
+  var err=$('rankErr'),ok=$('rankOk');if(err)err.textContent='';if(ok)ok.textContent='';
+  var players=rows.filter(function(r){return String(r.name||'').trim()}).map(function(r){return{name:String(r.name).trim(),kills:Math.max(0,parseInt(r.kills)||0)}});
+  if(!players.length){if(err)err.textContent='⚠️ Pehle screenshot dalo ya naam add karo.';return}
+  var tok='';try{tok=localStorage.getItem('pga_admin_token')||''}catch(_){}
+  if(!tok){if(err)err.textContent='🔒 Pehle admin login karo.';return}
+  if(!batchId)batchId='rk-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+  e.target.disabled=true;status('⏳ Ranking update ho raha hai…');
+  fetch('/api/admin/ranking-official',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},
+   body:JSON.stringify({players:players,matchName:($('rankMatchName')||{}).value||'',batchId:batchId})})
+  .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Server error');return j})})
+  .then(function(j){
+   e.target.disabled=false;
+   if(j.duplicate){status('⚠️ Yehi screenshot pehle OK ho chuka hai — ranking dobara nahi badhi. Naya match hai to screenshot phir se dalo.');return}
+   var up=j.updated||[],ig=j.ignored||[];
+   if(ok)ok.textContent='✅ Ranking live update! '+up.length+' registered player badhe: '+
+    up.map(function(u){return u.name+' 🎯'+u.kills+' (+'+u.xpGain+' XP, Lv.'+u.level+')'}).join(' · ')+
+    (ig.length?' | ❌ Unregistered ignore: '+ig.join(', '):'');
+   status('✅ Done — leaderboard par zyada kills wala top par aa gaya hoga.');
+   batchId='rk-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+   try{if(window.__pgaSync)window.__pgaSync()}catch(_){}
+   try{if(window.renderRankings)renderRankings()}catch(_){}
+  }).catch(function(ex){e.target.disabled=false;if(err)err.textContent='⚠️ '+(ex.message||'Ranking update fail — net check karke phir OK dabao')});
+ }
+});
+renderRows();
 })();
 </script>
 </body>
