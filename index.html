@@ -2959,7 +2959,7 @@ body{top:0!important}
         <h3>👑 CUSTOMER SUPPORT — UID SE CONNECT</h3>
         <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Player AI chat se <b style="color:var(--gold)">Talk to Admin</b> karega to uska message yahan uski <b style="color:var(--gold)">UID</b> ke saath aayega. Yahan se reply bhejo — reply player ke AI chat me dikhega. Tum khud bhi kisi UID par pehle message bhej sakte ho.</p>
         <div class="grid2">
-          <div class="field"><label>Player UID</label><input id="supportUid" inputmode="numeric" placeholder="e.g. 1234567890" autocomplete="off"></div>
+          <div class="field"><label>Player PGAID / UID / Gmail</label><input id="supportUid" placeholder="e.g. #10001 ya 1234567890" autocomplete="off"></div>
           <div class="field"><label>Message to Player</label><input id="supportText" placeholder="Admin message likho…" autocomplete="off"></div>
         </div>
         <div class="err" id="supportErr"></div><div class="okmsg" id="supportOk"></div>
@@ -9096,15 +9096,13 @@ document.addEventListener("click",function(e){
    5 ghante cooldown, photo/video cut-replace preview,
    kaam ho jaye to recorded Done jawab
    ============================================================ */
-var ADMIN_COOLDOWN_MS=5*60*60*1000;
+var ADMIN_COOLDOWN_MS=0; /* CHAT FIX v0.53: 5 ghante cooldown hata — Talk to Admin har baar chalega, message admin portal me jayega */
 function mySupportThread(){
   var u=me();if(!u||typeof supportThreads!=="function")return null;
   return supportThreads()[String(u.uid)]||null;
 }
 function adminCooldownLeft(){
-  var th=mySupportThread();
-  if(!th||!th.cooldownUntil)return 0;
-  return Math.max(0,th.cooldownUntil-Date.now());
+  return 0; /* CHAT FIX v0.53: cooldown band — purana stored cooldownUntil bhi ignore, Talk to Admin kabhi block nahi */
 }
 function adminWaitingReply(){
   var th=mySupportThread();
@@ -12766,7 +12764,7 @@ window.__pgaAdminSync=function(){
     api("/api/admin/matches","GET",null,true),
     api("/api/admin/proofs","GET",null,true).catch(function(){return{proofs:[]}}),
     api("/api/admin/list","GET",null,true).catch(function(){return{admins:[]}}),
-    api("/api/admin/tickets","GET",null,true).catch(function(){return{tickets:[]}})]).then(function(rs){
+    api("/api/admin/tickets?lite=1","GET",null,true).catch(function(){return{tickets:window.__serverTickets||[]}}) /* CHAT FIX v0.53: lite list fast, fail par purani chat list gayab nahi */]).then(function(rs){
     var meUid=sessionEmail;
     users=rs[0].accounts.map(mapUser);
     if(meUid&&!users.some(function(u){return String(u.uid)===String(meUid)})){
@@ -13474,7 +13472,7 @@ function adminMessageToUid(uid,text,okEl,errEl,fileEl){
   return proofP.catch(function(er){
     if(errEl)errEl.textContent="⚠️ "+er.message;toast("⚠️ "+er.message);throw er;
   }).then(function(proof){
-  return api("/api/admin/message","POST",{uid:String(uid||"").replace(/\D/g,""),message:text,
+  return api("/api/admin/message","POST",{uid:String(uid||"").trim(),message:text, /* CHAT FIX v0.53: PGAID #10001 bhi chalega, server resolve karega */
     proofData:(proof&&proof.proofData)||""},true)
   .then(function(r){
     var msg="✅ Message sent to "+(r.ign||"player")+" (UID "+r.uid+") — player ke AI chat me dikhega.";
@@ -13488,11 +13486,11 @@ document.addEventListener("click",function(e){
   if(!adminUnlocked)return;
   if(e.target&&e.target.id==="supportSendBtn"){
     e.stopPropagation();e.preventDefault();e.stopImmediatePropagation();
-    var uid=String(($("#supportUid")||{}).value||"").replace(/\D/g,"");
+    var uid=String(($("#supportUid")||{}).value||"").trim();
     var text=($("#supportText")||{}).value?$("#supportText").value.trim():"";
     var err=$("#supportErr"),ok=$("#supportOk");
     if(err)err.textContent="";if(ok)ok.textContent="";
-    if(!/^\d{4,20}$/.test(uid)){if(err)err.textContent="⚠️ Enter a valid player UID.";return}
+    if(!uid.replace(/\D/g,"")&&uid.indexOf("@")<0){if(err)err.textContent="⚠️ Enter the player PGAID (#10001), UID or Gmail.";return} /* CHAT FIX v0.53 */
     if(!text&&!($("#supportPhoto")&&$("#supportPhoto").files&&$("#supportPhoto").files[0])){if(err)err.textContent="⚠️ Message likho ya photo/video lagao — dono saath bhi bhej sakte ho.";return}
     adminMessageToUid(uid,text,ok,err).then(function(){
       if($("#supportText"))$("#supportText").value="";if($("#supportPhoto"))$("#supportPhoto").value="";
@@ -13808,7 +13806,7 @@ document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var el
  var typing=document.createElement('div');typing.className='pga-toast';typing.innerHTML='PGA AI typing <span class="pga-typing"><i></i><i></i><i></i></span>';document.body.appendChild(typing);setTimeout(function(){typing.remove()},1400);
  setTimeout(function(){if(discRe.test(v)){joined=false;localStorage.setItem('pga_admin_joined','0');injectChat('✅ Okay warrior. Jab chaho 👑 Talk to Admin likh kar admin ko message bhej sakte ho — admin ka reply 🦅 PGA Chats me show hoga.')}
  else if(joinRe.test(v)){if(joined){injectChat('ℹ️ Tumhara message admin ke paas hai. Admin jab message karega to wo yahan AI chat me nahi, neeche 🦅 PGA Chats me show hoga — wahi khol kar dekho.')}
- else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message admin ko bhej diya. ℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga (AI chat ke neeche wala button) — AI chat me admin ka message nahi aayega.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(){})}}},1500)},true);
+ else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message admin ko bhej diya. ℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga (AI chat ke neeche wala button) — AI chat me admin ka message nahi aayega.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(e){injectChat('⚠️ Message admin tak nahi gaya: '+e.message+' — dobara bhejo.')}) /* CHAT FIX v0.53: fail chup nahi, saaf dikhega */}}},1500)},true);
 /* banner 16:9 default eagle */
 function bannerUI(){if(document.getElementById('pgaBannerBox'))return;var host=[].slice.call(document.querySelectorAll('*')).find(function(e){return e.children.length===0&&/PROFILE PHOTO|PFP|Profile/i.test(e.textContent||'')});if(!host)return;var box=document.createElement('div');box.className='pga-card';box.id='pgaBannerBox';box.innerHTML='<b>🖼️ Profile Banner (16:9)</b><div id="pgaBannerPrev" style="aspect-ratio:16/9;background:#0b1226 url(eagle.jpg) center/contain no-repeat;border-radius:14px;margin:8px 0"></div><input type="file" accept="image/*" id="pgaBannerFile" class="pga-in"><button class="pga-btn" id="pgaBannerSave">Save Banner</button> <button class="pga-btn" id="pgaBannerClear">Default Eagle</button>';host.parentElement.appendChild(box);
  api('/api/me').then(function(j){if(j.account&&j.account.banner)document.getElementById('pgaBannerPrev').style.backgroundImage='url('+j.account.banner+')';document.getElementById('pgaBannerPrev').style.backgroundSize='cover'}).catch(function(){});

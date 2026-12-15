@@ -252,6 +252,10 @@ const setSet=(k,v)=>db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLIC
 const attempts=new Map();
 function rate(key){const t=Date.now(),a=(attempts.get(key)||[]).filter(x=>t-x<600000);attempts.set(key,a);return a.length>=10}
 function fail(key){const a=attempts.get(key)||[];a.push(Date.now());attempts.set(key,a)}
+/* CHAT FIX v0.53: normal chat par 10 msg/10min wala login-rate lag gaya tha —
+   11th message se send band, admin ko show hi nahi hota tha. Chat ke liye
+   alag bada limit: 60 message/minute, sirf spam rokne ke liye. */
+function rateWin(key,limit,ms){const t=Date.now(),a=(attempts.get(key)||[]).filter(x=>t-x<ms);a.push(t);attempts.set(key,a);return a.length>limit}
 function send(res,code,obj){let buf=Buffer.from(JSON.stringify(obj));
  const ae=(res.__req&&res.__req.headers['accept-encoding'])||'';
  if(buf.length>1024&&/\bgzip\b/.test(ae)){buf=zlib.gzipSync(buf,{level:6});
@@ -473,7 +477,7 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{ok:true,id:Number(r.lastInsertRowid),status:'pending'});
   }
   if(p==='/api/support'&&req.method==='POST'){
-    const a=auth(req);const supKey='support:'+(a?a.uid:(req.headers['x-forwarded-for']||req.socket.remoteAddress||'guest'));if(rate(supKey))return send(res,429,{error:'Too many messages. Please wait 10 minutes.'});fail(supKey);let msg=String(b.message||'').trim().slice(0,2000);
+    const a=auth(req);const supKey='support:'+(a?a.uid:(req.headers['x-forwarded-for']||req.socket.remoteAddress||'guest'));if(rateWin(supKey,60,60000))return send(res,429,{error:'Too many messages in one minute. Wait a few seconds and send again.'});let msg=String(b.message||'').trim().slice(0,2000);
    const proofData=String(b.proofData||b.proof||'');
    if(proofData&&!/^(data:(image|video)\/|https?:\/\/)/.test(proofData))return send(res,400,{error:'Send a photo/video proof file or a valid link.'});
    if(proofData.length>14000000)return send(res,413,{error:'Proof file is too large. Send a smaller photo/clip.'});
@@ -906,15 +910,22 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{ok:true,uid,connected:!!b.open});
    }
    if(p==='/api/admin/message'&&req.method==='POST'){
-     const uid=normUid(b.uid);let message=String(b.message||'').trim().slice(0,2000);
+     /* CHAT FIX v0.53: admin ID box me PGAID (#10001 / 10001 / PGAID #10001),
+        Gmail ya FF UID — teeno chalega. Pehle sirf FF UID chalta tha,
+        PGAID dalte hi 'not registered' aa jata tha, message jata hi nahi tha. */
+     const rawId=String(b.uid||b.pgaid||b.gmail||'').trim();
+     const uid=normUid(rawId);let message=String(b.message||'').trim().slice(0,2000);
      const replyProof=String(b.proofData||b.replyProof||'');
      if(replyProof&&!/^data:(image|video)\//.test(replyProof))return send(res,400,{error:'Send a photo/video file.'});
      if(replyProof.length>14000000)return send(res,413,{error:'Photo is too large. Send a smaller photo.'});
-     if(!uid)return send(res,400,{error:'Enter the player UID.'});
+     if(!rawId)return send(res,400,{error:'Enter the player PGAID, UID or Gmail.'});
      if(!message&&replyProof)message='📎 Admin ne photo/video bheja';
      if(!message)return send(res,400,{error:'Write a message first.'});
-     const acc=db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
-     if(!acc)return send(res,404,{error:'This UID is not registered on the server. Only a registered UID can receive admin messages.'});
+     let acc=null;
+     if(rawId.includes('@'))acc=db.prepare('SELECT * FROM accounts WHERE gmail=?').get(normGmail(rawId));
+     if(!acc&&uid)acc=db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid);
+     if(!acc&&uid)acc=db.prepare('SELECT * FROM accounts WHERE pgaid=?').get('#'+uid);
+     if(!acc)return send(res,404,{error:'This PGAID/UID is not registered on the server. Check the ID and try again.'});
      const r=db.prepare("INSERT INTO tickets(account_id,msg,proof,created,uid,ign,admin_reply,replied_at,reply_by,status,reply_proof,quote_text,quote_who) VALUES(?,?,?,?,?,?,?,?,?,'replied',?,?,?)")
        .run(acc.id,'', '',now(),String(acc.uid),acc.name,message,now(),adm.admin_id,replyProof,String(b.quote||'').slice(0,300),String(b.quoteWho||'').slice(0,60));
      db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(message,now(),acc.id,'admin','PGA ESPORTS');db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('👑 Admin message sent to '+acc.name+' (UID '+acc.uid+'): '+message.slice(0,100),now());
