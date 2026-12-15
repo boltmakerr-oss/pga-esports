@@ -350,14 +350,22 @@ function bookingOpen(m){m=m||getMatch();return !!(m&&m.match_time&&new Date(m.ma
    Purani bookings ka match booking-time par pehle hi jud chuka tha, isliye pehli
    baar unhe counted mark kar do — dobara nahi judega, notification repeat nahi. */
 
-/* AUTO MATCH RECORD v0.67 (Abdullah 2026-12-15): match ka Live End (manual
-   end ya auto start+1.5h) hote hi record khud Match Records me folder ban
-   kar save — FREE MATCHES #1, #2... har match ka alag folder, saare booked
-   slot/team/player naam+UID snapshot ke saath. Admin folder khol kar slot
-   tap kare, har bande ke aage naam+kills bhare, OK dabaye to registered
-   player ka kills/XP/leaderboard update (delta hisaab — dobara OK par
-   double nahi, kills theek karke phir OK karo to sirf farak judega).
-   Manual ADD MATCH RECORD form bhi waisa hi raha. */
+/* AUTO MATCH RECORD v0.67+v0.68 (Abdullah 2026-12-15): match ka Live End
+   (manual end ya auto start+1.5h) hote hi record khud Match Records me
+   folder ban kar save — FREE MATCHES #1, #2... har match ka alag folder.
+   v0.68 ONLY REGISTERED: slot ke player database (accounts) me check honge
+   — jis UID ka account registered nahi, uska naam record me aayega hi
+   nahi. Naam slot se auto (account wala naam+PGAID), admin ko bas har
+   naam ke aage KILLS bharna hai, OK dabate hi kills/XP/leaderboard auto
+   update (delta hisaab — dobara OK par double nahi, kills theek karke
+   phir OK karo to sirf farak judega). Manual ADD MATCH RECORD waisa hi. */
+function regAccByUid(uid){uid=String(uid||'').replace(/\D/g,'');if(!uid)return null;
+ return db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid)||null}
+function regSlotPlayers(players,seen){const out=[];
+ for(const x of (players||[])){const a=regAccByUid(x&&x.uid);if(!a)continue; /* unregistered = record me naam nahi */
+  if(seen){if(seen.has(String(a.uid)))continue;seen.add(String(a.uid))}
+  out.push({name:a.name||a.ign||'',uid:String(a.uid),pgaid:a.pgaid||'',registered:true})}
+ return out}
 function autoRecordEndedMatches(){try{
  const t=Date.now();
  for(const m of allMatches()){
@@ -366,9 +374,10 @@ function autoRecordEndedMatches(){try{
   const key=m.id+'|'+m.match_time;
   if(db.prepare('SELECT id FROM match_records WHERE record_key=?').get(key))continue;
   const bks=db.prepare('SELECT bk.*,a.uid AS cap_uid,a.name AS cap_name,a.pgaid AS cap_pgaid FROM bookings bk LEFT JOIN accounts a ON a.id=bk.captain_id WHERE bk.match_id=? ORDER BY bk.slot').all(m.id);
+  const seenUid=new Set();
   const slots=bks.map(bk=>{let pl=[];try{pl=JSON.parse(bk.players||'[]')}catch{}
    return{slot:bk.slot,team:bk.team,rank:bk.rank||'',captainUid:bk.cap_uid||'',captainName:bk.cap_name||'',captainPgaid:bk.cap_pgaid||'',
-    players:pl.map(x=>({name:x.name||x.ign||'',uid:String(x.uid||'')}))}});
+    players:regSlotPlayers(pl,seenUid)}}).filter(x=>x.players.length); /* sirf registered wale slot record me */
   const type=m.type||'free';
   const seq=(db.prepare('SELECT COUNT(*) c FROM match_records WHERE type=?').get(type).c||0)+1;
   const folder=(type==='free'?'FREE MATCHES':String(m.name||'MATCH').toUpperCase())+' #'+seq;
@@ -378,8 +387,16 @@ function autoRecordEndedMatches(){try{
 }catch(e){console.error('autoRecord',e.message)}}
 function pubMatchRecord(r){let slots=[],entries=[],applied={};
  try{slots=JSON.parse(r.slots||'[]')}catch{} try{entries=JSON.parse(r.entries||'[]')}catch{} try{applied=JSON.parse(r.applied||'{}')}catch{}
+ /* v0.68: purane (v0.67) folder me bhi sirf registered naam dikhega —
+    database me account nahi to naam record se gayab, count bhi wahi. */
+ const seenUid=new Set();
+ slots=slots.map(x=>({...x,players:regSlotPlayers(x.players||[],seenUid)})).filter(x=>x.players.length);
+ const regUids=new Set();slots.forEach(x=>x.players.forEach(p=>regUids.add(p.uid)));
+ entries=entries.filter(e=>e&&regUids.has(String(e.uid||'')));
+ const cleanApplied={};for(const k of Object.keys(applied)){const v=applied[k];
+  if(v&&v.registered&&regUids.has(String(v.uid||'')))cleanApplied[k]=v}
  return{id:r.id,folder:r.folder,title:r.title,type:r.type,mode:r.mode,map:r.map,startTime:r.start_time,endTime:r.end_time,roomId:r.room_id||'',
-  slots,entries,applied,status:r.status||'pending_kills',created:r.created,updated:r.updated,
+  slots,entries,applied:cleanApplied,status:r.status||'pending_kills',created:r.created,updated:r.updated,
   bookedSlots:slots.length,totalPlayers:slots.reduce((n,s)=>n+((s.players||[]).length),0)}}
 let __settleAt=0;
 function settleEndedBookings(){const t=Date.now();if(t-__settleAt<4000)return;__settleAt=t;
@@ -1053,45 +1070,48 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/match-records/kills'&&req.method==='POST'){
      const rec=db.prepare('SELECT * FROM match_records WHERE id=?').get(parseInt(b.id)||0);
      if(!rec)return send(res,404,{error:'Match record folder nahi mila — page refresh karo'});
+     /* v0.68: naam slot se auto aata hai, admin bas kills bharta hai.
+        Sirf is record ke slot wale REGISTERED player ka kills chalega —
+        unregistered / slot ke bahar wala naam record me save hi nahi hoga. */
+     const pub=pubMatchRecord(rec);
+     const slotUids=new Set();pub.slots.forEach(x=>x.players.forEach(p=>slotUids.add(p.uid)));
      const entriesIn=(Array.isArray(b.entries)?b.entries:[]).slice(0,60)
-       .map(x=>({name:String(x.name||'').trim().slice(0,40),uid:String(x.uid||'').replace(/\D/g,''),
+       .map(x=>({uid:String(x.uid||'').replace(/\D/g,''),
          kills:Math.max(0,Math.min(60,parseInt(x.kills)||0))}))
-       .filter(x=>x.name||x.uid);
-     if(!entriesIn.length)return send(res,400,{error:'Naam + kills bharo, phir OK dabao'});
-     let slots=[];try{slots=JSON.parse(rec.slots||'[]')}catch{}
-     const captainUids=new Set(slots.map(s=>String(s.captainUid||'')).filter(Boolean));
+       .filter(x=>x.uid);
+     if(!entriesIn.length)return send(res,400,{error:'Slot wale naam ke aage kills bharo, phir OK dabao'});
+     const captainUids=new Set(pub.slots.map(x=>String(x.captainUid||'')).filter(Boolean));
      let applied={};try{applied=JSON.parse(rec.applied||'{}')}catch{}
-     const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-     const core=s=>norm(s).replace(/\d+$/,'');
-     const accs=db.prepare("SELECT * FROM accounts WHERE status='active'").all();
-     const updated=[],ignored=[],seen=new Set();
+     const updated=[],ignored=[],savedEntries=[],seen=new Set();
      db.exec('BEGIN');
      try{
       for(const en of entriesIn){
-       let a=en.uid?accs.find(x=>String(x.uid)===en.uid):null;
-       if(!a&&en.name){let cand=accs.filter(x=>norm(x.name)===norm(en.name));
-         if(!cand.length&&core(en.name).length>=3)cand=accs.filter(x=>core(x.name)===core(en.name));
-         if(cand.length===1)a=cand[0];}
-       const key=a?('uid:'+a.uid):('name:'+norm(en.name||en.uid));
-       if(seen.has(key))continue;seen.add(key);
+       if(seen.has(en.uid))continue;seen.add(en.uid);
+       const a=slotUids.has(en.uid)?regAccByUid(en.uid):null;
+       if(!a){ignored.push('1 player registered/slot me nahi tha — record me naam nahi dala');continue}
+       const key='uid:'+a.uid;
        const prev=applied[key]||null;
        const delta=en.kills-(prev?prev.kills||0:0);
-       if(!a){applied[key]={name:en.name,uid:en.uid,kills:en.kills,registered:false};
-         ignored.push((en.name||en.uid)+' (unregistered — leaderboard nahi badha)');continue}
        const first=!prev;
        const matchBonus=(first&&!captainUids.has(String(a.uid)))?1:0; /* captain ko match+100XP settle se mil chuka */
        db.prepare('UPDATE accounts SET kills=MAX(0,COALESCE(kills,0)+?),xp=MAX(0,COALESCE(xp,0)+?),matches=COALESCE(matches,0)+? WHERE id=?')
          .run(delta,delta*10+matchBonus*100,matchBonus,a.id);
        const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);
-       applied[key]={name:en.name||a.name,uid:a.uid,pgaid:a.pgaid||'',kills:en.kills,registered:true};
+       applied[key]={name:a.name||a.ign||'',uid:a.uid,pgaid:a.pgaid||'',kills:en.kills,registered:true};
+       savedEntries.push({name:a.name||a.ign||'',uid:String(a.uid),pgaid:a.pgaid||'',kills:en.kills});
        if(delta!==0||first)playerNotif(a.id,'🏆 '+rec.folder+' ('+rec.title+') — 🎯 '+en.kills+' kills! Leaderboard update ho gaya, total kills '+(after.kills||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner');
        updated.push({name:a.name,pgaid:a.pgaid||'',uid:a.uid,kills:en.kills,delta,totalKills:after.kills||0,
          xpGain:delta*10+matchBonus*100,level:Math.floor(Math.sqrt((after.xp||0)/100))+1});
       }
+      if(!updated.length){db.exec('ROLLBACK');
+       return send(res,400,{error:'Sirf registered slot player ka kills chalega — ye ID database me registered nahi hai, record me naam nahi dala gaya.'})}
+      /* purana unregistered applied bhi saaf — record me sirf registered */
+      for(const k of Object.keys(applied)){const v=applied[k];
+       if(!v||!v.registered||!slotUids.has(String(v.uid||'')))delete applied[k]}
       db.prepare("UPDATE match_records SET entries=?,applied=?,status='kills_done',updated=? WHERE id=?")
-        .run(JSON.stringify(entriesIn),JSON.stringify(applied),now(),rec.id);
+        .run(JSON.stringify(savedEntries),JSON.stringify(applied),now(),rec.id);
       db.exec('COMMIT');
-     }catch(e){db.exec('ROLLBACK');throw e}
+     }catch(e){try{db.exec('ROLLBACK')}catch(_){}throw e}
      return send(res,200,{ok:true,folder:rec.folder,updated,ignored,
        record:pubMatchRecord(db.prepare('SELECT * FROM match_records WHERE id=?').get(rec.id))})}
    if(p==='/api/admin/clips'&&req.method==='GET')return send(res,200,{clips:db.prepare('SELECT * FROM clips ORDER BY id DESC').all()});

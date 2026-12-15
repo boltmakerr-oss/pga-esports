@@ -2689,7 +2689,7 @@ body{top:0!important}
       </div>
       <div class="admin-box">
       <h3 style="letter-spacing:1px;margin:24px 0 10px">📁 AUTO MATCH RECORDS — LIVE END PAR KHUD SAVE</h3>
-      <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Match ka <b style="color:var(--gold)">Live End</b> hote hi record yahan <b style="color:var(--gold)">folder</b> ban kar khud save ho jayega — <b>FREE MATCHES #1, #2…</b> har match ka alag folder, saare booked slot + player naam/UID ke saath. Folder tap karo → slot tap karo → har bande ke aage <b style="color:var(--green)">naam + kills</b> bharo → <b style="color:var(--green)">OK</b> dabao, registered player ka <b>kills · XP · leaderboard</b> khud update ho jayega. Kills galat bhar diye to theek karke phir OK dabao — sirf farak judega, double nahi hoga.</p>
+      <p style="color:var(--muted);font-weight:700;margin:0 0 12px">Match ka <b style="color:var(--gold)">Live End</b> hote hi record yahan <b style="color:var(--gold)">folder</b> ban kar khud save ho jayega — <b>FREE MATCHES #1, #2…</b> har match ka alag folder. <b style="color:var(--green)">Sirf registered player</b> ka naam slot se <b style="color:var(--green)">auto</b> aayega — jo ID database me registered nahi, uska naam record me aayega hi nahi. Tumhe bas har naam ke aage <b style="color:var(--green)">kills</b> bharna hai → <b style="color:var(--green)">OK</b> dabao, <b>kills · XP · leaderboard</b> khud auto update ho jayega. Kills galat bhar diye to theek karke phir OK dabao — sirf farak judega, double nahi hoga.</p>
       <button class="btn btn-cyan btn-sm" id="autoRecRefresh" type="button" style="margin-bottom:12px">🔄 Auto Records Refresh Karo</button>
       <div id="autoRecList"><div class="empty">📁 Match Live End hone par folder yahan khud ban jayega.</div></div>
       <h3 style="letter-spacing:1px;margin:24px 0 10px">🗂️ ADD MATCH RECORD (MANUAL)</h3>
@@ -16549,26 +16549,26 @@ setInterval(function(){var m=document.getElementById('adminModal');
 </script>
 
 <script id="pga-auto-match-records">
-/* AUTO MATCH RECORDS v0.67: Live End par server khud folder record banata
-   hai (FREE MATCHES #1, #2...). Admin folder -> slot tap -> naam+kills ->
-   OK -> registered ka leaderboard server par update, dobara OK = delta. */
+/* AUTO MATCH RECORDS v0.67+v0.68: Live End par server khud folder record
+   banata hai (FREE MATCHES #1, #2...). Sirf REGISTERED player ka naam slot
+   se auto (unregistered record me aata hi nahi), admin bas naam ke aage
+   kills bhare -> OK -> leaderboard auto update, dobara OK = delta. */
 (function(){'use strict';
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function atok(){try{return localStorage.getItem('pga_admin_token')||''}catch(_){return ''}}
 var recs=[],openFolder=null,openSlot=null,sig='';
 function fmt(t){if(!t)return'—';try{return new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})}catch(_){return t}}
-function appliedKills(r,uid,name){
+function appliedKills(r,uid){
  var ap=r.applied||{};
  if(uid&&ap['uid:'+uid])return ap['uid:'+uid].kills||0;
- var nk=String(name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
- if(ap['name:'+nk])return ap['name:'+nk].kills||0;
  return 0;}
 function playerRow(r,p){
- return '<div style="display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap">'+
-  '<input data-ar-name value="'+esc(p.name||'')+'" placeholder="Player naam" maxlength="40" autocomplete="off" style="flex:1;min-width:130px">'+
-  '<input data-ar-uid value="'+esc(p.uid||'')+'" placeholder="UID" inputmode="numeric" autocomplete="off" style="width:118px">'+
-  '<input data-ar-kills value="'+appliedKills(r,p.uid,p.name)+'" inputmode="numeric" aria-label="Kills" style="width:62px;text-align:center;font-weight:900">'+
+ /* naam slot se auto, fixed — admin bas kills bharega */
+ return '<div data-ar-row data-ar-uid="'+esc(p.uid||'')+'" style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap">'+
+  '<span style="flex:1;min-width:150px;font-weight:900">✅ '+esc(p.name||'Registered Player')+
+  ' <span style="color:var(--muted);font-weight:700">'+(p.pgaid?esc(p.pgaid)+' · ':'')+'UID '+esc(p.uid||'')+'</span></span>'+
+  '<input data-ar-kills value="'+appliedKills(r,p.uid)+'" inputmode="numeric" aria-label="Kills" style="width:70px;text-align:center;font-weight:900;font-size:17px">'+
   '<span style="font-weight:800;color:var(--muted)">kills</span></div>';}
 function folderHtml(r){
  var open=openFolder===r.id;
@@ -16578,25 +16578,23 @@ function folderHtml(r){
   '<b style="font-size:19px">📁 '+esc(r.folder)+'</b>'+
   '<span class="badge'+(r.status==='kills_done'?'':' cyan')+'">'+(r.status==='kills_done'?'✅ KILLS DONE':'⏳ KILLS BAKI')+'</span></div>'+
   '<div style="color:var(--muted);font-weight:700;margin-top:4px">'+esc(r.title)+' · '+esc(String(r.mode||'').toUpperCase())+' · '+esc(r.map||'')+
-  ' · 🎟️ '+r.bookedSlots+' slot booked · 👥 '+r.totalPlayers+' player</div>'+
+  ' · 🎟️ '+r.bookedSlots+' slot · 👥 '+r.totalPlayers+' registered player</div>'+
   '<div style="color:var(--muted);font-weight:700">🔴 Live Start: '+fmt(r.startTime)+' · 🏁 Live End: '+fmt(r.endTime)+
   (r.roomId?' · 🔑 Room '+esc(r.roomId):'')+'</div>'+
   '<div style="font-weight:900;color:var(--cyan);margin-top:6px">'+(open?'▲ Band karo':'👆 Tap karo — slot + kills bharo')+'</div></button>';
  if(open){
   h+='<div data-ar-body="'+r.id+'" style="margin-top:12px">';
-  if(!(r.slots||[]).length)h+='<div class="empty">Is match me koi slot book nahi hua tha — neeche naam+kills khud add karke OK dabao.</div>';
+  if(!(r.slots||[]).length)h+='<div class="empty">Is match ke slot me koi registered player nahi tha — record me sirf registered player ka naam aata hai.</div>';
   (r.slots||[]).forEach(function(s){
    var sOpen=openSlot===(r.id+':'+s.slot);
    h+='<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px">'+
     '<button type="button" data-ar-slot="'+r.id+':'+s.slot+'" style="all:unset;cursor:pointer;display:block;width:100%;font-weight:900">'+
-    '🎟️ Slot '+s.slot+' — '+esc(s.team||'Team')+' <span style="color:var(--muted)">('+(s.players||[]).length+' player'+
+    '🎟️ Slot '+s.slot+' — '+esc(s.team||'Team')+' <span style="color:var(--muted)">('+(s.players||[]).length+' registered player'+
     (s.captainPgaid?' · Captain '+esc(s.captainPgaid):'')+')</span> '+(sOpen?'▲':'👆')+'</button>';
    if(sOpen)h+='<div style="margin-top:8px">'+(s.players||[]).map(function(p){return playerRow(r,p)}).join('')+'</div>';
    else h+='<div style="display:none">'+(s.players||[]).map(function(p){return playerRow(r,p)}).join('')+'</div>';
    h+='</div>';});
-  h+='<div data-ar-extra="'+r.id+'"></div>'+
-   '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
-   '<button type="button" class="btn btn-cyan btn-sm" data-ar-add="'+r.id+'">➕ Naam + Kills khud add karo</button>'+
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
    '<button type="button" class="btn btn-gold btn-sm" data-ar-ok="'+r.id+'">✅ OK — Kills Leaderboard Me Dalo</button>'+
    '<button type="button" class="btn btn-red btn-sm" data-ar-del="'+r.id+'">🗑 Folder Hatao</button></div>'+
    '<div data-ar-msg="'+r.id+'" style="font-weight:800;margin-top:8px"></div></div>';
@@ -16622,10 +16620,6 @@ document.addEventListener('click',function(e){
  if(f){var id=+f.getAttribute('data-ar-folder');openFolder=openFolder===id?null:id;render();return}
  var sl=t.closest&&t.closest('[data-ar-slot]');
  if(sl){var k=sl.getAttribute('data-ar-slot');openSlot=openSlot===k?null:k;render();return}
- var add=t.closest&&t.closest('[data-ar-add]');
- if(add){var r=recs.find(function(x){return x.id===+add.getAttribute('data-ar-add')});
-  var ex=document.querySelector('[data-ar-extra="'+add.getAttribute('data-ar-add')+'"]');
-  if(r&&ex){var d=document.createElement('div');d.innerHTML=playerRow(r,{name:'',uid:''});ex.appendChild(d.firstChild)}return}
  var del=t.closest&&t.closest('[data-ar-del]');
  if(del){if(!confirm('Ye record folder hata dun? Leaderboard me jude kills wapas nahi honge.'))return;
   fetch('/api/admin/match-records/delete',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+atok()},
@@ -16636,12 +16630,11 @@ document.addEventListener('click',function(e){
   var body=document.querySelector('[data-ar-body="'+id+'"]');
   var msg=document.querySelector('[data-ar-msg="'+id+'"]');
   var entries=[];
-  if(body)body.querySelectorAll('[data-ar-name]').forEach(function(n){
-   var row=n.parentElement;
-   var name=n.value.trim(),uid=(row.querySelector('[data-ar-uid]')||{}).value||'';
+  if(body)body.querySelectorAll('[data-ar-row]').forEach(function(row){
+   var uid=row.getAttribute('data-ar-uid')||'';
    var kills=parseInt((row.querySelector('[data-ar-kills]')||{}).value)||0;
-   if(name||uid.trim())entries.push({name:name,uid:uid.trim(),kills:Math.max(0,kills)});});
-  if(!entries.length){if(msg)msg.textContent='⚠️ Pehle naam + kills bharo.';return}
+   if(uid)entries.push({uid:uid,kills:Math.max(0,kills)});});
+  if(!entries.length){if(msg)msg.textContent='⚠️ Is folder me registered slot player nahi hai — kills dalne ko kuch nahi.';return}
   ok.disabled=true;if(msg)msg.textContent='⏳ Leaderboard update ho raha hai…';
   fetch('/api/admin/match-records/kills',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+atok()},
    body:JSON.stringify({id:id,entries:entries})})
