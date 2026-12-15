@@ -15581,7 +15581,8 @@ document.addEventListener('click',function(e){if(!e.target.closest)return;
 </script>
 
 <script id="pga-uid-call">
-/* ===== UID VOICE CALL v0.40 — call logo red-circle jagah: Back ke neeche right FIXED, dono side =====
+/* ===== UID VOICE CALL v0.43 — admin ACTIVE tabhi ring, decline turant English, pickup fresh voice
+   v0.40 — call logo red-circle jagah: Back ke neeche right FIXED, dono side =====
    v0.36 — dono side voice pakka (ICE queue + remote audio unlock)
    v0.34 — bina number, free WebRTC =====
    Call alag box NAHI — chat andar upar sirf gol 📞 symbol, dono side same.
@@ -15590,7 +15591,8 @@ document.addEventListener('click',function(e){if(!e.target.closest)return;
 function tok(){return localStorage.getItem('pga_api_token')||''}
 function atok(){return localStorage.getItem('pga_admin_token')||''}
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function api(p,body){var h={'Content-Type':'application/json'};var t=atok()||tok();if(t)h.Authorization='Bearer '+t;
+function adminActive(){var m=document.getElementById('adminModal');return !!(atok()&&m&&!m.classList.contains('hidden')&&!document.hidden)}
+function api(p,body){var h={'Content-Type':'application/json'};var t=adminActive()?atok():(tok()||atok());if(t)h.Authorization='Bearer '+t;
  return fetch(p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
@@ -15667,28 +15669,33 @@ function newPc(){localIceQueue=[];remoteIceQueue=[];remoteStream=new MediaStream
    callTimer=setInterval(function(){sec++;setState('🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))},1000)}
   if(['disconnected','failed'].indexOf(pc.connectionState)>=0){toast('📵 Call network se kat gaya — dobara try karo');endCall('hangup',true)}};
  return pc}
-function mic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
- .then(function(s){localStream=s;s.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted;var sender=pc.addTrack(t,s);try{sender.track.enabled=!muted&&!privacyMuted}catch(e){}})})}
+function mic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000},latency:{ideal:0}}})
+ .then(function(s){localStream=s;s.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted;var sender=pc.addTrack(t,s);
+  try{sender.track.enabled=!muted&&!privacyMuted;var pr=sender.getParameters();if(pr&&pr.encodings&&pr.encodings[0]){pr.encodings[0].maxBitrate=64000;pr.encodings[0].priority='high';sender.setParameters(pr)}}catch(e){}})})}
+function freshSdp(sdp){return String(sdp||'').replace(/a=fmtp:(\d+) ([^\r\n]*)/g,function(m,pt,params){
+ return /opus/i.test(m)||/minptime/i.test(params)?'a=fmtp:'+pt+' '+params.replace(/;?maxaveragebitrate=\d+/g,'').replace(/;?useinbandfec=[01]/g,'').replace(/;?usedtx=[01]/g,'')+';maxaveragebitrate=64000;useinbandfec=1;usedtx=0':m})}
 window.__pgaStartCall=function(toUid,name){
  if(callId)return toast('📞 Ek call pehle se chal raha hai');
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('⚠️ Is browser me voice call nahi chalega — Chrome use karo');
  peerName=name||(toUid?'UID '+toUid:'👑 Admin');role='caller';
- overlay('📞 Calling… ring ja rahi hai',false);newPc();
+ overlay('📞 Calling Admin…',false);newPc();
  mic().then(function(){return pc.createOffer()}).then(function(o){return pc.setLocalDescription(o)})
- .then(function(){return api('/api/call/offer',{sdp:pc.localDescription.sdp,toUid:toUid||''})})
- .then(function(r){callId=r.callId;flushLocalIce();peerName=r.toName||peerName;setState('📞 Ringing… '+peerName+' receive kare to baat hogi');
+ .then(function(){return api('/api/call/offer',{sdp:freshSdp(pc.localDescription.sdp),toUid:toUid||''})})
+ .then(function(r){callId=r.callId;flushLocalIce();peerName=r.toName||peerName;setState('📞 Ringing… waiting for '+peerName+' to pick up');
   ringTimer=setTimeout(function(){toast('📵 Receive nahi hua — missed call bhej diya, callback milega');
    api('/api/call/end',{callId:callId,action:'missed'}).catch(function(){});cleanup()},35000)})
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));cleanup()})};
 var pendingOffer=null;
 function acceptCall(){if(!pendingOffer)return;ringStop();role='callee';callId=pendingOffer.id;
- overlay('🔗 Connect ho raha hai…',false);newPc();
- mic().then(function(){return pc.setRemoteDescription({type:'offer',sdp:pendingOffer.offer})}).then(function(){flushRemoteIce()})
+ overlay('🔗 Connecting…',false);newPc();
+ Promise.all([mic(),pc.setRemoteDescription({type:'offer',sdp:pendingOffer.offer})]).then(function(){flushRemoteIce()})
  .then(function(){return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)})
- .then(function(){return api('/api/call/answer',{callId:callId,sdp:pc.localDescription.sdp})})
+ .then(function(){return api('/api/call/answer',{callId:callId,sdp:freshSdp(pc.localDescription.sdp)})})
  .then(function(){pendingOffer=null;setState('🔗 Connect ho raha hai…')})
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));
   api('/api/call/end',{callId:callId,action:'reject'}).catch(function(){});cleanup()})}
+function endedShow(msg){ringStop();if(ringTimer)clearTimeout(ringTimer);setState(msg);toast(msg);
+ setTimeout(function(){cleanup()},1400)}
 function endCall(action,silent){var id=callId;cleanup();
  if(id)api('/api/call/end',{callId:id,action:action||'hangup'}).catch(function(){});
  if(!silent)toast('📵 Call band')}
@@ -15701,11 +15708,17 @@ window.__pgaCallPrivacyMute=function(on){privacyMuted=!!on;
  if(callId||document.getElementById('pgaCallWrap'))setState(privacyMuted?'🔒 Recording ban — awaaz band hai':'🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
  return privacyMuted};
 window.__pgaCallActive=function(){return !!(callId||document.getElementById('pgaCallWrap'))};
-function poll(){if(document.hidden&&!callId)return;if(!tok()&&!atok())return;
+var lastPresence=null,lastPresenceAt=0;
+function presence(){if(!atok())return;var on=adminActive();
+ var nowP=Date.now();if(on===lastPresence&&nowP-lastPresenceAt<1000)return;lastPresence=on;lastPresenceAt=nowP;
+ fetch('/api/call/presence',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+atok()},body:JSON.stringify({active:on})}).catch(function(){})}
+setInterval(presence,1000);presence();
+document.addEventListener('visibilitychange',function(){lastPresence=null;presence()});
+function poll(){presence();if(document.hidden&&!callId)return;if(!tok()&&!atok())return;
  api('/api/call/poll').then(function(r){
   (r.incoming||[]).forEach(function(c){
-   if(c.state==='ended'){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;cleanup();
-     toast(atok()?'📵 Player ne call cut kar diya':'📵 Admin declined the call')}return}
+   if(c.state==='ended'){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;
+     endedShow(adminActive()?'📵 Player cancelled the call':'📵 Admin declined the call')}return}
    if(callId||seenIncoming[c.id])return;seenIncoming[c.id]=1;
    pendingOffer=c;peerName=c.fromAdmin?'👑 Admin':(c.fromName+' · UID '+c.fromUid);role='callee';
    overlay('📞 Incoming call — Receive karo',true);ringStart();
@@ -15714,9 +15727,9 @@ function poll(){if(document.hidden&&!callId)return;if(!tok()&&!atok())return;
   (r.mine||[]).forEach(function(c){
    if(c.id!==callId)return;
    if(c.state==='ended'){var byAdmin=c.endedBy==='admin';
-     toast(atok()?(byAdmin?'📵 Call band ho gaya':'📵 Player ne call cut / decline kar diya')
+     endedShow(adminActive()?(byAdmin?'📵 Call ended':'📵 Player declined / ended the call')
       :(byAdmin?(c.endAction==='reject'?'📵 Admin declined the call':'📵 Admin ended the call'):'📵 Call ended'));
-     cleanup();return}
+     return}
    if(role==='caller'&&c.answer&&pc&&!pc.remoteDescription)
     pc.setRemoteDescription({type:'answer',sdp:c.answer}).then(function(){flushRemoteIce();ensureRemoteAudio()}).catch(function(){});
    (c.ice||[]).forEach(function(cand){if(!pc)return;
@@ -15724,7 +15737,7 @@ function poll(){if(document.hidden&&!callId)return;if(!tok()&&!atok())return;
     else remoteIceQueue.push(cand)});
   });
  }).catch(function(){})}
-setInterval(poll,350);poll(); /* v0.37 call cut 1 sec ke andar dono side */
+setInterval(poll,300);poll(); /* v0.43 decline/cut turant (<1s) dono side */
 /* Call symbol SIRF chat ke andar — alag box NAHI (Abdullah order, red circle mark).
    Dono side SAME jagah FIXED: Back bar ke NEECHE, right side (Admin heading ke bagal).
    Client PGA Chats + Admin Deadly/support chat — position:absolute top:68px right:16px. */
@@ -15770,7 +15783,8 @@ function atok(){return localStorage.getItem('pga_admin_token')||''}
 function tok(){return localStorage.getItem('pga_api_token')||''}
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
-function api(p,body){var h={'Content-Type':'application/json'};var t=atok()||tok();if(t)h.Authorization='Bearer '+t;
+function adminActive(){var m=document.getElementById('adminModal');return !!(atok()&&m&&!m.classList.contains('hidden')&&!document.hidden)}
+function api(p,body){var h={'Content-Type':'application/json'};var t=adminActive()?atok():(tok()||atok());if(t)h.Authorization='Bearer '+t;
  return fetch(p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 var st=document.createElement('style');

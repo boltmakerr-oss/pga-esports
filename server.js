@@ -579,7 +579,9 @@ const server=http.createServer(async(req,res)=>{
      Missed call = ticket + notification, taaki callback ho sake. */
   if(p.startsWith('/api/call/')){
    global.__pgaCalls=global.__pgaCalls||new Map();
+   global.__pgaAdminPresence=global.__pgaAdminPresence||new Map();
    const calls=global.__pgaCalls, nowMs=Date.now();
+   const adminActiveNow=()=>{for(const ts of global.__pgaAdminPresence.values())if(nowMs-ts<5000)return true;return false};
    for(const[id,c]of calls){if(nowMs-c.at>180000){if(c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
      if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
      else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,'📞 MISSED CALL — '+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
@@ -587,11 +589,20 @@ const server=http.createServer(async(req,res)=>{
    const adm=adminAuth(req), acc=adm?null:auth(req);
    if(!adm&&!acc)return send(res,401,{error:'Please log in first'});
    const meKey=adm?('admin:'+adm.id):('uid:'+acc.uid);
+   if(p==='/api/call/presence'&&req.method==='POST'){
+    if(!adm)return send(res,401,{error:'Admin login required'});
+    if(b.active)global.__pgaAdminPresence.set(adm.id,nowMs);else global.__pgaAdminPresence.delete(adm.id);
+    return send(res,200,{ok:true,adminActive:adminActiveNow()});}
    const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromUid:c.fromUid,fromName:c.fromName,toUid:c.toUid,at:c.at,offer:c.offer,answer:c.answer});
    if(p==='/api/call/offer'&&req.method==='POST'){
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call start nahi hua — dobara try karo'});
     for(const c of calls.values())if(c.callerKey===meKey&&c.state!=='ended')return send(res,409,{error:'Ek call pehle se chal raha hai'});
     if(acc&&acc.block_call)return send(res,403,{error:'🚫 Your calls to the admin are blocked. You can only chat with the admin.'});
+    /* v0.43: admin portal ACTIVE (khula+visible, heartbeat <5s) ho tabhi player call ring hogi.
+       Admin active nahi = ringing show hi nahi, client ko English me saaf jawab + callback ticket. */
+    if(!adm&&!adminActiveNow()){
+     try{db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(acc.uid,'📞 CALL REQUEST — '+(acc.name||'Player')+' (UID '+acc.uid+') ne call kiya jab admin active nahi tha. PGA Chats me uski ID khol kar 📞 callback karo.',now())}catch(e){}
+     return send(res,409,{error:'📵 Admin is not active right now. Your call request has been sent — the admin will call you back.'});}
     let toUid='',toName='Admin';
     if(adm){toUid=normUid(b.toUid);const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(toUid);
      if(!a)return send(res,404,{error:'Ye UID registered nahi hai'});
@@ -605,7 +616,7 @@ const server=http.createServer(async(req,res)=>{
     const mine=[],incoming=[];
     for(const c of calls.values()){
      if(c.callerKey===meKey)mine.push({...pubCall(c),ice:c.iceCallee.splice(0)});
-     else if(c.state==='ringing'&&(adm?!c.fromAdmin:(c.fromAdmin&&c.toUid===acc.uid)))incoming.push(pubCall(c));
+     else if(c.state==='ringing'&&(adm?(!c.fromAdmin&&(nowMs-(global.__pgaAdminPresence.get(adm.id)||0)<5000)):(c.fromAdmin&&c.toUid===acc.uid)))incoming.push(pubCall(c));
      else if((c.state==='connected'||c.state==='ended')&&c.calleeKey===meKey)mine.push({...pubCall(c),ice:c.iceCaller.splice(0)});
      else if(c.state==='ended'&&c.calleeKey==='admin:any'&&adm)incoming.push(pubCall(c));
      else if(c.state==='ended'&&c.fromAdmin&&acc&&c.toUid===acc.uid)incoming.push(pubCall(c));}
