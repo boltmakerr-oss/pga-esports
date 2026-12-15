@@ -15408,7 +15408,7 @@ window.addEventListener('focus',function(){setTimeout(function(){document.body.c
 .ah-stat:active{transform:scale(.97)}
 .ah-dot{position:absolute;top:6px;right:6px;min-width:20px;height:20px;border-radius:50%;background:#ff2d55;color:#fff;font-size:11px;font-weight:900;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 0 10px rgba(255,45,85,.9);z-index:2}
 .ah-dot.on{display:flex}
-#ahMarkAll{display:block;margin:0 0 8px auto;background:none;border:0;color:var(--muted);font-size:11px;font-weight:800;cursor:pointer;opacity:.85}
+#ahMarkAll{display:block;margin:0 0 8px auto;background:none;border:0;color:#53bdeb;font-size:22px;font-weight:900;letter-spacing:-7px;padding-right:7px;line-height:1;cursor:pointer;text-shadow:0 0 10px rgba(83,189,235,.8)}
 </style>
 <script id="admin-stats-tap-v31-js">
 (function(){'use strict';
@@ -15430,7 +15430,7 @@ function paint(){
  var hero=document.getElementById('adminHero');
  if(hero&&!document.getElementById('ahMarkAll')){
   var btn=document.createElement('button');btn.id='ahMarkAll';btn.type='button';
-  btn.textContent='✓ Mark all read — sab zero karo';
+  btn.textContent='✓✓';
   var stats=hero.querySelector('.ah-stats');if(stats)hero.insertBefore(btn,stats);
  }
 }
