@@ -615,6 +615,22 @@ const server=http.createServer(async(req,res)=>{
     if(!adm)return send(res,401,{error:'Admin login required'});
     if(b.active)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs});else global.__pgaAdminPresence.delete(presKey());
     return send(res,200,{ok:true,adminActive:adminActiveNow()});}
+   if(p==='/api/call/ice-servers'){/* v0.61 CALL CONNECT FIX: purana static openrelayproject/openrelayproject
+      credential band ho chuka tha — TURN relay kabhi judta hi nahi tha, mobile CGNAT par
+      call "Connect ho raha hai" par atka rehta tha. Official Open Relay static-auth
+      (staticauth.openrelay.metered.ca, secret openrelayprojectsecret — metered.ca/tools/openrelay
+      par public documented) coturn time-limited credential: username=expiry:pga,
+      credential=base64(HMAC-SHA1(secret,username)). Server har call par fresh 6-ghante
+      credential banata hai. Apna Metered/Cloudflare TURN ho to Render env
+      PGA_TURN_URLS (comma list) + PGA_TURN_USERNAME + PGA_TURN_CREDENTIAL dal do,
+      code badle bina wahi chalega. */
+    const stun=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
+    if(process.env.PGA_TURN_URLS&&process.env.PGA_TURN_USERNAME&&process.env.PGA_TURN_CREDENTIAL){
+     return send(res,200,{iceServers:stun.concat([{urls:process.env.PGA_TURN_URLS.split(',').map(s=>s.trim()).filter(Boolean),username:process.env.PGA_TURN_USERNAME,credential:process.env.PGA_TURN_CREDENTIAL}])});}
+    const exp=Math.floor(Date.now()/1000)+6*3600,uname=exp+':pga';
+    const cred=crypto.createHmac('sha1','openrelayprojectsecret').update(uname).digest('base64');
+    const turnUrls=['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:80?transport=tcp','turn:staticauth.openrelay.metered.ca:443?transport=tcp','turns:staticauth.openrelay.metered.ca:443?transport=tcp'];
+    return send(res,200,{iceServers:stun.concat([{urls:turnUrls,username:uname,credential:cred}])});}
    const hist=(c,status)=>{try{db.prepare('UPDATE call_history SET status=?,ended_at=?,duration_sec=?,ended_by=? WHERE call_id=?').run(status,now(),c.answeredAt?Math.max(0,Math.round((Date.now()-c.answeredAt)/1000)):0,c.endedBy||'',c.id)}catch(e){}};
    const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromBadge:!!c.fromBadge,fromUid:c.fromUid,fromName:c.fromName,fromPgaid:c.fromPgaid||'',toUid:c.toUid,toName:c.toName||'',toPgaid:c.toPgaid||'',at:c.at,offer:c.offer,answer:c.answer,restartOffer:c.restartOffer||'',restartAnswer:c.restartAnswer||''});
    if(p==='/api/call/offer'&&req.method==='POST'){

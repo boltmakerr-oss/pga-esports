@@ -15721,7 +15721,12 @@ document.addEventListener('click',function(e){if(!e.target.closest)return;
 </script>
 
 <script id="pga-uid-call">
-/* ===== UID VOICE CALL v0.59 — CONNECTING atka fix: TURN relay (CGNAT mobile network
+/* ===== UID VOICE CALL v0.61 — CONNECT nahi ho raha DETAIL fix: v0.59 ka static
+   openrelayproject credential band ho chuka tha, relay kabhi judta hi nahi tha.
+   Ab server /api/call/ice-servers se fresh time-limited static-auth TURN credential
+   aata hai (staticauth.openrelay.metered.ca 80/443 UDP+TCP+TLS), dusri retry par
+   relay-only force. Sirf call code badla, pichhla kuch nahi chheda.
+   v0.59 — CONNECTING atka fix: TURN relay (CGNAT mobile network
    par STUN-only se ICE kabhi connect nahi hota tha), ICE candidate delivery pakki
    (queue wipe band + dedupe + dusre token ki poll ICE chura nahi sakti), ICE restart
    auto-retry, Connected sirf asli ICE connected par, mic-permission blur ke baad
@@ -15858,6 +15863,9 @@ function markConnected(){if(!pc)return;var first=!everConnected;everConnected=tr
 function iceRestart(){if(!pc||!callId||role!=='caller'||restartBusy)return;
  if(restartCount>=3){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
  restartCount++;restartBusy=true;callConnected=false;setState('🔗 Connect ho raha hai… relay try '+restartCount);
+ /* v0.61 dusri retry par RELAY-ONLY force: direct path atka hai to sirf TURN relay
+    candidate chalenge, Connecting par hamesha atka nahi rahega */
+ if(restartCount>=2){try{pc.setConfiguration({iceServers:iceServersCache||FALLBACK_ICE,iceTransportPolicy:'relay'})}catch(e){}}
  try{pc.restartIce()}catch(e){}
  pc.createOffer({iceRestart:true}).then(function(o){return pc.setLocalDescription(o)})
  .then(function(){return api('/api/call/restart',{callId:callId,sdp:freshSdp(pc.localDescription.sdp)})})
@@ -15869,19 +15877,19 @@ function startConnectWatch(){if(connectWatch)clearTimeout(connectWatch);
   if(role==='caller')iceRestart();
   else{restartCount++;if(restartCount>=5){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
    setState('🔗 Connect ho raha hai… network relay try ho raha hai');startConnectWatch()}},7000)}
+var iceServersCache=null,iceServersAt=0;
+var FALLBACK_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
+function fetchIceServers(){if(iceServersCache&&Date.now()-iceServersAt<3600000)return Promise.resolve(iceServersCache);
+ return Promise.race([api('/api/call/ice-servers'),new Promise(function(_,rej){setTimeout(function(){rej(new Error('ice timeout'))},2500)})])
+ .then(function(r){if(r&&r.iceServers&&r.iceServers.length){iceServersCache=r.iceServers;iceServersAt=Date.now()}return iceServersCache||FALLBACK_ICE})
+ .catch(function(){return iceServersCache||FALLBACK_ICE})}
 function newPc(){localIceQueue=[];/* v0.59 remoteIceQueue WIPE NAHI — ringing ke time aaye caller ICE yahi the, wipe se callee ke paas caller ka koi candidate nahi bachta tha, Connecting atka rehta tha */
  remoteStream=new MediaStream();ensureRemoteAudio();
- /* v0.59 TURN RELAY: mobile CGNAT (Jio/Airtel type) par STUN-only se dono phone
+ /* v0.61 TURN RELAY: mobile CGNAT (Jio/Airtel type) par STUN-only se dono phone
     ek dusre ko dhoondh hi nahi pate — ICE checking me atka, awaaz kabhi nahi.
-    Free OpenRelay TURN (80/443 UDP+TCP+TLS) relay se awaaz pakki jayegi;
-    direct ho sake to direct hi chalega (iceTransportPolicy all = pehle direct). */
- pc=new RTCPeerConnection({iceServers:[
-  {urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:openrelay.metered.ca:80'},
-  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
-  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
-  {urls:'turn:openrelay.metered.ca:80?transport=tcp',username:'openrelayproject',credential:'openrelayproject'},
-  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'},
-  {urls:'turns:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}],
+    Server se aaya fresh static-auth TURN credential (80/443 UDP+TCP+TLS) relay
+    se awaaz jayegi; direct ho sake to direct hi chalega (policy all = pehle direct). */
+ pc=new RTCPeerConnection({iceServers:iceServersCache||FALLBACK_ICE,
   iceCandidatePoolSize:4,iceTransportPolicy:'all',bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'});
  /* Caller ke early ICE candidate callId milne se pehle aate hain — pehle ye DROP ho jate the,
     isliye ek side ki awaaz dusri side nahi jaati thi (admin ko client voice nahi). Ab queue. */
@@ -15913,8 +15921,8 @@ window.__pgaStartCall=function(toUid,name){
  if(callId)return toast('📞 Ek call pehle se chal raha hai');
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('⚠️ Is browser me voice call nahi chalega — Chrome use karo');
  peerName=name||(toUid?'UID '+toUid:'👑 Admin');role='caller';callConnected=false;ringStop();callToken=toUid?atok():tok(); /* client call = player token hi, admin callback = admin token hi */
- overlay('📞 Calling Admin…',false);newPc();
- mic().then(function(){return pc.createOffer()}).then(function(o){return pc.setLocalDescription(o)})
+ overlay('📞 Calling Admin…',false);
+ fetchIceServers().then(function(){newPc();return mic()}).then(function(){return pc.createOffer()}).then(function(o){return pc.setLocalDescription(o)})
  .then(function(){return api('/api/call/offer',{sdp:freshSdp(pc.localDescription.sdp),toUid:toUid||''})})
  .then(function(r){callId=r.callId;flushLocalIce();peerName=r.toName||peerName;setState('📞 Ringing… waiting for '+peerName+' to pick up');
   ringTimer=setTimeout(function(){toast('📵 Receive nahi hua — missed call bhej diya, callback milega');
@@ -15922,10 +15930,12 @@ window.__pgaStartCall=function(toUid,name){
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));cleanup()})};
 var pendingOffer=null;
 function acceptCall(){if(!pendingOffer)return;ringStop();callConnected=false;role='callee';callId=pendingOffer.id;callToken=pendingOffer.fromAdmin?tok():atok();
- overlay('🔗 Connecting…',false);newPc();ensureRemoteAudio();
- (pendingOffer.ice||[]).forEach(function(cand){queueRemoteIce(cand)});
- pc.setRemoteDescription({type:'offer',sdp:pendingOffer.offer}).then(function(){flushRemoteIce();return mic()})
- .then(function(){return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)})
+ overlay('🔗 Connecting…',false);ensureRemoteAudio();
+ var po=pendingOffer;
+ (po.ice||[]).forEach(function(cand){queueRemoteIce(cand)});
+ fetchIceServers().then(function(){newPc();return mic()})
+ .then(function(){return pc.setRemoteDescription({type:'offer',sdp:po.offer})})
+ .then(function(){flushRemoteIce();return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)})
  .then(function(){return api('/api/call/answer',{callId:callId,sdp:freshSdp(pc.localDescription.sdp)})})
  .then(function(){pendingOffer=null;setState('🔗 Connect ho raha hai…');startConnectWatch()})
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));
