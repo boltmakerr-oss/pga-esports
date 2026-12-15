@@ -2098,25 +2098,17 @@ body{top:0!important}
     </form>
 
     <form id="forgotForm" class="hidden" novalidate>
-      <p style="color:var(--muted);font-weight:700;margin:0 0 12px">🔐 Enter your <b style="color:var(--cyan)">PGAID</b>, Gmail or game UID + <b style="color:var(--gold)">Recovery Code</b> (given at signup) to set a new password. Never send your code in chat.</p>
-      <div class="field"><label>PGAID, Gmail or Free Fire UID</label><input id="fgUid" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="PGAID #10001 / Gmail / Game UID" required></div>
-      <div class="field"><label>Recovery Code</label><input id="fgCode" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="PGA-XXXX-XXXX-XXXX"></div>
-      <div class="field"><label>New Password (numbers only, letters only, or a mix)</label><div class="pw-wrap"><input id="fgPass" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter new password" required><button class="pw-eye" type="button" data-eye="fgPass" aria-label="Show password">👁️</button></div></div>
+      <p style="color:var(--muted);font-weight:700;margin:0 0 12px">📧 Enter your <b style="color:var(--cyan)">PGAID / game UID</b> and your account <b style="color:var(--gold)">Gmail</b> — a 6-digit code will be sent to your Gmail. Paste the code here, then set your new password. Never share the code in chat.</p>
+      <div class="field"><label>PGAID or Free Fire UID</label><input id="fgUid" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="PGAID #10001 / Game UID" required></div>
+      <div class="field"><label>Account Gmail</label><input id="fgGmail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. warrior@gmail.com" required></div>
+      <button class="btn btn-cyan" id="fgGmailSendBtn" type="button" style="width:100%">📧 Send Code to Gmail</button>
+      <div class="field" style="margin-top:12px"><label>Code received on Gmail (copy-paste it)</label>
+        <input id="fgGmailCode" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="6-digit code"></div>
+      <button class="btn btn-gold" id="fgGmailVerifyBtn" type="button" style="width:100%">✅ Verify Code</button>
       <div class="err" id="fgErr"></div><div class="okmsg" id="fgOk"></div>
-      <button class="btn btn-gold" type="submit">🔑 Set New Password</button>
-      <button class="linkbtn" type="button" id="fgGmailBtn">📧 Send code to Gmail (Gmail OTP)</button>
-      <div id="fgGmailBox" class="hidden" style="text-align:left;margin-top:8px">
-        <div class="field"><label>Account Gmail</label>
-          <input id="fgGmail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. warrior@gmail.com"></div>
-        <button class="btn btn-cyan" id="fgGmailSendBtn" type="button" style="width:100%">📧 Send Code to Gmail</button>
-        <div class="field" style="margin-top:12px"><label>Code received on Gmail (copy-paste it)</label>
-          <input id="fgGmailCode" inputmode="numeric" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="6-digit code"></div>
-        <button class="btn btn-ghost" id="fgGmailVerifyBtn" type="button" style="width:100%">✅ Verify Code & Set New Password</button>
-        <p style="color:var(--muted);font-weight:700;font-size:14px;margin:10px 0 0">ℹ️ This is a demo version — no real email is sent here. On the final server the code will go to your Gmail. Until then, reset with the Recovery Code above, or request Admin Approval below — both work right now.</p>
-      </div>
-      <button class="linkbtn" type="button" id="fgNoCodeBtn">No recovery code? Request admin approval</button>
+      <button class="linkbtn" type="button" id="fgNoCodeBtn">Gmail not working? Request admin approval</button>
       <div id="fgAdminBox" class="hidden" style="text-align:left;margin-top:8px">
-        <p style="color:var(--muted);font-weight:700;margin:0 0 10px">The admin first checks your identity (IGN, team, past booking). After approval, enter this UID + your new password here and leave the code blank.</p>
+        <p style="color:var(--muted);font-weight:700;margin:0 0 10px">The admin first checks your identity (IGN, team, past booking + profile screenshot). After approval the admin will help you reset.</p>
         <div class="field"><label>Identity details (IGN, team name, last match/booking)</label>
           <textarea id="fgNote" rows="3" placeholder="e.g. IGN: PGA HEADSHOT, Team: TEAM PGA, booked Bermuda slot 3 yesterday"></textarea></div>
         <div class="field"><label>Clear screenshot of your Free Fire profile (not edited — UID must be clearly visible)</label>
@@ -2126,6 +2118,27 @@ body{top:0!important}
       </div>
       <button class="linkbtn" type="button" id="backLoginBtn">← Back to Login</button>
     </form>
+    <!-- NEW PASSWORD POPUP (Gmail OTP verify ke baad) -->
+    <div class="modal hidden" id="newPassModal" style="z-index:280">
+      <div class="sheet">
+        <div class="sheet-head" style="justify-content:center"><img src="eagle.jpg" alt="PGA eagle logo"><h2>🔑 ENTER YOUR NEW PASSWORD</h2></div>
+        <p style="color:var(--muted);font-weight:700;margin:0 0 12px">✅ Gmail code verified. Now set your new password — after this, only the <b style="color:var(--gold)">new password</b> will open your account, the old one will stop working.</p>
+        <div class="field"><label>New Password</label><div class="pw-wrap"><input id="fgNewPass" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter new password"><button class="pw-eye" type="button" data-eye="fgNewPass" aria-label="Show password">👁️</button></div></div>
+        <div class="field"><label>Confirm New Password</label><div class="pw-wrap"><input id="fgNewPass2" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter new password again"><button class="pw-eye" type="button" data-eye="fgNewPass2" aria-label="Show password">👁️</button></div></div>
+        <div class="err" id="fgNewErr"></div>
+        <button class="btn btn-gold" id="fgNewSaveBtn" type="button" style="width:100%">✅ Update Password</button>
+        <button class="linkbtn" type="button" id="fgNewCancelBtn">← Back</button>
+      </div>
+    </div>
+    <!-- PASSWORD UPDATED POPUP -->
+    <div class="modal hidden" id="passDoneModal" style="z-index:290">
+      <div class="sheet" style="text-align:center">
+        <div style="font-size:54px;line-height:1">🎉</div>
+        <h2 style="font-family:Orbitron;margin:10px 0">CONGRATULATIONS!</h2>
+        <p style="color:var(--muted);font-weight:700;margin:0 0 14px">Your password has been updated. ✅<br>Please login again with your <b style="color:var(--gold)">new password</b>.</p>
+        <button class="btn btn-gold" id="passDoneBtn" type="button" style="width:100%">🦅 Login Now</button>
+      </div>
+    </div>
 
     <div class="ls-panel hidden" id="loginSupportPanel">
       <h3>👑 ADMIN SUPPORT — TALK TO ADMIN</h3>
@@ -2377,8 +2390,8 @@ body{top:0!important}
           <p id="gmailNote" style="color:var(--muted);font-weight:700;font-size:14.5px;margin:7px 0 0"></p>
         </div>
         <div style="margin-top:12px">
-          <button class="btn btn-ghost btn-sm" id="newRecoveryBtn" type="button">🔐 Create New Recovery Code</button>
-          <p style="color:var(--muted);font-weight:700;font-size:14.5px;margin:7px 0 0">If you forget your password, reset it with UID + Recovery Code. Creating a new code disables the old one.</p>
+          <button class="btn btn-ghost btn-sm" id="forgotInsideBtn" type="button">🔑 Forgot Password (Gmail OTP)</button>
+          <p style="color:var(--muted);font-weight:700;font-size:14.5px;margin:7px 0 0">Password bhool jao to Gmail par code aayega — code paste karke new password set karo. New password database me update ho jayega, purana password band ho jayega.</p>
         </div>
         <div style="clear:both;margin-top:16px"><button class="btn btn-red btn-sm" id="logoutBtn" type="button">🚪 Logout</button></div>
       </div>
@@ -2881,7 +2894,7 @@ body{top:0!important}
           <li><b>2.</b><span><b>Admin UID + hashed password</b> — pehli baar koi bhi apna password set karke panel nahi khol sakta. Har admin ka password salted SHA-256 hash me hai, asli password page me likha nahi milta.</span></li>
           <li><b>3.</b><span><b>Rate-limit lock</b> — 5 galat password par panel 5 minute ke liye lock, brute-force band.</span></li>
           <li><b>4.</b><span><b>Owner control</b> — max 4 admin total (Owner + 3), 5th admin create block, naya admin banana/hatana sirf Owner. Admin hatate hi uska login turant band.</span></li>
-          <li><b>5.</b><span><b>Account protection</b> — player password bhi hashed, ban/freeze, recovery code hashed, Room ID + QR sirf booked ko. Ek device par admin/client login update ke baad bhi rehta hai, logout tak.</span></li>
+          <li><b>5.</b><span><b>Account protection</b> — player password bhi hashed, ban/freeze, Gmail OTP reset, Room ID + QR sirf booked ko. Ek device par admin/client login update ke baad bhi rehta hai, logout tak.</span></li>
         </ul>
         <p style="color:var(--muted);font-weight:700;margin:12px 0 0">Note: abhi data isi phone/browser me save hai. Final server lagne par yehi admin dusre phone par bhi sync honge aur security server-side hogi.</p>
       </div>
@@ -3003,20 +3016,6 @@ body{top:0!important}
           <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9.5h18M7.5 5v14M16.5 5v14M10.8 11.2l3.4 1.8-3.4 1.8z"/></svg>Clips</button>
       </div></nav>
     </div>
-  </div>
-</div>
-
-<!-- RECOVERY CODE (shown only once) -->
-<div class="modal hidden" id="recoveryModal" style="z-index:260">
-  <div class="sheet" style="text-align:center">
-    <div class="sheet-head" style="justify-content:center"><img src="eagle.jpg" alt="PGA eagle logo"><h2>🔐 YOUR RECOVERY CODE</h2></div>
-    <p style="color:var(--muted);font-weight:700">If you forget your password, <b style="color:var(--gold)">UID + this code</b> creates a new one.
-    This code is shown <b style="color:#ff8296">only once</b> — screenshot or copy it and save it somewhere safe.
-    Never give it to anyone — use it only in your own forgot-password flow.</p>
-    <div id="recoveryPgaId" style="margin:12px 0 0"></div>
-    <div id="recoveryCodeText" style="font-family:Orbitron;font-size:clamp(19px,6vw,27px);font-weight:900;letter-spacing:2px;color:var(--gold);background:#070d20;border:1.5px dashed rgba(255,197,49,.65);border-radius:16px;padding:18px 10px;margin:14px 0;word-break:break-all"></div>
-    <button class="btn btn-cyan" id="recoveryCopyBtn" type="button" style="width:100%">📋 Copy Code</button>
-    <button class="btn btn-gold" id="recoveryDoneBtn" type="button" style="margin-top:10px">✅ Saved — Open Arena</button>
   </div>
 </div>
 
@@ -3206,42 +3205,8 @@ function passMatches(pw,salt,stored){
   });
   return chain;
 }
-/* ===== RECOVERY CODE (forgot password security) =====
-   Code shows only once at signup, the hash is saved.
-   Never OTP/code in chat — to stop scams. */
-function genRecoveryCode(){
-  var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o="";
-  var a=new Uint8Array(12);
-  if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);
-  else for(var i=0;i<12;i++)a[i]=Math.random()*256;
-  for(var j=0;j<12;j++)o+=c[a[j]%c.length];
-  return "PGA-"+o.slice(0,4)+"-"+o.slice(4,8)+"-"+o.slice(8,12);
-}
+/* recovery code hata diya — forgot = Gmail OTP (login page) */
 function normRecovery(code){return String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"")}
-function setRecoveryCode(u){
-  var code=genRecoveryCode();
-  u.recoverySalt=randSalt();
-  return hashPass(normRecovery(code),u.recoverySalt).then(function(h){
-    u.recoveryHash=h;save("pga_users",users);save("pga_users_backup",users);
-    return code;
-  });
-}
-function showRecoveryCode(code,after){
-  var m=$("#recoveryModal");if(!m){if(after)after();return}
-  var rp=$("#recoveryPgaId"),ru=(typeof me==="function")?me():null;
-  if(rp)rp.innerHTML=ru?('<span class="pgaid-chip">🦅 Your '+esc(pgaIdText(ru))+'</span>'+
-    '<div style="color:var(--muted);font-weight:700;font-size:14.5px;margin-top:8px">Login with this PGAID, your Gmail, or your game UID.</div>'):"";
-  $("#recoveryCodeText").textContent=code;
-  m.classList.remove("hidden");
-  $("#recoveryCopyBtn").onclick=function(){
-    if(navigator.clipboard)navigator.clipboard.writeText(code)
-      .then(function(){toast("📋 Recovery Code copied — save it somewhere safe!")});
-    else toast(code);
-  };
-  $("#recoveryDoneBtn").onclick=function(){
-    m.classList.add("hidden");if(after)after();
-  };
-}
 function genCode(){var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o,tries=0;
   do{o="";for(var i=0;i<6;i++)o+=c[Math.floor(Math.random()*c.length)];o="PGA-"+o;tries++}
   while(tries<50&&typeof users!=="undefined"&&users.some(function(u){return u.code===o}));
@@ -3751,7 +3716,6 @@ $("#signupForm").addEventListener("submit",function(e){e.preventDefault();
     stampLogin(u);
     toast("🦅 Welcome, "+name+"! Your "+pgaIdText(u)+" is ready — login with PGAID, Gmail or game UID.");
     enterApp();
-    setRecoveryCode(u).then(function(code){showRecoveryCode(code)});
   }).catch(function(){
     signingUp=false;
     if(btn){btn.disabled=false;btn.textContent="🦅 Create Account"}
@@ -3796,7 +3760,6 @@ $("#loginForm").addEventListener("submit",function(e){e.preventDefault();
     sessionEmail=uid;save("pga_session",uid);save("pga_session_backup",uid);err.textContent="";
     stampLogin(u);
     toast("🔥 Welcome back, "+u.name+"! ("+pgaIdText(u)+")");enterApp();
-    if(!u.recoveryHash)setRecoveryCode(u).then(function(code){showRecoveryCode(code)});
   }
   function bad(){
     done();
@@ -3827,29 +3790,18 @@ function approvedReset(uid){
     return String(r.uid)===String(uid)&&r.status==="approved"&&!r.used&&now-(r.approvedAt||0)<24*3600000;
   })[0]||null;
 }
-$("#fgGmailBtn").addEventListener("click",function(){
-  $("#fgGmailBox").classList.toggle("hidden");
-});
+/* Gmail OTP box ab hamesha dikhta hai — purana toggle hata */
 function gmailAccountCheck(){
   var gmail=$("#fgGmail").value.trim().toLowerCase(),
       err=$("#fgErr"),ok=$("#fgOk");
   err.textContent="";ok.textContent="";
   var u=resolveAccountInput($("#fgUid").value);
   if(!u){err.textContent="⚠️ First enter your correct PGAID, Gmail or game UID above.";return null}
-  if(!u.gmail){err.textContent="⚠️ No Gmail is saved on this account. Use the Recovery Code or request Admin Approval.";return null}
+  if(!u.gmail){err.textContent="⚠️ No Gmail is saved on this account. Request Admin Approval below.";return null}
   if(gmail!==u.gmail){err.textContent="⚠️ This Gmail does not belong to this account. Enter the Gmail saved at signup/profile.";return null}
   return u;
 }
-$("#fgGmailSendBtn").addEventListener("click",function(){
-  var u=gmailAccountCheck();if(!u)return;
-  $("#fgOk").textContent="📧 Gmail found ("+u.gmail.replace(/^(.).*(@.*)$/,"$1***$2")+"). In this demo version no real email is sent — on the final server the code will go to this Gmail. For now reset with the Recovery Code or request Admin Approval.";
-});
-$("#fgGmailVerifyBtn").addEventListener("click",function(){
-  var u=gmailAccountCheck();if(!u)return;
-  if(!$("#fgGmailCode").value.trim()){
-    $("#fgErr").textContent="⚠️ Copy-paste the code received on Gmail here.";return}
-  $("#fgErr").textContent="ℹ️ In the demo version no Gmail code was sent, so it cannot verify. This will work on the final server — for now reset with the Recovery Code or Admin Approval.";
-});
+/* Gmail OTP send/verify server bridge se hota hai (demo handler hata) */
 $("#fgNoCodeBtn").addEventListener("click",function(){
   $("#fgAdminBox").classList.toggle("hidden");
 });
@@ -3888,51 +3840,7 @@ $("#fgAdminBtn").addEventListener("click",function(){
     err.textContent="⚠️ This image is not opening — attach another clear screenshot."};
   img.src=objUrl;
 });
-$("#forgotForm").addEventListener("submit",function(e){e.preventDefault();
-  var code=normRecovery($("#fgCode").value),
-      np=$("#fgPass").value.trim(),err=$("#fgErr"),ok=$("#fgOk");
-  err.textContent="";ok.textContent="";
-  var u=resolveAccountInput($("#fgUid").value);
-  if(!u){err.textContent="⚠️ No account found. Enter your correct PGAID, Gmail or game UID, or Sign Up.";return}
-  var uid=String(u.uid);
-  var ban=banInfo(u);if(ban){err.textContent="🚫 "+ban.text;
-    if(window.showBanScreen)showBanScreen(u);return}
-  if(!passValid(np)){err.textContent="⚠️ New password must be at least 4 characters — numbers only, letters only, or a mix.";return}
-  function doReset(via){
-    u.salt=randSalt();
-    hashPass(np,u.salt).then(function(h){
-      u.passHash=h;delete u.pass;save("pga_users",users);save("pga_users_backup",users);
-      clearFails("reset:"+uid);
-      if(via==="admin"){
-        var reqs=resetRequests();
-        reqs.forEach(function(r){if(String(r.uid)===uid&&r.status==="approved"&&!r.used){r.used=true;r.status="used"}});
-        save("pga_reset_requests",reqs);
-      }
-      ok.textContent="🎉 Password reset done! Now login with your "+pgaIdText(u)+", Gmail or game UID + new password.";
-      $("#liUid").value=uid;showAuthForm("login");
-      $("#liErr").textContent="✅ Password reset done — enter the new password, login will work in one try.";
-      $("#liPass").focus();toast("🎉 Password reset done!");
-    });
-  }
-  function deny(){
-    var left=lockLeft("reset:"+uid);
-    if(left>0){err.textContent="🔒 Wrong recovery code — wait "+left+" seconds, then enter the correct code.";return}
-    var a=recordFail("reset:"+uid,8,2*60000);
-    err.textContent=a.lockUntil>Date.now()
-      ?"🔒 Too many wrong tries — enter the correct Recovery Code after 2 minutes."
-      :"⚠️ Wrong Recovery Code. Enter the signup code correctly, or request admin approval below.";
-  }
-  if(code){
-    if(!u.recoveryHash){err.textContent="⚠️ No Recovery Code is set for this account. Request admin approval below.";return}
-    passMatches(code,u.recoverySalt||"",u.recoveryHash)
-      .then(function(m){m?doReset("code"):deny()}).catch(deny);
-  }else if(approvedReset(uid)){
-    doReset("admin");
-  }else{
-    err.textContent="⚠️ Enter the Recovery Code. If you do not have it, tap 'Request admin approval' below — after admin approval, reset works without a code.";
-    $("#fgAdminBox").classList.remove("hidden");
-  }
-});
+/* forgot submit server bridge se (Gmail OTP) — recovery wala demo hata */
 $("#saveGmailBtn").addEventListener("click",function(){
   var u=me();if(!u)return;
   var gmail=$("#editGmail").value.trim().toLowerCase();
@@ -3944,10 +3852,7 @@ $("#saveGmailBtn").addEventListener("click",function(){
   u.gmail=gmail;save("pga_users",users);save("pga_users_backup",users);renderAccount();
   toast("📧 Gmail saved!");
 });
-$("#newRecoveryBtn").addEventListener("click",function(){
-  var u=me();if(!u)return;
-  setRecoveryCode(u).then(function(code){showRecoveryCode(code)});
-});
+/* recovery code hata — Gmail OTP hi rasta hai */
 $("#logoutBtn").addEventListener("click",function(){
   sessionEmail=null;loginStampedUid=null;enteredUid=null;save("pga_session",null);
   removeKey("pga_session_backup");enterApp();toast("🚪 Logged out. See you again, warrior!");
@@ -3963,7 +3868,7 @@ function armHistoryGuard(){
 window.addEventListener("popstate",function(){
   if(!me()){historyGuardArmed=false;return}
   var openModal=null;
-  ["#adminModal","#bookModal","#recoveryModal"].forEach(function(s){
+  ["#adminModal","#bookModal","#newPassModal"].forEach(function(s){
     var m=$(s);if(m&&!m.classList.contains("hidden"))openModal=m});
   if(openModal)openModal.classList.add("hidden");
   else if(!$("#chatPanel").classList.contains("hidden")){
@@ -4018,7 +3923,7 @@ if(bellBtnEl)bellBtnEl.addEventListener("click",function(){
 var settingsBtnEl=$("#settingsBtn");
 if(settingsBtnEl)settingsBtnEl.addEventListener("click",function(){
   switchTab("account");
-  toast("⚙️ Profile settings — IGN, Gmail, Recovery Code, Language and Logout are here.");
+  toast("⚙️ Profile settings — IGN, Gmail, Forgot Password (Gmail OTP), Language and Logout are here.");
   setTimeout(function(){var lb=document.getElementById("langBox");
     if(lb){lb.scrollIntoView({behavior:"smooth",block:"center"});
       lb.classList.remove("flash");void lb.offsetWidth;lb.classList.add("flash")}},380);
@@ -5732,10 +5637,9 @@ $$(".tab").forEach(function(t){t.addEventListener("click",function(){
   },true);
 })();
 
-/* ---------- FORGOT PASSWORD AI CHAT FLOW ----------
-   Enter Gmail -> paste code (in demo no Gmail code is sent, Recovery Code /
-   Admin Approval fallback) -> new password in chat -> save -> login page.
-   AI itself never shows OTP/code in chat. */
+/* ---------- FORGOT PASSWORD ----------
+   Chat me code/password kabhi nahi — login page Forgot -> Gmail OTP ->
+   new password popup -> database update -> congratulations -> login. */
 var authFlow=null;
 function authFlowDone(uid){
   authFlow=null;
@@ -5772,7 +5676,7 @@ window.handleChat=function(v){
       var gmail=q.replace(/\s/g,"");
       if(!u||!u.gmail){
         authFlow={step:"code",uid:authFlow.uid};
-        addMsg("ℹ️ No Gmail is saved on this account.\nNow paste your Recovery Code (given at signup), or send a profile screenshot for Admin Approval from Login page → Forgot password.","bot");
+        addMsg("ℹ️ No Gmail is saved on this account.\nUse Login page → Forgot password (Gmail OTP), or send a profile screenshot for Admin Approval.","bot");
         return;
       }
       if(gmail!==u.gmail){
@@ -5785,7 +5689,7 @@ window.handleChat=function(v){
         return;
       }
       authFlow.step="code";
-      addMsg("✅ Gmail matched!\n📧 In the final version a code will go to your Gmail, copy it from there and paste it here.\nℹ️ This is a demo, no real email is sent — so paste your Recovery Code now (given at signup).\nIf you do not have the code, send a profile screenshot in Login page → Forgot password → Admin Approval; after admin approval this flow continues.","bot");
+      addMsg("✅ Gmail matched!\n📧 Code tumhare Gmail par bheja jayega — Login page → Forgot password me code paste karo, chat me mat bhejo.\nIf you do not have the code, send a profile screenshot in Login page → Forgot password → Admin Approval; after admin approval this flow continues.","bot");
       return;
     }
     if(authFlow.step==="code"){
@@ -5796,11 +5700,11 @@ window.handleChat=function(v){
       }
       var code=normRecovery(v);
       if(/^\d{6}$/.test(v.trim())){
-        addMsg("ℹ️ This looks like a Gmail code — in the demo no Gmail code was sent, so it cannot verify.\nPaste your Recovery Code now (PGA-XXXX-XXXX-XXXX), or request Admin Approval.","bot");
+        addMsg("ℹ️ Code chat me mat bhejo — Login page → Forgot password me paste karo.","bot");
         return;
       }
       if(!u||!u.recoveryHash){
-        addMsg("⚠️ No Recovery Code is set for this account. Send a profile screenshot in Login page → Forgot password → Admin Approval.","bot");
+        addMsg("⚠️ Login page → Forgot password (Gmail OTP) use karo, ya profile screenshot se Admin Approval lo.","bot");
         return;
       }
       var uid2=authFlow.uid;
@@ -5809,7 +5713,7 @@ window.handleChat=function(v){
           authFlow={step:"newpass",uid:uid2};
           addMsg("✅ Code is correct! Now write your NEW PASSWORD in chat (numbers only, letters only, or a mix — longer than 8 is fine).","bot");
         }else{
-          addMsg("⚠️ Wrong code. Paste the Recovery Code correctly (PGA-XXXX-XXXX-XXXX), or request Admin Approval.","bot");
+          addMsg("⚠️ Wrong code. Login page → Forgot password me sahi Gmail code paste karo.","bot");
         }
       });
       return;
@@ -5838,8 +5742,9 @@ window.handleChat=function(v){
     }
   }
   if(/forgot|password bhool|reset password|recovery|otp/.test(q)){
-    authFlow={step:"uid",uid:null};
-    addMsg("🔐 Let us reset your password, step by step:\n1️⃣ First write your Free Fire UID\n2️⃣ Then your account Gmail\n3️⃣ Then paste the code (Recovery Code works in the demo)\n4️⃣ Write a new password — the login page opens as soon as it saves\nType 'cancel' to stop.\n\n👉 Write your UID:","bot");
+    authFlow=null;
+    addMsg("🔐 Password reset chat me nahi hota — code/password chat me kabhi mat bhejo.\n👉 Login page par jao → Forgot password → apna UID + Gmail likho → Gmail par 6-digit code aayega → code paste karo → new password popup me new password set karo.\n🎉 Phir new password se login karo, purana password band ho jayega.","bot");
+    if(typeof showAuthForm==="function"&&!$("#authView").classList.contains("hidden"))showAuthForm("forgot");
     return;
   }
   addMsg(botReply(v),"bot");
@@ -6043,7 +5948,7 @@ function runSelfCheck(){
   ck("Admin panel",!!$("#adminModal")&&typeof openAdmin==="function");
   ck("Solo/Duo/Squad modes",!!document.querySelector("[data-ad-mode]")&&typeof slotCount==="function");
   ck("Ban select + OK",typeof renderAdminPlayers==="function");
-  ck("Recovery / Reset",!!$("#recoveryModal")&&typeof resetRequests==="function");
+  ck("Gmail OTP Reset",!!$("#newPassModal")&&!!$("#fgGmailSendBtn"));
   ck("Admin UID + fixed password (no first-time setup)",
      typeof OWNER_ADMIN_UID!=="undefined"&&!!$("#adminUid"));
   ck("Admin login persist",typeof load("pga_admin_session",null)!=="undefined");
@@ -6133,7 +6038,7 @@ window.renderAdminSystem=function(){
     '<div class="kv"><span>Room unlock time</span><b>'+esc(fmtTime(roomUnlockAt()))+' (10 min before the match)</b></div>'+
     '<div class="kv"><span>Auto-check + auto-fix</span><b style="color:var(--green)">ON — self check + glitch fix + daily self-check, all visible only to admin</b></div>'+
     '<div class="kv"><span>Last auto-check</span><b>'+(window.__lastAutoCheck?new Date(window.__lastAutoCheck).toLocaleTimeString("en-IN"):"running now")+' · Auto fixes: '+(window.__autoFixes||0)+'</b></div>'+
-    '<div class="kv"><span>Gmail OTP</span><b>No email is sent in the demo — on the final server the Gmail code will be sent. Recovery Code + Admin Approval is the fallback for now.</b></div>'+
+    '<div class="kv"><span>Gmail OTP</span><b>Brevo se live hai — forgot password par Gmail code jata hai, new password database me update, purana band. Admin Approval fallback hai.</b></div>'+
     '<div class="kv"><span>Auto-upgrade truth</span><b>The page cannot change its own code/look. The auto system detects and fixes glitches/data itself and runs a daily self-check; new features or look updates come from outside.</b></div>'+
     '<div class="kv"><span>Last sync</span><b>'+new Date(window.__lastSync||Date.now()).toLocaleTimeString("en-IN")+'</b></div>'+
     (function(){
@@ -6542,7 +6447,7 @@ function answerIntent(intent,lang,q){
   switch(intent){
    case "greeting":return ("Hi "+name+"! 🦅 I'm PGA AI Support — ask me anything: account help, tournament timing, Free Fire tips, going pro, rules. I'll answer in detail. What do you want to know?");
    case "account_create":return detailFor("account_create",lang);
-   case "login_help":return ("Login works in three ways 🔐\n• PGAID (e.g. PGAID #10001) + password\n• Gmail + password\n• Free Fire game UID + password\n• If the password is wrong, check caps/numbers — or reset it from 'Forgot password?' with PGAID/Gmail/UID + Recovery Code, never send the code in chat\n• Once logged in, you stay logged in until logout");
+   case "login_help":return ("Login works in three ways 🔐\n• PGAID (e.g. PGAID #10001) + password\n• Gmail + password\n• Free Fire game UID + password\n• If the password is wrong, check caps/numbers — or reset it from 'Forgot password?' — Gmail par code aayega, code paste karke new password set karo, code chat me kabhi mat bhejo\n• Once logged in, you stay logged in until logout");
    case "logout":return ("Open the Account tab and tap the red Logout button under My Profile 🚪\nAfter logout you'll need your UID + password again, so keep it safe.");
    case "profile_edit":return ("Edit your profile in My Profile (Account tab) ✏️\n• You can change IGN and UID\n• 🖼️ Set your PFP from the gallery — it stays saved permanently and shows on Home/Profile/Rankings at every login\n• PFP and profile edits can each be changed only once every 7 days, so double-check before saving");
    case "booking":return detailFor("booking",lang);
@@ -12311,7 +12216,6 @@ cap("signupForm",function(){
     uid:uid,gmail:gmail,password:$("#suPass").value}).then(function(r){
     localStorage.setItem("pga_api_token",r.token);var u=setMe(r.account);
     toast("🦅 Welcome to PGA Esports, "+u.ign+"!");enterApp();window.__pgaSync();
-    if(r.recoveryCode&&typeof showRecoveryCode==="function")showRecoveryCode(r.recoveryCode);
   }).catch(function(e){
     err.textContent="🚫 "+e.message;
     if(e.data&&e.data.banned&&e.data.account){
@@ -12333,36 +12237,73 @@ cap("loginForm",function(){
       var li=$("#liErr");if(li)li.textContent="🚫 "+e.message;
     }});
 });
-cap("forgotForm",function(){
+/* ===== GMAIL OTP FORGOT (recovery code hata, Abdullah order) =====
+   UID+Gmail -> code Gmail par -> code verify -> NEW PASSWORD popup ->
+   new+confirm -> database update -> congratulations -> login page. */
+var __otpUid="",__otpGmail="",__otpCode="";
+function fgVals(){return{uid:$("#fgUid").value.replace(/\D/g,""),gmail:$("#fgGmail").value.trim().toLowerCase()}}
+function fgSendCode(){
   var err=$("#fgErr"),ok=$("#fgOk");err.textContent="";ok.textContent="";
-  api("/api/forgot","POST",{uid:$("#fgUid").value.replace(/\D/g,""),
-    gmail:($("#fgGmail")||{}).value?$("#fgGmail").value.trim().toLowerCase():"",
-    recoveryCode:$("#fgCode").value.trim(),newPassword:$("#fgPass").value,
-    note:($("#fgNote")||{}).value||""}).then(function(r){
-    ok.textContent="✅ "+(r.reply||"Done");
-    if(r.reply&&/reset done/i.test(r.reply)){showAuthForm("login");
-      $("#liUid").value=$("#fgUid").value.replace(/\D/g,"")}
-  }).catch(function(e){err.textContent="⚠️ "+e.message});
-});
+  var v=fgVals();
+  if(!v.uid||!v.gmail){err.textContent="⚠️ Enter UID + account Gmail first.";return}
+  ok.textContent="📧 Sending code to Gmail…";
+  api("/api/forgot/otp","POST",{uid:v.uid,gmail:v.gmail}).then(function(r){
+    __otpUid=v.uid;__otpGmail=v.gmail;
+    ok.textContent="✅ "+r.reply;
+    var c=$("#fgGmailCode");if(c)c.focus();
+  }).catch(function(er){ok.textContent="";err.textContent="⚠️ "+er.message});
+}
+cap("forgotForm",function(){fgSendCode()});
 document.addEventListener("click",function(e){
-  if(!e.target||(e.target.id!=="fgGmailSendBtn"&&e.target.id!=="fgGmailVerifyBtn"))return;
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  var err=$("#fgErr"),ok=$("#fgOk");err.textContent="";ok.textContent="";
-  var uid=$("#fgUid").value.replace(/\D/g,""),gmail=$("#fgGmail").value.trim().toLowerCase();
-  if(!uid||!gmail){err.textContent="⚠️ Enter UID + account Gmail first.";return}
-  if(e.target.id==="fgGmailSendBtn"){
-    ok.textContent="📧 Sending code to Gmail…";
-    api("/api/forgot/otp","POST",{uid:uid,gmail:gmail}).then(function(r){
-      ok.textContent="✅ "+r.reply;
+  if(!e.target||!e.target.id)return;
+  var id=e.target.id;
+  if(id==="fgGmailSendBtn"){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();fgSendCode();return}
+  if(id==="fgGmailVerifyBtn"){
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    var err=$("#fgErr"),ok=$("#fgOk");err.textContent="";ok.textContent="";
+    var v=fgVals(),code=$("#fgGmailCode").value.trim();
+    if(!v.uid||!v.gmail){err.textContent="⚠️ Enter UID + account Gmail first.";return}
+    if(!/^\d{6}$/.test(code)){err.textContent="⚠️ Copy-paste the 6-digit code from Gmail.";return}
+    ok.textContent="🔎 Verifying code…";
+    api("/api/forgot/otp/check","POST",{uid:v.uid,gmail:v.gmail,code:code}).then(function(){
+      __otpUid=v.uid;__otpGmail=v.gmail;__otpCode=code;ok.textContent="✅ Code verified!";
+      $("#fgNewPass").value="";$("#fgNewPass2").value="";$("#fgNewErr").textContent="";
+      $("#newPassModal").classList.remove("hidden");
+      setTimeout(function(){$("#fgNewPass").focus()},80);
     }).catch(function(er){ok.textContent="";err.textContent="⚠️ "+er.message});
-  }else{
-    var code=$("#fgGmailCode").value.trim(),np=$("#fgPass").value;
-    if(!code){err.textContent="⚠️ Copy-paste the 6-digit code from Gmail.";return}
-    if(!np){err.textContent="⚠️ Enter a new password above first.";return}
-    api("/api/forgot/otp/verify","POST",{uid:uid,gmail:gmail,code:code,newPassword:np})
-    .then(function(r){ok.textContent="✅ "+r.reply;showAuthForm("login");$("#liUid").value=uid})
-    .catch(function(er){err.textContent="⚠️ "+er.message});
-  }
+    return}
+  if(id==="fgNewCancelBtn"){$("#newPassModal").classList.add("hidden");return}
+  if(id==="fgNewSaveBtn"){
+    var ne=$("#fgNewErr");ne.textContent="";
+    var np=$("#fgNewPass").value,np2=$("#fgNewPass2").value;
+    if(!np||np.length<4){ne.textContent="⚠️ New password must be at least 4 characters.";return}
+    if(np!==np2){ne.textContent="⚠️ New password and confirm password do not match.";return}
+    api("/api/forgot/otp/verify","POST",{uid:__otpUid,gmail:__otpGmail,code:__otpCode,newPassword:np})
+    .then(function(){
+      $("#newPassModal").classList.add("hidden");
+      $("#fgGmailCode").value="";__otpCode="";
+      showAuthForm("login");$("#liUid").value=__otpUid;$("#liPass").value="";
+      $("#passDoneModal").classList.remove("hidden");
+    }).catch(function(er){ne.textContent="⚠️ "+er.message});
+    return}
+  if(id==="passDoneBtn"){
+    $("#passDoneModal").classList.add("hidden");
+    showAuthForm("login");$("#liUid").value=__otpUid;
+    toast("🦅 Login again with your new password");
+    setTimeout(function(){$("#liPass").focus()},80);
+    return}
+  if(id==="forgotInsideBtn"){
+    /* andar se bhi forgot: UID+Gmail bhar ke login page ke forgot par */
+    var u=(typeof me==="function")?me():null;
+    var uid=u?String(u.uid):"",gmail=u?(u.gmail||""):"";
+    var lb=$("#logoutBtn");if(lb)lb.click();
+    setTimeout(function(){
+      showAuthForm("forgot");
+      if(uid)$("#fgUid").value=uid;
+      if(gmail)$("#fgGmail").value=gmail;
+      toast("🔑 Gmail par code bhejne ke liye Send Code dabao");
+    },120);
+    return}
 },true);
 cap("bookForm",function(){
   var err=$("#bkErr");err.textContent="";var mi=modeInfo();
@@ -12816,7 +12757,7 @@ window.roomHTML=function(m){
         localStorage.setItem(seenKey,JSON.stringify(seen));
     }).catch(function(){});
   }
-  setInterval(pollReplies,8000);setTimeout(pollReplies,2500);
+  setInterval(pollReplies,3000);setTimeout(pollReplies,1200); /* message fast */
   window.__pgaSupportPoll=pollReplies;
 })();
 /* Player ka Talk-to-Admin message server par bhi jaye (dusre phone par
@@ -13209,12 +13150,12 @@ function bannerUI(){if(document.getElementById('pgaBannerBox'))return;var host=[
  document.getElementById('pgaBannerClear').onclick=function(){api('/api/profile/banner',{method:'POST',body:JSON.stringify({banner:''})}).then(function(){toast('✅ Default eagle banner')}).catch(function(e){toast(e.message)})}}
 setInterval(bannerUI,2000);
 /* admin Telegram-type PGA Chats */
-function adminBtn(){var row=document.getElementById('pgaChatsRow'),b=document.getElementById('pgaChatsBtn');if(!row||!b)return;b.onclick=openChats;row.classList.toggle('hidden',!atok())}
+function adminBtn(){var row=document.getElementById('pgaChatsRow'),b=document.getElementById('pgaChatsBtn');if(!row||!b||!atok())return;/* FLICKER FIX: player row paintRow ka hai, yahan hide/show ladai band */if(b.dataset.mode!=='admin'){b.dataset.mode='admin';b.textContent='🦅 PGA Chats — tap to open all chats'}b.onclick=openChats;row.classList.remove('hidden')}
 adminBtn();setInterval(adminBtn,800);
 function openChats(){presenceOff();var d=slide('🦅 PGA Chats','<input class="pga-in" id="pgaChatSearch" placeholder="Search PGAID / UID / Name — chat wapas lane ke liye"><div class="pga-card" style="font-size:13px">💬 Jo player chat karega wo yahan rahega. Chat band (disconnect) karne ke <b>2 minute baad</b> wo list se khud hat jayega, ya <b>✕</b> dabakar turant hatao. Galti se hat jaye to upar <b>PGAID / UID / naam search</b> karke chat wapas kholo.</div><div id="pgaChatList">Loading…</div>');
  if(window.__pgaChatPoll)clearInterval(window.__pgaChatPoll);
  window.__pgaChatPoll=setInterval(function(){var list=document.getElementById('pgaChatList');if(!list||!atok()){clearInterval(window.__pgaChatPoll);window.__pgaChatPoll=null;return}
-  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];var inp=document.getElementById('pgaChatSearch');renderChatList(inp?inp.value:'')}).catch(function(){})},4000);
+  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];var inp=document.getElementById('pgaChatSearch');renderChatList(inp?inp.value:'')}).catch(function(){})},2000); /* message fast */
  Promise.all([api('/api/admin/accounts',{admin:true}),api('/api/admin/tickets',{admin:true})]).then(function(r){window.__pgaAcc=r[0].accounts||[];window.__pgaTickets=r[1].tickets||[];renderChatList('');
   document.getElementById('pgaChatSearch').oninput=function(e){renderChatList(e.target.value)}}).catch(function(e){document.getElementById('pgaChatList').textContent=e.message})}
 function renderChatList(q){var searching=!!String(q||'').trim();q=String(q||'').toLowerCase();
@@ -13720,7 +13661,7 @@ window.__pgaChatsBadge=function(){
   if(b){b.textContent=unread>9?'10+':String(unread);b.style.display=unread?'inline-flex':'none'}
  });
 };
-setInterval(function(){if(tok()&&!document.hidden)window.__pgaChatsBadge()},15000);
+setInterval(function(){if(tok()&&!document.hidden)window.__pgaChatsBadge()},5000);
 setTimeout(window.__pgaChatsBadge,1200);
 
 function fmtT(ms){try{return ms?new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}catch(e){return''}}
@@ -13768,7 +13709,7 @@ function openMyChats(){
   });
  }
  load();
- var poll=setInterval(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},1000);
+ var poll=setInterval(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},700); /* message fast */
  function send(){
   var inp=document.getElementById('pgaMyReply');var v=(inp.value||'').trim();if(!v)return;
   if(!tok())return toast('Pehle login karo');
@@ -13795,9 +13736,9 @@ function paintRow(){
   info.innerHTML='ℹ️ Admin jab message karega to wo <b style="color:#ffd84d">🦅 PGA Chats</b> me show hoga — AI chat me nahi.';
   row.appendChild(info);
  }
- if(atok()){row.classList.remove('hidden');
-  if(b.dataset.mode==='player'){b.dataset.mode='admin';b.textContent='🦅 PGA Chats — tap to open all chats'}
-  return} /* admin: list wala rasta purana */
+ if(atok()){if(row.classList.contains('hidden'))row.classList.remove('hidden');
+  return} /* admin: list wala rasta adminBtn sambhalta hai */
+ if(b.dataset.mode==='player'&&!row.classList.contains('hidden'))return; /* FLICKER FIX: sahi hai to chhedo mat */
  row.classList.remove('hidden');
  if(b.dataset.mode!=='player'){
   b.dataset.mode='player';

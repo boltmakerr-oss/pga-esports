@@ -367,7 +367,7 @@ const server=http.createServer(async(req,res)=>{
    try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id) VALUES(?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',await hashAsync(password),await hashAsync(recovery),now(),deviceId||null);db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
    catch(e){if(/UNIQUE/i.test(e.message))return send(res,409,{error:'This UID or Gmail is already registered. One UID and one Gmail can have only one account. Please log in instead.'});throw e}
    const t=tok();db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('New player registered: '+name+' (UID '+uid+')',now());
-   return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid)),recoveryCode:recovery});
+   return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid))}); /* recovery code hata — Gmail OTP */
   }
   if(p==='/api/login'&&req.method==='POST'){
    if(rate('login:'+b.uid))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
@@ -479,18 +479,11 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{uid:String(a.uid),tickets:rows.map(t=>({id:t.id,uid:t.uid||String(a.uid),ign:t.ign||a.name,message:t.msg,proof:t.proof||'',status:t.status,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',replyProof:t.reply_proof||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||'',quote:t.quote_text||'',quoteWho:t.quote_who||''}))});
   }
   if(p==='/api/forgot'&&req.method==='POST'){
+   /* recovery code hata diya — ye sirf admin approval request hai, asal reset Gmail OTP se */
    const a=b.gmail?db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(normUid(b.uid),normGmail(b.gmail)):db.prepare('SELECT * FROM accounts WHERE uid=?').get(normUid(b.uid));
    if(!a)return send(res,404,{error:'Account not found. Check UID/Gmail.'});
-   const rcNorm='PGA-'+String(b.recoveryCode||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^PGA/,'');
    if(rate('forgot:'+a.uid))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
-   if(b.recoveryCode&&await verifyAsync(rcNorm,a.recovery)&&b.newPassword){
-      const newRc='PGA-'+crypto.randomBytes(4).toString('hex').toUpperCase();
-      db.prepare('UPDATE accounts SET pass=?,recovery=? WHERE id=?').run(await hashAsync(String(b.newPassword).trim()),await hashAsync(newRc),a.id);
-      db.prepare('DELETE FROM sessions WHERE account_id=?').run(a.id);
-      return send(res,200,{ok:true,reply:'Password reset done. Please log in. Your new Recovery Code is '+newRc+' — save it, the old code will not work again.',recoveryCode:newRc});
-    }
-   if(b.recoveryCode){fail('forgot:'+a.uid);return send(res,400,{error:'Wrong recovery code'})}
-   fail('forgot:'+a.uid);db.prepare('INSERT INTO reset_requests(uid,gmail,note,created) VALUES(?,?,?,?)').run(a.uid,a.gmail,String(b.note||'No recovery code').slice(0,300),now());
+   fail('forgot:'+a.uid);db.prepare('INSERT INTO reset_requests(uid,gmail,note,created) VALUES(?,?,?,?)').run(a.uid,a.gmail,String(b.note||'Gmail OTP not working').slice(0,300),now());
    db.prepare('INSERT INTO notifications(text,created,kind) VALUES(?,?,?)').run('🔑 Password reset request — '+(a.pgaid||'')+' UID '+a.uid+' '+a.name,now(),'reset');
    return send(res,200,{ok:true,reply:'Request sent to admin. Send a clear Free Fire profile screenshot in support; it will be approved after UID match.'});
   }
@@ -501,7 +494,7 @@ const server=http.createServer(async(req,res)=>{
    const key=process.env.PGA_RESEND_API_KEY||process.env.RESEND_API_KEY||'';
     const brevoKey=process.env.PGA_BREVO_API_KEY||process.env.BREVO_API_KEY||'';
     const from=process.env.PGA_OTP_FROM||process.env.OTP_FROM||'';
-    if((!key&&!brevoKey)||!from)return send(res,503,{error:'Gmail code sending is not switched on yet on the server. Use your Recovery Code above, or request Admin Approval below — both work right now.',emailNotConfigured:true});
+    if((!key&&!brevoKey)||!from)return send(res,503,{error:'Gmail code sending is not switched on yet on the server. Request Admin Approval below.',emailNotConfigured:true});
     fail('otp:'+a.uid); /* cooldown/rate: fail send par bhi count */
     const code=String(crypto.randomInt(100000,1000000));
     db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);
@@ -515,8 +508,20 @@ const server=http.createServer(async(req,res)=>{
       headers:{'api-key':brevoKey,'Content-Type':'application/json'},
       body:JSON.stringify({sender:{email:from,name:'PGA ESPORTS'},to:[{email:a.gmail}],subject:'PGA ESPORTS password reset code',
         textContent:'Your PGA ESPORTS password reset code is '+code+'. It works for 10 minutes. Never share this code with anyone.'})});
-    if(!mail.ok){console.error('OTP mail fail',mail.status);db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);return send(res,502,{error:'Gmail code could not be sent. Use your Recovery Code, or request Admin Approval.'})}
+    if(!mail.ok){console.error('OTP mail fail',mail.status);db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);return send(res,502,{error:'Gmail code could not be sent. Try again, or request Admin Approval.'})}
    return send(res,200,{ok:true,reply:'Code sent to your Gmail. Copy it from Gmail and paste it here — it works for 10 minutes.'});
+  }
+  if(p==='/api/forgot/otp/check'&&req.method==='POST'){
+   /* code sirf check hota hai, khatam nahi — new password popup ke baad verify+update */
+   const a=db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(normUid(b.uid),normGmail(b.gmail));
+   if(!a)return send(res,404,{error:'Account not found. Check UID + Gmail.'});
+   const row=db.prepare('SELECT * FROM otp_codes WHERE account_id=? ORDER BY id DESC').get(a.id);
+   if(!row||new Date(row.expires)<new Date())return send(res,400,{error:'Code expired. Send a new code to Gmail.'});
+   const att=db.prepare('UPDATE otp_codes SET attempts=attempts+1 WHERE id=? AND attempts<5').run(row.id);
+   if(!att.changes)return send(res,429,{error:'Too many wrong codes. Send a new code to Gmail.'});
+   if(!await verifyAsync(String(b.code||'').trim(),row.code_hash))
+     return send(res,400,{error:'Wrong Gmail code. Copy the 6-digit code from Gmail exactly.'});
+   return send(res,200,{ok:true,reply:'Code verified. Now set your new password.'});
   }
   if(p==='/api/forgot/otp/verify'&&req.method==='POST'){
    const a=db.prepare('SELECT * FROM accounts WHERE uid=? AND gmail=?').get(normUid(b.uid),normGmail(b.gmail));
@@ -531,7 +536,7 @@ const server=http.createServer(async(req,res)=>{
     db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);
     db.prepare('UPDATE accounts SET pass=? WHERE id=?').run(await hashAsync(String(b.newPassword).trim()),a.id);
    db.prepare('DELETE FROM sessions WHERE account_id=?').run(a.id);
-   return send(res,200,{ok:true,reply:'Password reset done. Please log in.'});
+   return send(res,200,{ok:true,reply:'Congratulations! Your password has been updated. Please login again with your new password.'});
   }
 
   if(p==='/api/public-state'){
