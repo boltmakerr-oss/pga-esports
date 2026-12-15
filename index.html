@@ -2572,8 +2572,12 @@ body{top:0!important}
           <button type="button" data-new-mode="duo" aria-label="New match mode Duo"><b>👥 DUO</b><span>24 slots × 2 players</span></button>
           <button type="button" data-new-mode="squad" aria-label="New match mode Squad"><b>🛡️ SQUAD</b><span>12 slots × 4 players</span></button>
         </div>
-        <div class="field"><label>Match Date &amp; Time (timer + booking isi se chalega)</label>
-          <input id="nmTime" type="datetime-local" aria-label="New match date and time"></div>
+        <div class="grid2">
+          <div class="field"><label>🔴 Live Start Date &amp; Time (timer + booking isi se chalega)</label>
+            <input id="nmTime" type="datetime-local" aria-label="New match live start date and time"></div>
+          <div class="field"><label>🏁 Live End Date &amp; Time (manual — khali = auto 1.5 ghanta)</label>
+            <input id="nmEndTime" type="datetime-local" aria-label="New match live end date and time"></div>
+        </div>
         <div class="grid2">
           <div class="field"><label>Room ID (optional — sirf booked ko dikhega)</label><input id="nmRoom" aria-label="New match Room ID optional" placeholder="Optional — enter Room ID" autocomplete="off"></div>
           <div class="field"><label>Room Password (optional)</label><input id="nmPass" aria-label="New match Room Password optional" placeholder="Optional — enter password" autocomplete="off"></div>
@@ -2624,7 +2628,10 @@ body{top:0!important}
         <div class="field"><label>Room Type</label>
           <select id="adRoomType"><option>Custom Room</option><option>Tournament Room</option><option>Guild Room</option></select></div>
       </div>
-      <div class="field"><label>Match Date &amp; Time (set manually — client timer + slot booking start only after OK)</label><input id="adTime" type="datetime-local" aria-label="Match date and time"></div>
+      <div class="grid2">
+        <div class="field"><label>🔴 Live Start Date &amp; Time (manual schedule — timer + booking OK ke baad)</label><input id="adTime" type="datetime-local" aria-label="Live start date and time"></div>
+        <div class="field"><label>🏁 Live End Date &amp; Time (manual schedule — khali chhodo to auto 1.5 ghanta)</label><input id="adEndTime" type="datetime-local" aria-label="Live end date and time"></div>
+      </div>
       <div id="adTimeStatus" style="font-weight:800;margin:-4px 0 12px"></div>
       <div class="grid2">
         <div class="field"><label>Current Room ID (optional — booked teams see it 10 min before the match)</label><input id="adRoom" placeholder="Optional — enter Room ID" autocomplete="off"></div>
@@ -3375,18 +3382,24 @@ function addXp(u,amt){if(!u)return;ensureUser(u);u.xp+=amt;save("pga_users",user
    No auto/default time is ever created. Only when the admin manually sets
    the date/time in the Admin Panel and taps OK does the client timer start
    and slot booking open (settings.timeSetByAdmin === true). */
-function freshSettings(){return {matchTime:null,timeSetByAdmin:false,roomId:"",roomPass:"",roomQr:"",roomQrName:"",extraRules:[],entryPrice:0,prizePool:0,mode:"squad",map:"Bermuda",perspective:"TPP",minRank:"Diamond",charSkill:"On",gunAttr:"Off",headshotOnly:"Off",airdrop:"On",roomType:"Custom Room"}}
+function freshSettings(){return {matchTime:null,matchEndTime:null,timeSetByAdmin:false,roomId:"",roomPass:"",roomQr:"",roomQrName:"",extraRules:[],entryPrice:0,prizePool:0,mode:"squad",map:"Bermuda",perspective:"TPP",minRank:"Diamond",charSkill:"On",gunAttr:"Off",headshotOnly:"Off",airdrop:"On",roomType:"Custom Room"}}
+/* LIVE SCHEDULE v0.64: admin manual Live End; khali ho to purana auto start+90min */
+function matchEndAt(m){m=m||settings;if(!m||!m.matchTime)return null;
+  var e=m.matchEndTime?Number(m.matchEndTime):0;
+  return (e&&e>m.matchTime)?e:m.matchTime+90*60000}
+function matchScheduleText(m){if(!m||!m.matchTime)return "Time not set yet";
+  return "🔴 Live Start: "+fmtTime(m.matchTime)+" · 🏁 Live End: "+fmtTime(matchEndAt(m))+(m.matchEndTime?"":" (auto)")}
 var settings=load("pga_settings",null);
 var matchStateResetNeeded=false;
 if(!settings||typeof settings!=="object"){settings=freshSettings();matchStateResetNeeded=true}
 else if(settings.timeSetByAdmin!==true||!settings.matchTime){
   /* old auto-created time (never set by admin) = not set yet, booking closed */
   if(settings.matchTime)matchStateResetNeeded=true;
-  settings.matchTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";
+  settings.matchTime=null;settings.matchEndTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";
 }
-else if(settings.matchTime+90*60000<Date.now()){
+else if(matchEndAt(settings)<Date.now()){
   /* match is over: back to fresh state, booking closed until admin sets the next time + OK */
-  settings.matchTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";
+  settings.matchTime=null;settings.matchEndTime=null;settings.timeSetByAdmin=false;settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";
   matchStateResetNeeded=true;
 }
 if(!settings.extraRules)settings.extraRules=[];
@@ -3500,7 +3513,7 @@ function setSelectedMatch(id){
     bookings:bookings,createdAt:Date.now()}))];
   var chosen=matchById(load("pga_selected_match",null))||
     matches.filter(function(m){return m.timeSetByAdmin&&m.matchTime&&
-      m.matchTime+90*60000>Date.now()})
+      matchEndAt(m)>Date.now()})
       .sort(function(a,b){return a.matchTime-b.matchTime})[0]||matches[0];
   selectedMatchId=chosen.id;settings=chosen;bookings=chosen.bookings;
   window.__matchesReady=true;persistMatches();
@@ -3540,7 +3553,7 @@ function fmtTime(ts){if(!ts)return "Match time not set yet";
 function matchTimeSet(m){m=m||settings;return !!(m&&m.timeSetByAdmin===true&&m.matchTime)}
 function bookingOpen(m){m=m||settings;return matchTimeSet(m)&&m.matchTime>Date.now()} /* booking open only after admin sets time, until match starts */
 function isLive(m){m=m||settings;if(!matchTimeSet(m))return false;
-  var now=Date.now();return now>=m.matchTime&&now<m.matchTime+90*60000}
+  var now=Date.now();return now>=m.matchTime&&now<matchEndAt(m)}
 function roomUnlockAt(m){m=m||settings;return matchTimeSet(m)?m.matchTime-10*60000:null} /* ID/password opens 10 minutes before the match */
 function roomUnlocked(m){m=m||settings;return matchTimeSet(m)&&Date.now()>=roomUnlockAt(m)}
 function priceText(m){m=m||settings;return m.entryPrice>0?"₹"+m.entryPrice:"FREE"}
@@ -3548,7 +3561,7 @@ function matchStatus(m){
   if(!matchTimeSet(m))return "notset";
   var now=Date.now();
   if(now<m.matchTime)return "upcoming";
-  if(now<m.matchTime+90*60000)return "live";
+  if(now<matchEndAt(m))return "live";
   return "finished";
 }
 function matchTypeLabel(m){return m.type==="custom"?"🎮 CUSTOM MATCH":
@@ -3581,7 +3594,7 @@ function fmtCountdown(ms){
 }
 function matchTimerText(m){
   var st=matchStatus(m),now=Date.now();
-  if(st==="live")return "🔴 LIVE · ends in "+fmtCountdown(m.matchTime+90*60000-now);
+  if(st==="live")return "🔴 LIVE · ends in "+fmtCountdown(matchEndAt(m)-now);
   if(st==="upcoming")return "⏳ Starts in "+fmtCountdown(m.matchTime-now);
   if(st==="finished")return "🏁 Finished";
   return "⏳ Time not set yet";
@@ -4016,7 +4029,7 @@ function matchCardHTML(m,i,featured){
     (mine?'<span class="mb-mine">✅ SLOT '+mine.slot+' BOOKED</span>':"")+'</span>'+
     '<span class="mb-body" style="display:block">'+
     '<span class="mb-name" style="display:block">'+esc(m.name)+'</span>'+
-    '<span class="mb-when" style="display:block">🗓️ '+esc(fmtTime(m.matchTime))+'</span>'+
+    '<span class="mb-when" style="display:block">'+esc(matchScheduleText(m))+'</span>'+
     '<span class="mb-meta" style="display:block">'+mi.icon+' <b>'+mi.label+'</b> '+
       total+' slots × '+mi.per+' · 🏝️ '+esc(mapLabel(m))+'<br>Entry <b>'+
       (m.entryPrice>0?"₹"+m.entryPrice:"FREE")+'</b>'+
@@ -4088,7 +4101,7 @@ function matchDetailHTML(m){
     '<div class="free-hero"><img src="arena.webp" alt="'+esc(mapLabel(m))+' map">'+
     '<div class="shade"></div><img class="eagle-ov" src="eagle.jpg" alt="PGA eagle"><div class="cap">'+
     matchBadgeHTML(m)+
-    '<h2>'+esc(m.name)+'</h2><div class="meta">🗓️ '+esc(fmtTime(m.matchTime))+
+    '<h2>'+esc(m.name)+'</h2><div class="meta">'+esc(matchScheduleText(m))+
     ' · '+mi.icon+' '+mi.label+' · 🏝️ '+esc(mapLabel(m))+
     ' · Entry '+(m.entryPrice>0?"₹"+m.entryPrice:"completely FREE")+
     (m.prizePool>0?" · 🏆 Prize ₹"+m.prizePool:"")+'</div>'+
@@ -4478,7 +4491,7 @@ function tickCountdown(){
     var m=matchById(el.dataset.cdFor);if(!m)return;
     var st=matchStatus(m),diff=0;
     if(st==="upcoming")diff=m.matchTime-Date.now();
-    else if(st==="live")diff=m.matchTime+90*60000-Date.now();
+    else if(st==="live")diff=matchEndAt(m)-Date.now();
     diff=Math.max(0,diff);
     var vals={d:Math.floor(diff/86400000),h:Math.floor(diff/3600000)%24,
       m:Math.floor(diff/60000)%60,s:Math.floor(diff/1000)%60};
@@ -5367,7 +5380,7 @@ function renderAdminFrontMatch(){
     '<img class="mb-eagle" src="eagle.jpg" alt=""></span>'+
     '<span class="mb-body" style="display:block">'+
     '<span class="mb-name" style="display:block">'+esc(m.name)+'</span>'+
-    '<span class="mb-when" style="display:block">🗓️ '+esc(fmtTime(m.matchTime))+'</span>'+
+    '<span class="mb-when" style="display:block">'+esc(matchScheduleText(m))+'</span>'+
     '<span class="mb-meta" style="display:block">'+mi.icon+' <b>'+mi.label+'</b> '+
       mi.slots+' slots × '+mi.per+' · 🏝️ '+esc(mapLabel(m))+'<br>Entry <b>'+
       (m.entryPrice>0?"₹"+m.entryPrice:"FREE")+'</b>'+
@@ -5510,7 +5523,11 @@ function createMatch(){
   err.textContent="";ok.textContent="";
   if(!name){err.textContent="⚠️ Match ka naam likho — kuch bhi chalega, e.g. FREE MATCH / CUSTOM WAR.";$("#nmName").focus();return}
   var raw=$("#nmTime").value,t=raw?new Date(raw).getTime():null;
-  if(raw&&!t){err.textContent="⚠️ Sahi date/time select karo.";return}
+  if(raw&&!t){err.textContent="⚠️ Sahi Live Start date/time select karo.";return}
+  var rawEnd=($("#nmEndTime")||{}).value||"",tEnd=rawEnd?new Date(rawEnd).getTime():null;
+  if(rawEnd&&!tEnd){err.textContent="⚠️ Sahi Live End date/time select karo.";return}
+  if(tEnd&&!t){err.textContent="⚠️ Live End ke liye pehle Live Start date/time select karo.";return}
+  if(tEnd&&tEnd<=t){err.textContent="⚠️ Live End, Live Start ke baad ka hona chahiye.";return}
   var type=$("#nmType").value;
   var price=Math.max(0,parseInt($("#nmPrice").value,10)||0);
   if(type==="free")price=0;
@@ -5523,7 +5540,7 @@ function createMatch(){
     id:"m"+Date.now()+Math.floor(Math.random()*99999),
     name:name.slice(0,60),type:type,mode:newMatchMode,
     map:$("#nmMap").value||"Bermuda",
-    matchTime:t||null,timeSetByAdmin:!!t,
+    matchTime:t||null,matchEndTime:tEnd||null,timeSetByAdmin:!!t,
     roomId:$("#nmRoom").value.trim(),roomPass:$("#nmPass").value.trim(),roomQr:pendingNewQr,roomQrName:pendingNewQrName,
     entryPrice:price,
     prizePool:Math.max(0,parseInt($("#nmPrize").value,10)||0),
@@ -5532,7 +5549,7 @@ function createMatch(){
   matches.push(m);
   setSelectedMatch(m.id);pendingAdminMode=m.mode;
   persistMatches();
-  $("#nmName").value="";$("#nmRoom").value="";$("#nmPass").value="";
+  $("#nmName").value="";$("#nmRoom").value="";$("#nmPass").value="";if($("#nmEndTime"))$("#nmEndTime").value="";
   pendingNewQr="";pendingNewQrName="";
   var nqp=$("#nmQrPreview");if(nqp)nqp.innerHTML="";
   $("#nmPrice").value="";$("#nmPrize").value="";
@@ -5551,15 +5568,15 @@ $("#nmCreateBtn").addEventListener("click",createMatch);
 
 function fillAdmin(){
   function p(n){return (n<10?"0":"")+n}
-  if(matchTimeSet()){
-    var d=new Date(settings.matchTime);
-    $("#adTime").value=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes());
-  }else $("#adTime").value=""; /* fresh/reset: empty, admin sets it manually */
+  function dtVal(ts){var d=new Date(ts);return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())}
+  if(matchTimeSet())$("#adTime").value=dtVal(settings.matchTime);
+  else $("#adTime").value=""; /* fresh/reset: empty, admin sets it manually */
+  var adEndEl=$("#adEndTime");if(adEndEl)adEndEl.value=settings.matchEndTime?dtVal(settings.matchEndTime):"";
   var ts=$("#adTimeStatus");
   if(ts)ts.innerHTML=matchTimeSet()
     ?(bookingOpen()
-      ?"✅ Match time set: <b style=\"color:var(--gold)\">"+esc(fmtTime(settings.matchTime))+"</b> — client timer is running and slot booking is <b style=\"color:var(--green)\">OPEN</b>."
-      :"⏰ Match time: <b style=\"color:var(--gold)\">"+esc(fmtTime(settings.matchTime))+"</b> — match started, slot booking is <b style=\"color:#ff8296\">CLOSED</b>.")
+      ?"✅ Schedule set: <b style=\"color:var(--gold)\">"+esc(matchScheduleText(settings))+"</b> — client timer is running and slot booking is <b style=\"color:var(--green)\">OPEN</b>."
+      :"⏰ Schedule: <b style=\"color:var(--gold)\">"+esc(matchScheduleText(settings))+"</b> — match started, slot booking is <b style=\"color:#ff8296\">CLOSED</b>.")
     :"⏳ <b style=\"color:#ff8296\">Match time not set yet — slot booking is CLOSED for clients and no timer is running.</b><br>Set the date/time above and tap <b style=\"color:var(--gold)\">✅ OK</b> — only then the client timer starts and booking opens.";
   $("#adRoom").value=settings.roomId||"";$("#adPass").value=settings.roomPass||"";
   normalizeSettings();
@@ -5614,8 +5631,14 @@ $("#adRuleBtn").addEventListener("click",function(){
 });
 $("#adSave").addEventListener("click",function(){
   var raw=$("#adTime").value,t=raw?new Date(raw).getTime():null;
-  if(raw&&!t){$("#adOk").textContent="⚠️ Enter a valid match date/time, then tap OK.";return}
+  if(raw&&!t){$("#adOk").textContent="⚠️ Enter a valid Live Start date/time, then tap OK.";return}
+  var rawEnd=($("#adEndTime")||{}).value||"",tEnd=rawEnd?new Date(rawEnd).getTime():null;
+  if(rawEnd&&!tEnd){$("#adOk").textContent="⚠️ Enter a valid Live End date/time, then tap OK.";return}
+  var effStart=t||settings.matchTime;
+  if(tEnd&&!effStart){$("#adOk").textContent="⚠️ Live End ke liye pehle Live Start date/time set karo.";return}
+  if(tEnd&&effStart&&tEnd<=effStart){$("#adOk").textContent="⚠️ Live End, Live Start ke baad ka hona chahiye.";return}
   if(t){settings.matchTime=t;settings.timeSetByAdmin=true} /* manual time + OK = timer start + booking open */
+  settings.matchEndTime=tEnd||null; /* manual Live End; khali = auto start+90min */
   /* empty time field keeps the previous state: fresh state stays not-set/closed,
      and a room-only save never opens booking by itself */
   var nameVal=($("#adMatchName")||{}).value;
@@ -5663,7 +5686,7 @@ $("#adminLogoutBtn").addEventListener("click",adminLogout);
 $("#adminLogoutTop").addEventListener("click",adminLogout);
 $("#adReset").addEventListener("click",function(){
   bookings=[];save("pga_bookings",bookings);
-  settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";settings.matchTime=null;settings.timeSetByAdmin=false;
+  settings.roomId="";settings.roomPass="";settings.roomQr="";settings.roomQrName="";settings.matchTime=null;settings.matchEndTime=null;settings.timeSetByAdmin=false;
   window.__roomShown=false;
   save("pga_settings",settings);
   $("#adOk").textContent="🗑️ "+settings.name+" reset fresh ("+modeInfo().label+" · "+settings.map+") — match time not set yet, slot booking is CLOSED. Set the date/time above and tap ✅ OK to start the client timer and open booking. Baaki matches waise ke waise hain.";
@@ -8931,7 +8954,7 @@ function clientNotifications(){
           " · "+taken+"/"+mi.slots+" booked"+(left?" · "+left+" slots left":" · slots full")+
           "\n🗓️ "+fmtTime(m.matchTime),
         at:st==="live"?now:m.matchTime,displayAt:m.matchTime,
-        timerTo:st==="live"?m.matchTime+90*60000:m.matchTime,
+        timerTo:st==="live"?matchEndAt(m):m.matchTime,
         timerLabel:st==="live"?"🔴 LIVE — ends in ":"⏳ Booking / Match starts in ",
         action:"match",matchId:m.id});
     }else if(m.type==="free"&&st==="notset"){
@@ -8944,7 +8967,7 @@ function clientNotifications(){
       add({id:"live-"+m.id+"-"+m.matchTime,icon:"🔴",
         title:"🔴 LIVE MATCH — "+m.name,
         text:mi.label+" · "+mapLabel(m)+" · "+taken+"/"+mi.slots+" booked\n🗓️ "+fmtTime(m.matchTime),
-        at:now,displayAt:m.matchTime,timerTo:m.matchTime+90*60000,
+        at:now,displayAt:m.matchTime,timerTo:matchEndAt(m),
         timerLabel:"🔴 LIVE — ends in ",action:"match",matchId:m.id});
     }
     if(mine&&(st==="upcoming"||st==="live")){
@@ -12662,6 +12685,7 @@ function toDemoMatch(m,adminSquads){
     headshotOnly:m.headshotOnly||"Off",airdrop:m.airdrop||"On",roomType:m.roomType||"Custom Room",
     entryPrice:m.entryPrice||0,prizePool:m.prizePool||0,extraRules:m.extraRules||[],
     matchTime:m.matchTime?new Date(m.matchTime).getTime():null,
+    matchEndTime:m.matchEndTime?new Date(m.matchEndTime).getTime():null,
     timeSetByAdmin:!!m.matchTime,
     roomId:m.room?m.room.roomId:(m.roomId||""),roomPass:m.room?m.room.password:(m.roomPass||""),roomQr:m.room?(m.room.qr||""):(m.roomQr||""),roomNote:m.roomNote||"",
     bookings:bk,createdAt:m.createdAt||(old&&old.createdAt)||Date.now()}));
@@ -13039,13 +13063,17 @@ document.addEventListener("click",function(e){
       entryPrice:parseInt($("#nmPrice").value,10)||0,
       prizePool:parseInt($("#nmPrize").value,10)||0};
     if(rawT)payload.matchTime=new Date(rawT).toISOString();
+    var rawEndT=($("#nmEndTime")||{}).value||"";
+    if(rawEndT&&!rawT){err.textContent="⚠️ Live End ke liye pehle Live Start date/time select karo.";return}
+    if(rawEndT&&rawT&&new Date(rawEndT)<=new Date(rawT)){err.textContent="⚠️ Live End, Live Start ke baad ka hona chahiye.";return}
+    payload.matchEndTime=rawEndT?new Date(rawEndT).toISOString():null;
     (window.__qrFileData?window.__qrFileData($("#nmQrFile")):Promise.resolve("")).then(function(qr){
       if(qr)payload.roomQr=qr;
       return api("/api/admin/matches","POST",payload,true);
     }).then(function(r){
       ok.textContent="✅ Match ban gaya: "+r.match.name+" — Live/Upcoming me box dikhega!";
       toast("🏆 New match created: "+r.match.name);
-      $("#nmName").value="";$("#nmRoom").value="";$("#nmPass").value="";
+      $("#nmName").value="";$("#nmRoom").value="";$("#nmPass").value="";if($("#nmEndTime"))$("#nmEndTime").value="";
       return window.__pgaAdminSync().then(function(){
         if(r.match&&r.match.id)setSelectedMatch(r.match.id);
         try{fillAdmin()}catch(e2){}try{renderAll()}catch(e2){}});
@@ -13066,6 +13094,9 @@ document.addEventListener("click",function(e){
     }).catch(function(er){toast("⚠️ "+er.message)});return}
   if(t.id==="adSave"){e.stopPropagation();e.preventDefault();
     var raw=($("#adTime")||{}).value||"";
+    var rawEnd=($("#adEndTime")||{}).value||"";
+    if(rawEnd&&!raw){toast("⚠️ Live End ke liye pehle Live Start date/time set karo.");return}
+    if(rawEnd&&raw&&new Date(rawEnd)<=new Date(raw)){toast("⚠️ Live End, Live Start ke baad ka hona chahiye.");return}
     var payload={matchId:settings.id,
       name:($("#adMatchName")||{}).value?$("#adMatchName").value.trim():settings.name,
       type:($("#adMatchType")||{}).value||settings.type||"free",
@@ -13082,7 +13113,8 @@ document.addEventListener("click",function(e){
       prizePool:parseInt((($("#adPrize")||{}).value),10)||0,
       roomId:$("#adRoom").value.trim(),roomPass:$("#adPass").value.trim(),roomQr:(window.__adQrData!==undefined?window.__adQrData:(settings.roomQr||"")),
       extraRules:settings.extraRules||[],
-      matchTime:raw?new Date(raw).toISOString():null};
+      matchTime:raw?new Date(raw).toISOString():null,
+      matchEndTime:rawEnd?new Date(rawEnd).toISOString():null};
     (window.__qrFileData?window.__qrFileData($("#adQrFile")):Promise.resolve("")).then(function(qr){
       if(qr)payload.roomQr=qr;
       return api("/api/admin/matches/update","POST",payload,true);

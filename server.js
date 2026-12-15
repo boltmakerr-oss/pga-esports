@@ -339,12 +339,13 @@ const allMatches=()=>db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_
 function isBooked(m,a){if(!m||!a)return null;let bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);
  if(!bk)bk=db.prepare('SELECT * FROM bookings WHERE match_id=?').all(m.id).find(x=>{try{return JSON.parse(x.players).some(pl=>String(pl.uid)===String(a.uid))}catch{return false}});
  return bk||null}
-function roomVisible(m){return !!(m&&m.match_time&&(m.room_id||m.room_pass||m.room_qr)&&Date.now()>=new Date(m.match_time).getTime()-10*60*1000&&Date.now()<=new Date(m.match_time).getTime()+3*3600000)} /* room match ke 3 ghante baad band */
+function matchEndMs(m){if(!m||!m.match_time)return null;let o={};try{o=JSON.parse(m.opts||'{}')}catch{}const s=new Date(m.match_time).getTime(),e=o.endTime?new Date(o.endTime).getTime():0;return (e&&e>s)?e:s+90*60000} /* manual Live End, warna auto 1.5 ghanta */
+function roomVisible(m){return !!(m&&m.match_time&&(m.room_id||m.room_pass||m.room_qr)&&Date.now()>=new Date(m.match_time).getTime()-10*60*1000&&Date.now()<=Math.max(new Date(m.match_time).getTime()+3*3600000,matchEndMs(m)||0))} /* room match ke 3 ghante baad band, manual Live End lamba ho to tab tak */
 function bookingOpen(m){m=m||getMatch();return !!(m&&m.match_time&&new Date(m.match_time).getTime()>Date.now())}
 function pubMatch(m,a,admin){const md=MODES[m.mode]||MODES.squad;let o={};try{o=JSON.parse(m.opts||'{}')}catch{}
  const booked=db.prepare('SELECT slot,team FROM bookings WHERE match_id=? ORDER BY slot').all(m.id);
  const mine=a?isBooked(m,a):null,vis=roomVisible(m)&&(admin||!!mine);
- return{id:m.id,title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,bookingOpen:bookingOpen(m),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
+ return{id:m.id,title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,matchEndTime:o.endTime||null,bookingOpen:bookingOpen(m),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
  myBooking:mine?{slot:mine.slot,team:mine.team,players:JSON.parse(mine.players),rank:mine.rank||''}:null,
  room:vis?{roomId:m.room_id,password:m.room_pass,qr:m.room_qr||''}:null,roomLocked:!vis,roomNote:'Chaaro bande group me rehkar join karo — bina chaaro ke join nahi hoga, ye esports tournament hai, normal custom nahi.',
  ...(admin?{roomId:m.room_id||'',roomPass:m.room_pass||'',roomQr:m.room_qr||''}:{})}}
@@ -357,6 +358,8 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
  let o={};try{o=JSON.parse((existing&&existing.opts)||'{}')}catch{}
  for(const[k,src]of[['minRank','minRank'],['perspective','perspective'],['charSkill','charSkill'],['gunAttr','gunAttr'],['headshotOnly','headshotOnly'],['airdrop','airdrop'],['roomType','roomType']])if(b[src]!=null)o[k]=b[src];
  if(Array.isArray(b.extraRules))o.extraRules=b.extraRules.slice(0,20);
+ if(b.matchEndTime!==undefined){if(b.matchEndTime){const et=new Date(b.matchEndTime);if(isNaN(et))return{error:'Set a valid Live End date and time'};if(!mt)return{error:'Live End ke liye pehle Live Start date/time set karo'};if(et<=mt)return{error:'Live End, Live Start ke baad ka hona chahiye'};o.endTime=et.toISOString()}else delete o.endTime}
+ else if(o.endTime&&(!mt||new Date(o.endTime)<=mt))delete o.endTime; /* start badla to purana galat end auto par wapas */
  let roomQr=b.roomQr!==undefined?String(b.roomQr||''):(existing?existing.room_qr||'':'');
  if(roomQr&&(!roomQr.startsWith('data:image/')||roomQr.length>3000000))return{error:'Room QR photo chhoti image me bhejo (3MB se kam)'};
  const vals=[name,type,mode,b.map||(existing&&existing.map)||'Bermuda',mt?mt.toISOString():null,
@@ -900,7 +903,7 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{ok:true,match:pubMatch(r.match,null,true)})}
    if((p==='/api/admin/matches/update'||p==='/api/admin/match')&&req.method==='POST'){
      const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
-     if(b.fresh){db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);b.roomId='';b.roomPass='';b.roomQr='';b.matchTime=null}
+     if(b.fresh){db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);b.roomId='';b.roomPass='';b.roomQr='';b.matchTime=null;b.matchEndTime=null}
      const r=saveMatch(b,ex);if(r.error)return send(res,400,{error:r.error});
      db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match updated',r.match.name+' at '+(r.match.match_time||'time not set')+', booking '+(bookingOpen(r.match)?'open':'closed'),now());
      const pm=pubMatch(r.match,null,true);
@@ -913,7 +916,7 @@ const server=http.createServer(async(req,res)=>{
      return send(res,200,{ok:true,deleted:ex.id})}
    if(p==='/api/admin/reset-match'&&req.method==='POST'){const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
      db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);
-     db.prepare("UPDATE matches SET match_time=NULL,room_id='',room_pass='',room_qr='' WHERE id=?").run(ex.id);
+     {let _o={};try{_o=JSON.parse(ex.opts||'{}')}catch{}delete _o.endTime;db.prepare("UPDATE matches SET match_time=NULL,room_id='',room_pass='',room_qr='',opts=? WHERE id=?").run(JSON.stringify(_o),ex.id)}
      db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match reset',ex.name+' cleared',now());
      return send(res,200,{ok:true,matchId:ex.id,bookingOpen:false})}
    if(p==='/api/admin/room'&&req.method==='POST'){const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
