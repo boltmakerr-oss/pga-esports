@@ -392,11 +392,10 @@ const server=http.createServer(async(req,res)=>{
    if(dupUid)return send(res,409,{error:dupUid.status!=='active'?banMessage(dupUid):'This UID is already registered. One UID can have only one account. Please log in instead.',banned:dupUid.status!=='active',account:dupUid.status!=='active'?pub(dupUid):undefined});
    const dupGmail=expireBan(db.prepare('SELECT * FROM accounts WHERE gmail=?').get(gmail));
    if(dupGmail)return send(res,409,{error:dupGmail.status!=='active'?banMessage(dupGmail):'This Gmail is already registered. One Gmail can have only one account. Please log in instead.',banned:dupGmail.status!=='active',account:dupGmail.status!=='active'?pub(dupGmail):undefined});
-   /* SIGNUP FAST v0.55: 1 lakh (100,000) account limit database me;
-      recovery code band ho chuka tha phir bhi uska dusra scrypt hash signup
-      ko dugna slow karta tha — ab sirf password ka EK hash, ek tap me create. */
-   if(db.prepare('SELECT COUNT(*) c FROM accounts').get().c>=100000)
-     return send(res,403,{error:'PGA ESPORTS has reached its 100,000 account limit. New signups are closed right now — please log in with your existing account.'});
+   /* SIGNUP FAST v0.55 + UNLIMITED v0.56: account create par koi limit nahi —
+      kitne bhi account ban sakte hain. Recovery code band ho chuka tha phir
+      bhi uska dusra scrypt hash signup ko dugna slow karta tha — ab sirf
+      password ka EK hash, ek tap me create. */
    let r;
    try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id) VALUES(?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',await hashAsync(password),'',now(),deviceId||null);db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
    catch(e){if(/UNIQUE/i.test(e.message))return send(res,409,{error:'This UID or Gmail is already registered. One UID and one Gmail can have only one account. Please log in instead.'});throw e}
