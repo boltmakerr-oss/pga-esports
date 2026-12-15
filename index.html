@@ -15846,7 +15846,7 @@ function api(p,body,tokenOverride){var h={'Content-Type':'application/json'};
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
 var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={},localIceQueue=[],remoteIceQueue=[],privacyMuted=false,callConnected=false,peerBadge=false; /* v0.47 pickup ke baad ring ti-ti band */
-var relayWs=null,relayCtx=null,relaySrc=null,relayProc=null,relayPlayAt=0,relayPeer=false,relayRetry=0; /* v0.62 server awaaz relay */
+var relayWs=null,relayCtx=null,relaySrc=null,relayProc=null,relayPlayAt=0,relayPeer=false,relayRetry=0,relayDirect=false,relayPing=null,relayBorn=0; /* v0.62+v0.69 server awaaz relay */
 var seenIce={},restartCount=0,restartTimer=null,connectWatch=null,everConnected=false,restartBusy=false,lastRestartOffer='',lastRestartAnswer='',answerSeen=false; /* v0.59 */
 /* v0.50 PGA BADGE CALL GATE: call symbol sirf badge wale client ko dikhega.
    Bina badge = sirf chat. Badge milte hi symbol apne aap show (400ms check). */
@@ -15946,32 +15946,46 @@ function flushRemoteIce(){if(!pc||!pc.remoteDescription||!remoteIceQueue.length)
    phone apne server se WebSocket jodte hain, mic ki awaaz PCM 16kHz me server
    se dusri taraf jaati hai — network/CGNAT jo bhi ho, awaaz pakki. WebRTC
    direct jud jaye to relay band ho jata hai, direct awaaz chalti hai. */
-function stopRelay(){relayPeer=false;relayRetry=0;relayPlayAt=0;
+function primeRelayCtx(){/* v0.69 mobile Chrome AudioContext bina tap ke SUSPENDED rehta hai —
+   relay ctx ws.onopen (bina gesture) me banta tha, isliye mic PCM jaata hi nahi tha,
+   awaaz dono taraf band, call Connecting/net-issue par kat jata tha. Call/Receive
+   tap ke andar hi ctx banao+unlock karo. */
+ try{relayCtx=relayCtx||new(window.AudioContext||window.webkitAudioContext)();
+  if(relayCtx.resume)relayCtx.resume();
+  var b=relayCtx.createBuffer(1,1,22050),src=relayCtx.createBufferSource();
+  src.buffer=b;src.connect(relayCtx.destination);src.start(0)}catch(e){}}
+function stopRelay(){relayPeer=false;relayRetry=0;relayPlayAt=0;relayDirect=false;relayBorn=0;
+ if(relayPing){clearInterval(relayPing);relayPing=null}
  if(relayWs){try{relayWs.onclose=null;relayWs.close()}catch(e){}relayWs=null}
  if(relayProc){try{relayProc.onaudioprocess=null;relayProc.disconnect()}catch(e){}relayProc=null}
  if(relaySrc){try{relaySrc.disconnect()}catch(e){}relaySrc=null}
  if(relayCtx){try{relayCtx.close()}catch(e){}relayCtx=null}}
-function startRelay(){if(relayWs||!callId||!localStream||!window.WebSocket)return;
+function startRelay(){if(!callId||!localStream||!window.WebSocket)return;
+ if(relayWs&&(relayWs.readyState===0||relayWs.readyState===1))return;relayWs=null;
+ if(!relayBorn)relayBorn=Date.now();
  var id=callId,tkn=callToken;
  var ws;try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/call/audio?callId='+encodeURIComponent(id)+'&token='+encodeURIComponent(tkn))}catch(e){return}
  relayWs=ws;ws.binaryType='arraybuffer';
- ws.onopen=function(){try{
-  relayCtx=relayCtx||new(window.AudioContext||window.webkitAudioContext)();
-  if(relayCtx.resume)relayCtx.resume();
-  relaySrc=relayCtx.createMediaStreamSource(localStream);
-  relayProc=relayCtx.createScriptProcessor(2048,1,1);
-  var gain=relayCtx.createGain();gain.gain.value=0;
-  relayProc.onaudioprocess=function(ev){if(!relayWs||relayWs.readyState!==1||muted||privacyMuted)return;
-   var inp=ev.inputBuffer.getChannelData(0),ratio=relayCtx.sampleRate/16000;
-   var n=Math.floor(inp.length/ratio),out=new Int16Array(n);
-   for(var i=0;i<n;i++){var v=inp[Math.floor(i*ratio)];v=Math.max(-1,Math.min(1,v));out[i]=v<0?v*32768:v*32767}
-   try{relayWs.send(out.buffer)}catch(e){}};
-  relaySrc.connect(relayProc);relayProc.connect(gain);gain.connect(relayCtx.destination);
+ var connT=setTimeout(function(){if(relayWs===ws&&ws.readyState===0){try{ws.close()}catch(e){}}},6000); /* atka CONNECTING = retry */
+ ws.onopen=function(){clearTimeout(connT);try{
+  primeRelayCtx();
+  if(!relayProc){relaySrc=relayCtx.createMediaStreamSource(localStream);
+   relayProc=relayCtx.createScriptProcessor(2048,1,1);
+   var gain=relayCtx.createGain();gain.gain.value=0;
+   relayProc.onaudioprocess=function(ev){if(!relayWs||relayWs.readyState!==1||muted||privacyMuted||relayDirect)return;
+    var inp=ev.inputBuffer.getChannelData(0),ratio=relayCtx.sampleRate/16000;
+    var n=Math.floor(inp.length/ratio),out=new Int16Array(n);
+    for(var i=0;i<n;i++){var v=inp[Math.floor(i*ratio)];v=Math.max(-1,Math.min(1,v));out[i]=v<0?v*32768:v*32767}
+    try{relayWs.send(out.buffer)}catch(e){}};
+   relaySrc.connect(relayProc);relayProc.connect(gain);gain.connect(relayCtx.destination)}
+  if(relayPing)clearInterval(relayPing);
+  relayPing=setInterval(function(){try{if(relayWs&&relayWs.readyState===1)relayWs.send('{"type":"ping"}')}catch(e){}primeRelayCtx()},10000);
  }catch(e){}};
  ws.onmessage=function(ev){
   if(typeof ev.data==='string'){try{var j=JSON.parse(ev.data);
-   if(j.type==='peer'){relayPeer=true;relayRetry=0;markConnected(true)}}catch(e){}return}
-  if(privacyMuted||!relayCtx)return;
+   if(j.type==='peer'){relayPeer=true;relayRetry=0;relayDirect=false;markConnected(true)}
+   else if(j.type==='peer-left'){relayPeer=false;if(everConnected&&!relayDirect)setState('🔗 Dobara connect ho raha hai…')}}catch(e){}return}
+  if(privacyMuted||relayDirect||!relayCtx)return;
   try{var pcm=new Int16Array(ev.data);if(!pcm.length)return;
    var buf=relayCtx.createBuffer(1,pcm.length,16000),ch=buf.getChannelData(0);
    for(var i=0;i<pcm.length;i++)ch[i]=pcm[i]/32768;
@@ -15980,11 +15994,12 @@ function startRelay(){if(relayWs||!callId||!localStream||!window.WebSocket)retur
    if(relayPlayAt<nowT+0.03||relayPlayAt>nowT+0.6)relayPlayAt=nowT+0.05;
    src.start(relayPlayAt);relayPlayAt+=buf.duration;
   }catch(e){}};
- ws.onclose=function(){if(relayWs===ws)relayWs=null;relayPeer=false;
-  if(callId&&callId===id&&relayRetry<20){relayRetry++;setTimeout(function(){if(callId===id)startRelay()},1000)}};
+ ws.onclose=function(){clearTimeout(connT);if(relayWs===ws)relayWs=null;relayPeer=false;
+  if(relayPing){clearInterval(relayPing);relayPing=null}
+  if(callId&&callId===id&&relayRetry<90){relayRetry++;setTimeout(function(){if(callId===id)startRelay()},1000)}};
  ws.onerror=function(){try{ws.close()}catch(e){}};
 }
-function markConnected(fromRelay){if(!pc&&!fromRelay)return;if(!fromRelay&&relayWs)stopRelay(); /* direct jud gaya, relay band */var first=!everConnected;everConnected=true;callConnected=true;
+function markConnected(fromRelay){if(!pc&&!fromRelay)return;relayDirect=!fromRelay; /* v0.69 direct judne par relay BAND nahi — sirf relay awaaz pause, direct fail ho to relay turant wapas */var first=!everConnected;everConnected=true;callConnected=true;
  if(!document.hidden)privacyMuted=false; /* mic permission dialog ke blur se awaaz band reh gayi thi */
  if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted});
  if(remoteStream)remoteStream.getTracks().forEach(function(t){t.enabled=!privacyMuted});
@@ -15995,7 +16010,7 @@ function markConnected(fromRelay){if(!pc&&!fromRelay)return;if(!fromRelay&&relay
  setState('🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
  if(callTimer)clearInterval(callTimer);
  callTimer=setInterval(function(){sec++;setState('🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))},1000)}
-function iceRestart(){if(relayPeer)return; /* awaaz relay se chal rahi hai, restart nahi */if(!pc||!callId||role!=='caller'||restartBusy)return;
+function iceRestart(){if(relayPeer||relayWs){relayDirect=false;if(relayPeer)markConnected(true);else startRelay();return} /* v0.69 relay path zinda = call katega nahi */ /* awaaz relay se chal rahi hai, restart nahi */if(!pc||!callId||role!=='caller'||restartBusy)return;
  if(restartCount>=3){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
  restartCount++;restartBusy=true;callConnected=false;setState('🔗 Connect ho raha hai… relay try '+restartCount);
  /* v0.61 dusri retry par RELAY-ONLY force: direct path atka hai to sirf TURN relay
@@ -16007,11 +16022,11 @@ function iceRestart(){if(relayPeer)return; /* awaaz relay se chal rahi hai, rest
  .then(function(){restartBusy=false;startConnectWatch()})
  .catch(function(){restartBusy=false;startConnectWatch()})}
 function startConnectWatch(){if(connectWatch)clearTimeout(connectWatch);
- connectWatch=setTimeout(function(){connectWatch=null;if(relayPeer){markConnected(true);return}if(!callId||!pc)return;
-  if(pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed'||pc.connectionState==='connected'){markConnected();return}
-  if(role==='caller')iceRestart();
-  else{restartCount++;if(restartCount>=5){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
-   setState('🔗 Connect ho raha hai… network relay try ho raha hai');startConnectWatch()}},7000)}
+ connectWatch=setTimeout(function(){connectWatch=null;if(relayPeer){markConnected(true);return}if(!callId)return;
+  if(pc&&(pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed'||pc.connectionState==='connected')){markConnected();return}
+  startRelay(); /* relay socket dobara try — yahi pakka awaaz path hai */
+  if(relayBorn&&Date.now()-relayBorn>60000){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
+  setState('🔗 Connect ho raha hai…');startConnectWatch()},7000)}
 var iceServersCache=null,iceServersAt=0;
 var FALLBACK_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
 function fetchIceServers(){if(iceServersCache&&Date.now()-iceServersAt<3600000)return Promise.resolve(iceServersCache);
@@ -16037,14 +16052,14 @@ function newPc(){localIceQueue=[];/* v0.59 remoteIceQueue WIPE NAHI — ringing 
   ensureRemoteAudio()};
  pc.oniceconnectionstatechange=function(){if(!pc)return;var st=pc.iceConnectionState;
   if(st==='connected'||st==='completed')markConnected();
-  else if(st==='failed'){if(role==='caller')iceRestart();else setState('🔗 Connect ho raha hai… network relay try ho raha hai')}
+  else if(st==='failed'){relayDirect=false;if(relayPeer)markConnected(true);else{startRelay();setState('🔗 Connect ho raha hai…')}}
   else if(st==='disconnected'){setState('🔗 Network check ho raha hai…');
    if(restartTimer)clearTimeout(restartTimer);
-   restartTimer=setTimeout(function(){if(pc&&(pc.iceConnectionState==='disconnected'||pc.iceConnectionState==='failed')){if(role==='caller')iceRestart()}},3000)}};
+   restartTimer=setTimeout(function(){if(pc&&(pc.iceConnectionState==='disconnected'||pc.iceConnectionState==='failed')){relayDirect=false;if(relayPeer)markConnected(true);else startRelay()}},3000)}};
  pc.onconnectionstatechange=function(){if(!pc)return;
   if(pc.connectionState==='connected')markConnected();
   /* v0.59 disconnected par turant call KATNA band — ye aksar 2-3 sec me khud jud jata hai */
-  if(pc.connectionState==='failed'){if(role==='caller')iceRestart();else setState('🔗 Connect ho raha hai… network relay try ho raha hai')}};
+  if(pc.connectionState==='failed'){relayDirect=false;if(relayPeer)markConnected(true);else{startRelay();setState('🔗 Connect ho raha hai…')}}};
  return pc}
 function mic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000},latency:{ideal:0}}})
  .then(function(s){localStream=s;if(!document.hidden)privacyMuted=false;/* v0.59 mic permission dialog blur se privacy mute lag gaya tha — page saamne hai to awaaz chalu */s.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted;var sender=pc.addTrack(t,s);
@@ -16055,16 +16070,16 @@ window.__pgaStartCall=function(toUid,name){
  if(!toUid&&!hasBadge())return toast('💬 Call support is only for PGA Badge warriors. Without the PGA Badge you can only chat with the admin — complete the badge criteria to unlock calling.');
  if(callId)return toast('📞 Ek call pehle se chal raha hai');
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('⚠️ Is browser me voice call nahi chalega — Chrome use karo');
- peerName=name||(toUid?'UID '+toUid:'👑 Admin');role='caller';callConnected=false;ringStop();callToken=toUid?atok():tok(); /* client call = player token hi, admin callback = admin token hi */
+ primeRelayCtx();peerName=name||(toUid?'UID '+toUid:'👑 Admin');role='caller';callConnected=false;ringStop();callToken=toUid?atok():tok(); /* client call = player token hi, admin callback = admin token hi */
  overlay('📞 Calling Admin…',false);
  fetchIceServers().then(function(){newPc();return mic()}).then(function(){return pc.createOffer()}).then(function(o){return pc.setLocalDescription(o)})
  .then(function(){return api('/api/call/offer',{sdp:freshSdp(pc.localDescription.sdp),toUid:toUid||''})})
- .then(function(r){callId=r.callId;flushLocalIce();peerName=r.toName||peerName;setState('📞 Ringing… waiting for '+peerName+' to pick up');
+ .then(function(r){callId=r.callId;flushLocalIce();startRelay(); /* v0.69 ringing me hi relay jud jaye, pickup par awaaz turant */peerName=r.toName||peerName;setState('📞 Ringing… waiting for '+peerName+' to pick up');
   ringTimer=setTimeout(function(){toast('📵 Receive nahi hua — missed call bhej diya, callback milega');
    api('/api/call/end',{callId:callId,action:'missed'}).catch(function(){});cleanup()},35000)})
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));cleanup()})};
 var pendingOffer=null;
-function acceptCall(){if(!pendingOffer)return;ringStop();callConnected=false;role='callee';callId=pendingOffer.id;callToken=pendingOffer.fromAdmin?tok():atok();
+function acceptCall(){if(!pendingOffer)return;primeRelayCtx();ringStop();callConnected=false;role='callee';callId=pendingOffer.id;callToken=pendingOffer.fromAdmin?tok():atok();
  overlay('🔗 Connecting…',false);ensureRemoteAudio();
  var po=pendingOffer;
  (po.ice||[]).forEach(function(cand){queueRemoteIce(cand)});

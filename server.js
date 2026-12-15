@@ -1246,9 +1246,9 @@ server.on('upgrade',(req,socket)=>{
   const fake={headers:{authorization:'Bearer '+token}};
   const adm=adminAuth(fake),acc=adm?null:auth(fake);
   const calls=global.__pgaCalls||new Map(),c=calls.get(callId);
-  if((!adm&&!acc)||!c||c.state!=='connected'){socket.destroy();return}
+  if((!adm&&!acc)||!c||(c.state!=='connected'&&c.state!=='ringing')){socket.destroy();return} /* v0.69 ringing me hi relay jud jaye */
   const meKey=adm?('admin:'+adm.id):('uid:'+acc.uid);
-  const side=c.callerKey===meKey?'caller':(c.calleeKey===meKey?'callee':null);
+  const side=c.callerKey===meKey?'caller':((c.calleeKey===meKey||(adm&&!c.fromAdmin)||(acc&&c.fromAdmin&&c.toUid===acc.uid))?'callee':null);
   if(!side){socket.destroy();return}
   const key=req.headers['sec-websocket-key'];
   if(!key){socket.destroy();return}
@@ -1290,7 +1290,8 @@ server.on('upgrade',(req,socket)=>{
      if(fin){const full=Buffer.concat(frag);frag=[];
       if(full.length&&full.length<=65536)sendFrame(other(),2,full)}}
    }});
-  const bye=()=>{if(room[side]===socket){delete room[side];
+  const pingInt=setInterval(()=>sendFrame(socket,9,Buffer.alloc(0)),15000); /* v0.69 proxy idle-close band */
+  const bye=()=>{clearInterval(pingInt);if(room[side]===socket){delete room[side];
     sendFrame(other(),1,Buffer.from('{"type":"peer-left"}'));
     if(!room.caller&&!room.callee)global.__pgaCallAudio.delete(callId)}};
   socket.on('close',bye);socket.on('error',bye);
