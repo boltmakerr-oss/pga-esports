@@ -963,10 +963,12 @@ body.no-anim *,body.no-anim *::before,body.no-anim *::after{
 .admin-head .sub{letter-spacing:1.4px;white-space:nowrap;font-size:9px}
 
 /* ===== BAN SCREEN: ban lagte hi turant, auto logout, days timer ===== */
-#banScreen{position:fixed;inset:0;z-index:310;display:flex;align-items:center;justify-content:center;
-  padding:20px 16px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-  background:radial-gradient(700px 480px at 50% 30%,rgba(255,51,85,.28),transparent 65%),
-  linear-gradient(180deg,rgba(20,2,8,.96),rgba(5,2,10,.98))}
+#banScreen{position:fixed;inset:0;z-index:310;display:flex;align-items:flex-start;justify-content:center;
+  overflow-y:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 120px;
+  background:radial-gradient(700px 420px at 50% 18%,rgba(255,51,85,.30),transparent 65%),
+  rgba(5,2,10,.55);backdrop-filter:blur(2px)}
+body.ban-on #chatFab{z-index:330!important;visibility:visible!important}
+body.ban-on #chatPanel{z-index:331!important}
 #banScreen.hidden{display:none!important}
 .ban-card{width:min(440px,100%);text-align:center;border-radius:24px;padding:28px 22px 22px;
   background:linear-gradient(180deg,rgba(40,8,20,.95),rgba(12,4,14,.97));
@@ -7692,12 +7694,15 @@ window.showBanScreen=function(u){
   /* AUTO LOGOUT turant — session har jagah se saaf */
   sessionEmail=null;enteredUid=null;loginStampedUid=null;
   save("pga_session",null);removeKey("pga_session_backup");
-  var app=$("#appView"),tab=$("#tabbar"),auth=$("#authView"),chat=$("#chatPanel");
+  var app=$("#appView"),tab=$("#tabbar"),auth=$("#authView");
   if(app)app.classList.add("hidden");
   if(tab)tab.classList.add("hidden");
-  if(chat)chat.classList.add("hidden");
   if(auth)auth.classList.remove("hidden");
   if(typeof showAuthForm==="function")showAuthForm("login");
+  /* BAN POPUP login page ke upar — neeche login page + AI chat (eagle) dikhega */
+  document.body.classList.add("ban-on");
+  var fab=$("#chatFab");if(fab){fab.classList.remove("hidden");fab.style.visibility="visible"}
+  window.scrollTo(0,0);
   var title=$("#banTitle"),text=$("#banText"),until=$("#banUntil");
   if(st.type==="perm"){
     title.textContent="🚫 PERMANENT BAN";
@@ -7737,6 +7742,7 @@ function showBanOver(kind){
 document.addEventListener("click",function(e){
   if(!e.target||e.target.id!=="banOkBtn")return;
   var scr=$("#banScreen");if(scr)scr.classList.add("hidden");
+  document.body.classList.remove("ban-on");
   window.__banUid=null;
   try{localStorage.removeItem("pga_api_token")}catch(_){}
   sessionEmail=null;enteredUid=null;loginStampedUid=null;
@@ -10494,6 +10500,7 @@ document.addEventListener("click",function(e){
   }
   if(e.target.id==="banSupportBtn"){
     var scr=$("#banScreen");if(scr)scr.classList.add("hidden");
+    document.body.classList.remove("ban-on");
     var auth=$("#authView");if(auth)auth.classList.remove("hidden");
     if(typeof showAuthForm==="function")showAuthForm("login");
     var bu=window.__banUid?userByUid(window.__banUid):null;
@@ -12841,22 +12848,48 @@ window.renderSupportBoard=function(){
     box=document.createElement("div");box.className="admin-box goldbox";box.id="supportBoardBox";
     panel.appendChild(box);
   }
-  var tickets=window.__serverTickets||[];
-  box.innerHTML='<h3>💬 SUPPORT BOARD — UID SE CONNECTED</h3>'+
-   '<p style="color:var(--muted);font-weight:700;margin:0 0 10px">Player ka message uske UID ke saath yahan aata hai. Reply karoge to jawab seedha usi bande ki AI chat me jayega.</p>'+
-   (tickets.length?tickets.map(function(t){
-     return '<div class="complaint-row"><div style="font-weight:900">🆔 UID '+esc(t.uid||"—")+
-       (t.ign?' · '+esc(t.ign):"")+' <span style="color:var(--muted);font-size:12.5px">'+
-       esc(t.createdAt?fmtTime(t.createdAt):"")+'</span></div>'+
-       ((t.message||t.msg)&&t.message!=="Admin message"&&t.msg!=="Admin message"?'<div class="support-msg user"><b style="color:#b45309">'+esc(t.ign||"Player")+'</b>\n'+esc(t.message||t.msg)+'</div>':"")+
+  var tickets=(window.__serverTickets||[]).filter(function(t){
+    var at=Math.max(t.createdAt||0,t.repliedAt||0);
+    return !at||at>Date.now()-7*86400000; /* 7 din purana message khud clear */
+  });
+  /* HAR ID KA ALAG BOX — Deadly alag, dusra banda alag, recent upar */
+  var byUid={};
+  tickets.forEach(function(t){
+    var k=String(t.uid||"—");
+    (byUid[k]=byUid[k]||{uid:k,ign:t.ign||"",items:[]}).items.push(t);});
+  var list=Object.keys(byUid).map(function(k){return byUid[k]})
+    .sort(function(a,b){return (b.items[0].id||0)-(a.items[0].id||0)});
+  function accOf(uid){return (typeof users!=="undefined"&&Array.isArray(users))
+    ?users.filter(function(u){return String(u.uid)===String(uid)})[0]:null}
+  box.innerHTML='<h3>💬 SUPPORT BOARD — HAR ID KA ALAG BOX</h3>'+
+   '<p style="color:var(--muted);font-weight:700;margin:0 0 10px">Jo banda message karega, uska alag box banega. <b>✕</b> dabakar pura box ya ek message hata sakte ho — <b>7 din baad message khud clear</b> ho jayega. Reply seedha usi bande ki chat me jayega.</p>'+
+   (list.length?list.map(function(th){
+     var acc=accOf(th.uid);
+     var head='<div style="display:flex;align-items:flex-start;gap:8px">'+
+       '<div style="flex:1;min-width:0"><b style="font-size:17px">👤 '+esc(th.ign||(acc&&(acc.ign||acc.name))||"Player")+'</b>'+
+       '<div style="color:#ffd84d;font-weight:900;font-size:13.5px;margin-top:2px">'+
+       (acc&&acc.pgaid?esc(acc.pgaid)+' · ':"")+'UID '+esc(th.uid)+
+       ' <span style="color:var(--muted)">· '+th.items.length+' message</span></div></div>'+
+       '<button type="button" title="Is ID ka pura message box hatao" data-support-thread-del="'+esc(th.uid)+'" '+
+       'style="background:#3b0714;color:#ff8296;border:1.5px solid #ff2d55;border-radius:10px;width:38px;height:38px;font-size:18px;font-weight:900;cursor:pointer;flex:none">✕</button></div>';
+     var msgs=th.items.slice().reverse().map(function(t){
+       var del='<button type="button" title="Ye message hatao" data-support-msg-del="'+t.id+'" '+
+         'style="float:right;background:none;border:0;color:#ff2d55;font-size:16px;font-weight:900;cursor:pointer;padding:0 2px">✕</button>';
+       return '<div class="complaint-row" style="margin-top:8px">'+del+
+       ((t.message||t.msg)&&t.message!=="Admin message"&&t.msg!=="Admin message"?'<div class="support-msg user"><b style="color:#b45309">'+esc(th.ign||"Player")+'</b> · '+esc(t.createdAt?fmtTime(t.createdAt):"")+'\n'+esc(t.message||t.msg)+'</div>':"")+
        (t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
        (t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>':"")+
-       (t.adminReply?'<div class="support-msg admin"><b style="color:#ffe082">👑 Admin</b>\n'+esc(t.adminReply)+'</div>':"")+
+       (t.adminReply?'<div class="support-msg admin"><b style="color:#ffe082">👑 Admin</b> · '+esc(t.repliedAt?fmtTime(t.repliedAt):"")+'\n'+esc(t.adminReply)+'</div>':"")+
        (t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo" style="max-width:100%;border-radius:12px;margin:6px 0">':"")+
-       '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input data-support-board-input="'+t.id+'" placeholder="Reply likho… (photo ke saath bhi)" style="flex:1;min-width:180px">'+
-       '<label class="btn btn-cyan btn-sm" style="cursor:pointer">📎 Photo/Video<input type="file" data-support-board-file="'+t.id+'" accept="image/*,video/*" class="hidden"></label>'+
-       '<button class="btn btn-gold btn-sm" data-support-send="'+t.id+'" type="button">➤ Reply</button></div>'+
-       '<div data-support-board-chip="'+t.id+'" style="font-weight:800;color:var(--gold);margin-top:6px"></div></div>';
+       (t.replyProof&&/^data:video\//.test(t.replyProof)?'<video controls playsinline src="'+t.replyProof+'" style="max-width:100%;border-radius:12px;margin:6px 0"></video>':"")+
+       '</div>';
+     }).join("");
+     var last=th.items[0];
+     return '<div class="support-thread">'+head+msgs+
+       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><input data-support-board-input="'+last.id+'" placeholder="Reply likho… (photo ke saath bhi)" style="flex:1;min-width:180px">'+
+       '<label class="btn btn-cyan btn-sm" style="cursor:pointer">📎 Photo/Video<input type="file" data-support-board-file="'+last.id+'" accept="image/*,video/*" class="hidden"></label>'+
+       '<button class="btn btn-gold btn-sm" data-support-send="'+last.id+'" type="button">➤ Reply</button></div>'+
+       '<div data-support-board-chip="'+last.id+'" style="font-weight:800;color:var(--gold);margin-top:6px"></div></div>';
    }).join(""):'<p style="color:var(--muted);font-weight:700">Abhi koi support message nahi aaya.</p>');
 };
 (function(){
@@ -12918,6 +12951,19 @@ document.addEventListener("click",function(e){
   }
 },true);
 document.addEventListener("click",function(e){
+  if(!adminUnlocked||!e.target||!e.target.closest)return;
+  var td=e.target.closest("[data-support-thread-del]");
+  var md=e.target.closest("[data-support-msg-del]");
+  if(!td&&!md)return;
+  e.stopPropagation();e.preventDefault();
+  var req=td?api("/api/admin/tickets/delete-thread","POST",{uid:td.dataset.supportThreadDel},true)
+            :api("/api/admin/tickets/delete","POST",{id:parseInt(md.dataset.supportMsgDel,10)},true);
+  req.then(function(){
+    toast(td?"✕ Is ID ka message box hata diya":"✕ Message hata diya");
+    return window.__pgaAdminSync();
+  }).catch(function(er){toast("⚠️ Delete nahi hua: "+er.message)});
+},true);
+document.addEventListener("click",function(e){
   var btn=e.target&&e.target.closest?e.target.closest("[data-support-send]"):null;
   if(!btn||!adminUnlocked)return;
   e.stopPropagation();e.preventDefault();
@@ -12941,7 +12987,9 @@ document.addEventListener("click",function(e){
 },true);
 window.renderAdminSupport=function(){
   var box=$("#adSupport");if(!box||!adminUnlocked)return;
-  var tickets=window.__serverTickets||[];
+  var tickets=(window.__serverTickets||[]).filter(function(t){
+    var at=Math.max(t.createdAt||0,t.repliedAt||0);
+    return !at||at>Date.now()-7*86400000;}); /* 7 din purana khud clear */
   var byUid={};
   tickets.forEach(function(t){
     var k=String(t.uid||"");if(!k)return;
@@ -12958,7 +13006,8 @@ window.renderAdminSupport=function(){
   }
   box.innerHTML=list.map(function(th){
     var msgs=th.items.slice().reverse().map(function(t){
-      var out="";
+      var out='<button type="button" title="Ye message hatao" data-support-msg-del="'+t.id+'" '+
+        'style="float:right;background:none;border:0;color:#ff2d55;font-size:16px;font-weight:900;cursor:pointer;padding:0 2px">✕</button>';
       if(t.message&&t.message!=="Admin message")
         out+='<div class="support-msg user"><b style="color:#b45309">'+esc(th.ign||"Player")+'</b> · '+esc(t.createdAt?fmtTime(t.createdAt):"")+'\n'+esc(t.message)+'</div>';
       if(t.proof&&/^data:image\//.test(t.proof))
@@ -12974,8 +13023,10 @@ window.renderAdminSupport=function(){
       return out;
     }).join("");
     return '<div class="support-thread">'+
+      '<button type="button" title="Is ID ka pura message box hatao" data-support-thread-del="'+esc(th.uid)+'" '+
+      'style="float:right;background:#3b0714;color:#ff8296;border:1.5px solid #ff2d55;border-radius:10px;width:38px;height:38px;font-size:18px;font-weight:900;cursor:pointer">✕</button>'+
       '<b style="font-size:17px">👤 '+esc(th.ign||"Player")+'</b>'+
-      '<div style="color:var(--muted);font-weight:800;font-size:14px;margin-top:3px">UID '+esc(th.uid)+'</div>'+
+      '<div style="color:var(--muted);font-weight:800;font-size:14px;margin-top:3px">UID '+esc(th.uid)+' · '+th.items.length+' message · 7 din me khud clear</div>'+
       '<details class="admin-slot-details" open><summary>💬 MESSAGES + REPLY</summary>'+
       '<div class="support-msgs">'+msgs+'</div>'+
       '<div class="field"><label>Reply to UID '+esc(th.uid)+'</label>'+
@@ -13135,7 +13186,13 @@ function injectChat(t){var c=document.querySelector('#chatPanel .chat-body,#chat
 /* instant ban/badge/PGAID via /api/me 1s */
 var lastMe='';
 function pollMe(){if(!tok()||document.hidden)return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag].join('|');if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
- if(a.status!=='active'||a.ban){if(!document.getElementById('pgaBan')){var d=slide('🚫 Account '+(a.ban&&a.ban.type==='freeze'?'Frozen':'Banned'),'<div class="pga-card"><div class="pga-uid">PGAID '+esc(a.pgaid)+' · UID '+esc(a.uid)+' · '+esc(a.ign||a.name)+'</div><p class="pga-red">'+esc(a.ban?a.ban.reason:'')+'</p><p>Login page Admin Support se PGAID/UID bhej kar baat karo.</p></div>');d.id='pgaBan'}}}).catch(function(){})}
+ if(a.status!=='active'||a.ban){var bk2=String(a.uid)+'|'+(a.ban?a.ban.type:'')+'|'+(a.ban?a.ban.until||a.ban.banUntil||'':'')+'|'+(a.ban?a.ban.reason||'':'');
+  if(window.__banPopupKey!==bk2){window.__banPopupKey=bk2;
+   var bu={uid:a.uid,pgaid:a.pgaid,ign:a.ign||a.name,name:a.name,
+     ban:a.ban||{type:a.status==='freeze'?'freeze':'perm',reason:'Account band hai — admin se baat karo.'}};
+   if(bu.ban&&!bu.ban.until&&bu.ban.banUntil)bu.ban.until=new Date(bu.ban.banUntil).getTime();
+   if(window.showBanScreen)showBanScreen(bu);}}
+ else window.__banPopupKey=null;}).catch(function(){})}
 /* AI typing + admin join/disconnect all languages */
 var joinRe=/(admin.*(join|connect|bulao|jodo|chahiye)|join.*admin|एडमिन|ایڈمن|அட்மின்|అడ్మిన్|অ্যাডমিন|ਐਡਮਿਨ|એડમિન|ಅಡ್ಮಿನ್|അഡ്മിൻ|ଆଡମିନ|অসমীয়া)/i;
 var discRe=/(admin.*(disconnect|leave|band|hatao)|disconnect.*admin)/i;
@@ -13180,13 +13237,15 @@ function renderChatList(q){var searching=!!String(q||'').trim();q=String(q||'').
 window.__pgaDismissChat=function(uid){var m=chatMarks();m.dismissed=m.dismissed||{};m.dismissed[String(uid)]=Date.now();saveChatMarks(m);
  var inp=document.getElementById('pgaChatSearch');if(inp)inp.value='';renderChatList('');toast('✕ Chat list se hataya — search karke wapas la sakte ho')};
 window.__pgaOpenThread=function(uid){presenceOn(uid);var a=(window.__pgaAcc||[]).find(function(x){return String(x.uid)===String(uid)})||{};var ts=(window.__pgaTickets||[]).filter(function(t){return String(t.uid)===String(uid)}).reverse();
- var html='<div class="pga-uid">'+esc(a.pgaid||'')+' · UID '+esc(uid)+' · '+esc(a.ign||a.name||'')+'</div><div id="pgaThread">'+ts.map(function(t){var out='';if(t.message&&t.message!=='Admin message')out+='<div class="pga-bubble player" data-tid="'+t.id+'"><span class="pga-who">'+esc(a.ign||a.name||'Player')+'</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.message)+'</span>'+(t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof">':t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'"></video>':t.proof?'<div>📎 proof</div>':'')+'<span class="pga-when">'+esc(t.createdAt?new Date(t.createdAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+' <button type="button" title="Delete" onclick="window.__pgaDelTicket('+t.id+')" style="background:none;border:0;color:#c0392b;font-weight:900;cursor:pointer">✕</button></span></div>';if(t.adminReply)out+='<div class="pga-bubble adminb pga-mine" data-tid="'+t.id+'"><span class="pga-who">👑 Admin</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.adminReply)+'</span>'+(t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo">':t.replyProof&&/^data:video\//.test(t.replyProof)?'<video controls playsinline src="'+t.replyProof+'"></video>':'')+'<span class="pga-when">'+esc(t.repliedAt?new Date(t.repliedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+'</span></div>';return out}).join('')+'</div><div id="pgaQuote"></div><input class="pga-in" id="pgaReply" placeholder="Type a message…"><input type="file" accept="image/*,video/*" id="pgaReplyFile" class="pga-in"><button class="pga-btn" id="pgaSend">➤ Send</button>';
+ var html='<div class="pga-uid">'+esc(a.pgaid||'')+' · UID '+esc(uid)+' · '+esc(a.ign||a.name||'')+
+  ' <button type="button" title="Is ID ke saare message hatao" onclick="window.__pgaDelThread(\''+uid+'\')" style="float:right;background:#3b0714;color:#ff8296;border:1.5px solid #ff2d55;border-radius:10px;padding:6px 12px;font-weight:900;cursor:pointer">✕ Delete Chat</button></div><div id="pgaThread">'+ts.map(function(t){var out='';if(t.message&&t.message!=='Admin message')out+='<div class="pga-bubble player" data-tid="'+t.id+'"><span class="pga-who">'+esc(a.ign||a.name||'Player')+'</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.message)+'</span>'+(t.proof&&/^data:image\//.test(t.proof)?'<img src="'+t.proof+'" alt="Player proof">':t.proof&&/^data:video\//.test(t.proof)?'<video controls playsinline src="'+t.proof+'"></video>':t.proof?'<div>📎 proof</div>':'')+'<span class="pga-when">'+esc(t.createdAt?new Date(t.createdAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+' <button type="button" title="Delete" onclick="window.__pgaDelTicket('+t.id+')" style="background:none;border:0;color:#c0392b;font-weight:900;cursor:pointer">✕</button></span></div>';if(t.adminReply)out+='<div class="pga-bubble adminb pga-mine" data-tid="'+t.id+'"><span class="pga-who">👑 Admin</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.adminReply)+'</span>'+(t.replyProof&&/^data:image\//.test(t.replyProof)?'<img src="'+t.replyProof+'" alt="Admin photo">':t.replyProof&&/^data:video\//.test(t.replyProof)?'<video controls playsinline src="'+t.replyProof+'"></video>':'')+'<span class="pga-when">'+esc(t.repliedAt?new Date(t.repliedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')+'</span></div>';return out}).join('')+'</div><div id="pgaQuote"></div><input class="pga-in" id="pgaReply" placeholder="Type a message…"><input type="file" accept="image/*,video/*" id="pgaReplyFile" class="pga-in"><button class="pga-btn" id="pgaSend">➤ Send</button>';
  slide('👑 Admin',html);window.__pgaThreadUid=String(uid);window.__pgaThreadName=a.ign||a.name||'';
  document.querySelectorAll('#pgaThread .pga-bubble').forEach(function(el){var x=0;el.addEventListener('touchstart',function(e){x=e.touches[0].clientX},{passive:true});el.addEventListener('touchend',function(e){if(e.changedTouches[0].clientX-x>60){document.getElementById('pgaQuote').innerHTML='<div class="pga-card">↩ Replying: '+esc(el.textContent.slice(0,120))+'</div>';document.getElementById('pgaReply').focus()}})});
  document.getElementById('pgaSend').onclick=function(){var msg=document.getElementById('pgaReply').value.trim();var f=document.getElementById('pgaReplyFile').files[0];
   function send(proof){var q=window.__pgaQuote||{};var th=document.getElementById('pgaThread');if(th&&(msg||proof)){var d=document.createElement('div');d.className='pga-bubble adminb pga-mine';d.innerHTML='<span class="pga-who">👑 Admin</span>'+(q.text?'<div class="pga-quotebox">↩ <b>'+esc(q.who||'')+'</b><br>'+esc(q.text)+'</div>':'')+'<span class="pga-msg">'+esc(msg)+'</span><span class="pga-when">➤ sending…</span>';th.appendChild(d);d.scrollIntoView({block:'end'})}document.getElementById('pgaReply').value='';if(window.__pgaClearQuote)window.__pgaClearQuote();api('/api/admin/message',{admin:true,method:'POST',body:JSON.stringify({uid:uid,message:msg,proofData:proof||'',quote:q.text||'',quoteWho:q.who||''})}).then(function(){toast('✅ Sent — player bell + chat me gaya');if(window.__pgaRefreshThread)window.__pgaRefreshThread(true)}).catch(function(e){toast(e.message)})}
   if(f){var r=new FileReader();r.onload=function(){send(r.result)};r.readAsDataURL(f)}else send('')}};
 window.__pgaDelTicket=function(id){api('/api/admin/tickets/delete',{admin:true,method:'POST',body:JSON.stringify({id:id})}).then(function(){toast('✅ Deleted');openChats()}).catch(function(e){toast(e.message)})};
+window.__pgaDelThread=function(uid){api('/api/admin/tickets/delete-thread',{admin:true,method:'POST',body:JSON.stringify({uid:String(uid)})}).then(function(){toast('✕ Is ID ke saare message hata diye');presenceOff();openChats()}).catch(function(e){toast(e.message)})};
 pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollMe();pollPresence()},2000);
 })();
 </script>

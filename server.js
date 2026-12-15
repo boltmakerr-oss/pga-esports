@@ -735,6 +735,8 @@ const server=http.createServer(async(req,res)=>{
      db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(message,now(),acc.id,'admin','PGA ESPORTS');db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('👑 Admin message sent to '+acc.name+' (UID '+acc.uid+'): '+message.slice(0,100),now());
      return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid:String(acc.uid),ign:acc.name,adminReply:message,replyProof});}
    if(p==='/api/admin/tickets'){
+     try{const cut7=new Date(Date.now()-7*86400000).toISOString();
+       db.prepare('DELETE FROM tickets WHERE COALESCE(replied_at,created)<?').run(cut7);}catch(e){}
      const rows=db.prepare('SELECT t.*,a.uid acc_uid,a.name acc_name FROM tickets t LEFT JOIN accounts a ON a.id=t.account_id ORDER BY t.id DESC LIMIT 300').all();
      return send(res,200,{tickets:rows.map(t=>({id:t.id,accountId:t.account_id,uid:t.uid||t.acc_uid||'',ign:t.ign||t.acc_name||'',message:t.msg,msg:t.msg,proof:t.proof||'',status:t.status,created:t.created,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',replyProof:t.reply_proof||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||'',quote:t.quote_text||'',quoteWho:t.quote_who||''})),
        resets:db.prepare('SELECT * FROM reset_requests ORDER BY id DESC').all()});}
@@ -772,6 +774,7 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/badge'&&req.method==='POST'){const a=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(!a)return send(res,404,{error:'Account not found'});const on=(b.approve!==undefined?!!b.approve:(b.give!==undefined?!!b.give:!!b.on));db.prepare('UPDATE accounts SET badge=?,blue_tick=?,badge_status=? WHERE id=?').run(on?1:0,on?1:0,on?'approved':(b.reject?'rejected':'removed'),a.id);playerNotif(a.id,on?('Congratulations '+(a.name||'Warrior')+'! The admin watched your gameplay and gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings. '+(a.pgaid||'')):('Warrior, the admin has removed your PGA Badge. '+(a.pgaid||'')),'bot');return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
    if(p==='/api/admin/booking/delete'&&req.method==='POST'){const bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND slot=?').get(b.matchId,parseInt(b.slot));const r=db.prepare('DELETE FROM bookings WHERE match_id=? AND slot=?').run(b.matchId,parseInt(b.slot));if(r.changes&&bk)db.prepare('UPDATE accounts SET xp=MAX(0,xp-50),matches=MAX(0,matches-1) WHERE id=?').run(bk.captain_id);return send(res,200,{ok:true,removed:r.changes})}
    if(p==='/api/admin/tickets/delete'&&req.method==='POST'){db.prepare('DELETE FROM tickets WHERE id=?').run(b.id);return send(res,200,{ok:true})}
+   if(p==='/api/admin/tickets/delete-thread'&&req.method==='POST'){const uid=String(b.uid||'').replace(/\D/g,'');if(!uid)return send(res,400,{error:'UID chahiye'});const r=db.prepare('DELETE FROM tickets WHERE uid=?').run(uid);return send(res,200,{ok:true,uid,removed:r.changes})}
    if(p==='/api/admin/factory-reset'&&req.method==='POST'){
      if(!adm.main)return send(res,403,{error:'Only the owner admin can factory reset'});
      if(b.confirm!=='RESET')return send(res,400,{error:'Type RESET to confirm'});
@@ -840,8 +843,10 @@ const server=http.createServer(async(req,res)=>{
 });
 server.keepAliveTimeout=65000;server.headersTimeout=66000;server.requestTimeout=120000;
 /* ghante me ek baar: 7 din purani notification + rate-limit map saaf (poll par nahi) */
-setInterval(()=>{try{db.prepare("DELETE FROM notifications WHERE created<? AND (account_id IS NOT NULL OR kind IN ('admin','winner','client','broadcast','bot'))")
-  .run(new Date(Date.now()-7*86400000).toISOString())}catch(e){}
+setInterval(()=>{try{const cut7=new Date(Date.now()-7*86400000).toISOString();
+  db.prepare("DELETE FROM notifications WHERE created<?").run(cut7);
+  db.prepare("DELETE FROM tickets WHERE COALESCE(replied_at,created)<?").run(cut7);
+  db.prepare("DELETE FROM reset_requests WHERE created<?").run(cut7);}catch(e){}
  const t=Date.now();for(const[k,v]of attempts)if(!v.some(x=>t-x<600000))attempts.delete(k);
 },3600000).unref();
 initDb().catch(e=>console.error('initDb',e)).finally(()=>{
