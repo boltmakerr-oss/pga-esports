@@ -4458,6 +4458,10 @@ $("#saveProfileBtn").addEventListener("click",function(){
   $("#accOk").style.color="";$("#accOk").textContent="Profile saved! Next edit after 7 days.";
 });
 function checkPlayed(){
+  /* XP/TOTAL MATCH v0.65: website par server hi sach hai — booking +50 XP ek baar,
+     Total Match + played XP Live End ke baad server ek hi baar jodta hai.
+     Local +1/+100 karne se sync par 1-2 flicker aur notification repeat hota tha. */
+  try{if(localStorage.getItem("pga_api_token"))return}catch(_){}
   var u=me();if(!u)return;
   matches.forEach(function(m){
     var mine=myBooking(m);
