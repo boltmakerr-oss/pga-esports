@@ -1107,6 +1107,69 @@ if(p==='/api/admin/ranking-official'&&req.method==='POST'){
  res.end(buf);
  }catch(e){console.error(e);send(res,500,{error:'Server error'})}
 });
+
+/* v0.62 SERVER AWAAZ RELAY (WebSocket): free TURN relay phone network par jud
+   nahi raha tha, call Connecting/relay try par atka, awaaz nahi. Answer ke
+   baad dono phone yahan judte hain, mic PCM binary frame dusri taraf forward
+   hota hai. Sirf usi call ke caller/callee, token check ke saath. */
+server.on('upgrade',(req,socket)=>{
+ try{
+  const u=new URL(req.url,'http://x');
+  if(u.pathname!=='/api/call/audio'){socket.destroy();return}
+  const token=u.searchParams.get('token')||'',callId=u.searchParams.get('callId')||'';
+  const fake={headers:{authorization:'Bearer '+token}};
+  const adm=adminAuth(fake),acc=adm?null:auth(fake);
+  const calls=global.__pgaCalls||new Map(),c=calls.get(callId);
+  if((!adm&&!acc)||!c||c.state!=='connected'){socket.destroy();return}
+  const meKey=adm?('admin:'+adm.id):('uid:'+acc.uid);
+  const side=c.callerKey===meKey?'caller':(c.calleeKey===meKey?'callee':null);
+  if(!side){socket.destroy();return}
+  const key=req.headers['sec-websocket-key'];
+  if(!key){socket.destroy();return}
+  const accept=crypto.createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');
+  socket.setNoDelay(true);
+  global.__pgaCallAudio=global.__pgaCallAudio||new Map();
+  let room=global.__pgaCallAudio.get(callId);
+  if(!room){room={};global.__pgaCallAudio.set(callId,room)}
+  if(room[side]&&room[side]!==socket)try{room[side].destroy()}catch(e){}
+  room[side]=socket;
+  const sendFrame=(sock,opcode,payload)=>{
+   if(!sock||sock.destroyed)return;
+   const len=payload.length;let head;
+   if(len<126){head=Buffer.alloc(2);head[1]=len}
+   else if(len<65536){head=Buffer.alloc(4);head[1]=126;head.writeUInt16BE(len,2)}
+   else{head=Buffer.alloc(10);head[1]=127;head.writeBigUInt64BE(BigInt(len),2)}
+   head[0]=0x80|opcode;
+   try{sock.write(Buffer.concat([head,payload]))}catch(e){}};
+  const other=()=>room[side==='caller'?'callee':'caller'];
+  if(room.caller&&room.callee){sendFrame(room.caller,1,Buffer.from('{"type":"peer"}'));sendFrame(room.callee,1,Buffer.from('{"type":"peer"}'))}
+  let buf=Buffer.alloc(0),frag=[];
+  socket.on('data',chunk=>{
+   buf=Buffer.concat([buf,chunk]);
+   while(buf.length>=2){
+    const fin=!!(buf[0]&0x80),op=buf[0]&0x0f,masked=!!(buf[1]&0x80);
+    let len=buf[1]&0x7f,off=2;
+    if(len===126){if(buf.length<4)return;len=buf.readUInt16BE(2);off=4}
+    else if(len===127){if(buf.length<10)return;len=Number(buf.readBigUInt64BE(2));off=10}
+    if(len>65536){socket.destroy();return}
+    const maskOff=off;if(masked)off+=4;
+    if(buf.length<off+len)return;
+    let payload=Buffer.from(buf.subarray(off,off+len));
+    if(masked)for(let i=0;i<payload.length;i++)payload[i]^=buf[maskOff+(i%4)];
+    buf=buf.subarray(off+len);
+    if(op===8){try{socket.end()}catch(e){}return}
+    if(op===9){sendFrame(socket,10,payload);continue}
+    if(op===2||op===0){frag.push(payload);
+     if(fin){const full=Buffer.concat(frag);frag=[];
+      if(full.length&&full.length<=65536)sendFrame(other(),2,full)}}
+   }});
+  const bye=()=>{if(room[side]===socket){delete room[side];
+    sendFrame(other(),1,Buffer.from('{"type":"peer-left"}'));
+    if(!room.caller&&!room.callee)global.__pgaCallAudio.delete(callId)}};
+  socket.on('close',bye);socket.on('error',bye);
+ }catch(e){try{socket.destroy()}catch(_){}}
+});
 server.keepAliveTimeout=65000;server.headersTimeout=66000;server.requestTimeout=120000;
 /* ghante me ek baar: 7 din purani notification + rate-limit map saaf (poll par nahi) */
 setInterval(()=>{try{const cut7=new Date(Date.now()-7*86400000).toISOString();

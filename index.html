@@ -15721,7 +15721,13 @@ document.addEventListener('click',function(e){if(!e.target.closest)return;
 </script>
 
 <script id="pga-uid-call">
-/* ===== UID VOICE CALL v0.61 — CONNECT nahi ho raha DETAIL fix: v0.59 ka static
+/* ===== UID VOICE CALL v0.62 — AWAAZ CONNECTED nahi / relay try atka fix:
+   free TURN relay phone network par jud hi nahi raha tha (relay try 3 par bhi
+   Connecting), isliye awaaz ab apne hi server se relay hoti hai (WebSocket PCM
+   16kHz) jaise hi call answer hota hai — signaling pehle se chal raha tha, usi
+   par dono taraf awaaz pakki. WebRTC direct jud jaye to relay band, direct
+   awaaz chalegi. Sirf call code badla, pichhla kuch nahi chheda.
+   v0.61 — CONNECT nahi ho raha DETAIL fix: v0.59 ka static
    openrelayproject credential band ho chuka tha, relay kabhi judta hi nahi tha.
    Ab server /api/call/ice-servers se fresh time-limited static-auth TURN credential
    aata hai (staticauth.openrelay.metered.ca 80/443 UDP+TCP+TLS), dusri retry par
@@ -15756,6 +15762,7 @@ function api(p,body,tokenOverride){var h={'Content-Type':'application/json'};
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
 var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={},localIceQueue=[],remoteIceQueue=[],privacyMuted=false,callConnected=false,peerBadge=false; /* v0.47 pickup ke baad ring ti-ti band */
+var relayWs=null,relayCtx=null,relaySrc=null,relayProc=null,relayPlayAt=0,relayPeer=false,relayRetry=0; /* v0.62 server awaaz relay */
 var seenIce={},restartCount=0,restartTimer=null,connectWatch=null,everConnected=false,restartBusy=false,lastRestartOffer='',lastRestartAnswer='',answerSeen=false; /* v0.59 */
 /* v0.50 PGA BADGE CALL GATE: call symbol sirf badge wale client ko dikhega.
    Bina badge = sirf chat. Badge milte hi symbol apne aap show (400ms check). */
@@ -15833,7 +15840,7 @@ function ensureRemoteAudio(){var a=document.getElementById('pgaCallAudio');
  return a}
 function closeOverlay(){var d=document.getElementById('pgaCallWrap');if(d)d.remove()}
 function setState(t){var e=document.getElementById('pgaCallState');if(e)e.textContent=t}
-function cleanup(){ringStop();if(ringTimer)clearTimeout(ringTimer);if(callTimer)clearInterval(callTimer);
+function cleanup(){stopRelay();ringStop();if(ringTimer)clearTimeout(ringTimer);if(callTimer)clearInterval(callTimer);
  if(restartTimer)clearTimeout(restartTimer);if(connectWatch)clearTimeout(connectWatch);restartTimer=connectWatch=null;
  seenIce={};restartCount=0;everConnected=false;restartBusy=false;lastRestartOffer='';lastRestartAnswer='';answerSeen=false;pendingOffer=null;
  ringTimer=callTimer=null;sec=0;muted=false;privacyMuted=false;callConnected=false;peerBadge=false;localIceQueue=[];remoteIceQueue=[];
@@ -15849,7 +15856,51 @@ function queueRemoteIce(cand){if(!cand||!cand.candidate)return;var k=iceKey(cand
  if(pc&&pc.remoteDescription)addRemoteIce(cand);else remoteIceQueue.push(cand)}
 function flushRemoteIce(){if(!pc||!pc.remoteDescription||!remoteIceQueue.length)return;var q=remoteIceQueue.splice(0);
  q.forEach(function(cand){addRemoteIce(cand)})}
-function markConnected(){if(!pc)return;var first=!everConnected;everConnected=true;callConnected=true;
+
+/* v0.62 SERVER AWAAZ RELAY: free TURN relay jud nahi raha tha, call Connecting/
+   relay try par atka rehta tha, awaaz aati hi nahi thi. Answer hote hi dono
+   phone apne server se WebSocket jodte hain, mic ki awaaz PCM 16kHz me server
+   se dusri taraf jaati hai — network/CGNAT jo bhi ho, awaaz pakki. WebRTC
+   direct jud jaye to relay band ho jata hai, direct awaaz chalti hai. */
+function stopRelay(){relayPeer=false;relayRetry=0;relayPlayAt=0;
+ if(relayWs){try{relayWs.onclose=null;relayWs.close()}catch(e){}relayWs=null}
+ if(relayProc){try{relayProc.onaudioprocess=null;relayProc.disconnect()}catch(e){}relayProc=null}
+ if(relaySrc){try{relaySrc.disconnect()}catch(e){}relaySrc=null}
+ if(relayCtx){try{relayCtx.close()}catch(e){}relayCtx=null}}
+function startRelay(){if(relayWs||!callId||!localStream||!window.WebSocket)return;
+ var id=callId,tkn=callToken;
+ var ws;try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/call/audio?callId='+encodeURIComponent(id)+'&token='+encodeURIComponent(tkn))}catch(e){return}
+ relayWs=ws;ws.binaryType='arraybuffer';
+ ws.onopen=function(){try{
+  relayCtx=relayCtx||new(window.AudioContext||window.webkitAudioContext)();
+  if(relayCtx.resume)relayCtx.resume();
+  relaySrc=relayCtx.createMediaStreamSource(localStream);
+  relayProc=relayCtx.createScriptProcessor(2048,1,1);
+  var gain=relayCtx.createGain();gain.gain.value=0;
+  relayProc.onaudioprocess=function(ev){if(!relayWs||relayWs.readyState!==1||muted||privacyMuted)return;
+   var inp=ev.inputBuffer.getChannelData(0),ratio=relayCtx.sampleRate/16000;
+   var n=Math.floor(inp.length/ratio),out=new Int16Array(n);
+   for(var i=0;i<n;i++){var v=inp[Math.floor(i*ratio)];v=Math.max(-1,Math.min(1,v));out[i]=v<0?v*32768:v*32767}
+   try{relayWs.send(out.buffer)}catch(e){}};
+  relaySrc.connect(relayProc);relayProc.connect(gain);gain.connect(relayCtx.destination);
+ }catch(e){}};
+ ws.onmessage=function(ev){
+  if(typeof ev.data==='string'){try{var j=JSON.parse(ev.data);
+   if(j.type==='peer'){relayPeer=true;relayRetry=0;markConnected(true)}}catch(e){}return}
+  if(privacyMuted||!relayCtx)return;
+  try{var pcm=new Int16Array(ev.data);if(!pcm.length)return;
+   var buf=relayCtx.createBuffer(1,pcm.length,16000),ch=buf.getChannelData(0);
+   for(var i=0;i<pcm.length;i++)ch[i]=pcm[i]/32768;
+   var src=relayCtx.createBufferSource();src.buffer=buf;src.connect(relayCtx.destination);
+   var nowT=relayCtx.currentTime;
+   if(relayPlayAt<nowT+0.03||relayPlayAt>nowT+0.6)relayPlayAt=nowT+0.05;
+   src.start(relayPlayAt);relayPlayAt+=buf.duration;
+  }catch(e){}};
+ ws.onclose=function(){if(relayWs===ws)relayWs=null;relayPeer=false;
+  if(callId&&callId===id&&relayRetry<20){relayRetry++;setTimeout(function(){if(callId===id)startRelay()},1000)}};
+ ws.onerror=function(){try{ws.close()}catch(e){}};
+}
+function markConnected(fromRelay){if(!pc&&!fromRelay)return;if(!fromRelay&&relayWs)stopRelay(); /* direct jud gaya, relay band */var first=!everConnected;everConnected=true;callConnected=true;
  if(!document.hidden)privacyMuted=false; /* mic permission dialog ke blur se awaaz band reh gayi thi */
  if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted});
  if(remoteStream)remoteStream.getTracks().forEach(function(t){t.enabled=!privacyMuted});
@@ -15860,7 +15911,7 @@ function markConnected(){if(!pc)return;var first=!everConnected;everConnected=tr
  setState('🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
  if(callTimer)clearInterval(callTimer);
  callTimer=setInterval(function(){sec++;setState('🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))},1000)}
-function iceRestart(){if(!pc||!callId||role!=='caller'||restartBusy)return;
+function iceRestart(){if(relayPeer)return; /* awaaz relay se chal rahi hai, restart nahi */if(!pc||!callId||role!=='caller'||restartBusy)return;
  if(restartCount>=3){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
  restartCount++;restartBusy=true;callConnected=false;setState('🔗 Connect ho raha hai… relay try '+restartCount);
  /* v0.61 dusri retry par RELAY-ONLY force: direct path atka hai to sirf TURN relay
@@ -15872,7 +15923,7 @@ function iceRestart(){if(!pc||!callId||role!=='caller'||restartBusy)return;
  .then(function(){restartBusy=false;startConnectWatch()})
  .catch(function(){restartBusy=false;startConnectWatch()})}
 function startConnectWatch(){if(connectWatch)clearTimeout(connectWatch);
- connectWatch=setTimeout(function(){connectWatch=null;if(!callId||!pc)return;
+ connectWatch=setTimeout(function(){connectWatch=null;if(relayPeer){markConnected(true);return}if(!callId||!pc)return;
   if(pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed'||pc.connectionState==='connected'){markConnected();return}
   if(role==='caller')iceRestart();
   else{restartCount++;if(restartCount>=5){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
@@ -15937,7 +15988,7 @@ function acceptCall(){if(!pendingOffer)return;ringStop();callConnected=false;rol
  .then(function(){return pc.setRemoteDescription({type:'offer',sdp:po.offer})})
  .then(function(){flushRemoteIce();return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)})
  .then(function(){return api('/api/call/answer',{callId:callId,sdp:freshSdp(pc.localDescription.sdp)})})
- .then(function(){pendingOffer=null;setState('🔗 Connect ho raha hai…');startConnectWatch()})
+ .then(function(){pendingOffer=null;setState('🔗 Connect ho raha hai…');startRelay();startConnectWatch()})
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));
   api('/api/call/end',{callId:callId,action:'reject'}).catch(function(){});cleanup()})}
 function endedShow(msg){ringStop();if(ringTimer)clearTimeout(ringTimer);restoreMusicAfterCall();setState(msg);toast(msg);
@@ -15985,7 +16036,7 @@ function pollOne(tkn){if(!tkn)return;
       :(byAdmin?(c.endAction==='reject'?'📵 Admin declined the call':'📵 Admin ended the call'):'📵 Call ended'));
      return}
    if(role==='caller'&&c.answer&&pc&&!answerSeen){answerSeen=true;
-    pc.setRemoteDescription({type:'answer',sdp:c.answer}).then(function(){flushRemoteIce();ensureRemoteAudio();startConnectWatch()}).catch(function(){answerSeen=false})}
+    pc.setRemoteDescription({type:'answer',sdp:c.answer}).then(function(){flushRemoteIce();ensureRemoteAudio();startRelay();startConnectWatch()}).catch(function(){answerSeen=false})}
    if(role==='callee'&&c.restartOffer&&c.restartOffer!==lastRestartOffer&&pc&&!restartBusy){
     lastRestartOffer=c.restartOffer;restartBusy=true;setState('🔗 Connect ho raha hai… network relay try ho raha hai');
     pc.setRemoteDescription({type:'offer',sdp:c.restartOffer}).then(function(){flushRemoteIce();return pc.createAnswer()})
