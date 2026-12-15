@@ -8424,6 +8424,9 @@ window.handleChat=function(v){
       addMsg("⚠️ Write your Free Fire UID in numbers (e.g. 1234567890). Write 'cancel' to cancel.","bot");
       return;
     }
+    if(window.__secondAdminPending){window.__secondAdminPending=false;supportFlow=null;
+      addSupportMessage(d2,"user","👑 DUSRA ADMIN CONNECT REQUEST (guest UID "+d2+")");
+      addMsg("✅ Dusre admin ko message kar diya hai — uske reply ka wait karo, reply 🔔 notification aur 🦅 PGA Chats me show hoga.","bot");return}
     supportFlow={step:"message",uid:d2};
     window.__supportGuestUid=d2;
     var gu=userByUid(d2);
@@ -8435,6 +8438,23 @@ window.handleChat=function(v){
     supportFlow=null;
     addSupportMessage(uid,"user",raw);
     addMsg("✅ Your message has reached the admin board with UID "+uid+".\nℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga — AI chat ke neeche wala 🦅 PGA Chats button khol kar dekho, AI chat me admin ka message nahi aayega.\nTo send proof, use the 📎 SEND PROOF PHOTO / VIDEO button now.","bot");
+    return;
+  }
+  /* DUSRA ADMIN CONNECT (Abdullah 2026-12-15): client bole to dusre admin ko
+     request jaye, jawab usi language me (English/Hinglish/Hindi/Urdu) */
+  if(/(dusra|dusre|doosra|another|second|other|alag|aur ek|koi aur|new admin|naya admin|दूसरा|दूसरे|اور|دوسرا|دوسرے).{0,30}(admin|एडमिन|ایڈمن)|(admin|एडमिन|ایڈمن).{0,30}(dusra|dusre|doosra|another|second|other|alag|दूसरा|दूसरे|دوسرا|دوسرے)/.test(q)||/connect me to (another|second|other)/.test(q)){
+    var u2=me();
+    var lang2=/[\u0600-\u06FF]/.test(raw)?"ur":/[\u0900-\u097F]/.test(raw)?"hi":
+      /\b(karo|kar do|chahiye|mujhe|mera|bhai|dusra|dusre|se|ko|hai|nahi|batao|connect karo)\b/.test(q)?"hing":"en";
+    var R2={
+      en:"✅ Okay warrior, I'm connecting you to another admin. We have 4 admins on PGA ESPORTS, so your request has gone to the other admins too. Please wait for their message — when an admin replies, it will show in your 🔔 notification and in 🦅 PGA Chats. I've sent your message to the other admin, they will reply here.",
+      hing:"✅ Theek hai bhai, main tumhe dusre admin se connect kar raha hu. PGA ESPORTS par 4 admin hain, tumhari request dusre admin ke paas bhi chali gayi hai. Uske message ka wait karo — admin message karega to 🔔 notification me bhi show hoga aur 🦅 PGA Chats me bhi aa jayega. Maine dusre admin ko message kar diya hai, wo reply karega.",
+      hi:"✅ ठीक है भाई, मैं तुम्हें दूसरे एडमिन से कनेक्ट कर रहा हूँ। PGA ESPORTS पर 4 एडमिन हैं, तुम्हारी रिक्वेस्ट दूसरे एडमिन के पास भी चली गई है। उसके मैसेज का इंतज़ार करो — एडमिन मैसेज करेगा तो 🔔 नोटिफिकेशन में भी शो होगा और 🦅 PGA Chats में भी आ जाएगा। मैंने दूसरे एडमिन को मैसेज कर दिया है, वो रिप्लाई करेगा।",
+      ur:"✅ ٹھیک ہے بھائی، میں آپ کو دوسرے ایڈمن سے کنیکٹ کر رہا ہوں۔ PGA ESPORTS پر 4 ایڈمن ہیں، آپ کی درخواست دوسرے ایڈمن کے پاس بھی چلی گئی ہے۔ اس کے پیغام کا انتظار کریں — ایڈمن پیغام کرے گا تو 🔔 نوٹیفکیشن میں بھی نظر آئے گا اور 🦅 PGA Chats میں بھی آ جائے گا۔ میں نے دوسرے ایڈمن کو پیغام کر دیا ہے، وہ جواب دے گا۔"
+    };
+    if(u2){addSupportMessage(String(u2.uid),"user","👑 DUSRA ADMIN CONNECT REQUEST: "+raw);}
+    else{supportFlow={step:"uid",uid:null};window.__secondAdminPending=true;}
+    addMsg(R2[lang2]+(u2?"":"\n"+(lang2==="en"?"First write your Free Fire UID so the other admin can reply to your ID.":lang2==="hi"?"पहले अपना Free Fire UID लिखो ताकि दूसरा एडमिन तुम्हारी ID पर रिप्लाई कर सके।":lang2==="ur"?"پہلے اپنا Free Fire UID لکھیں تاکہ دوسرا ایڈمن آپ کی ID پر جواب دے سکے۔":"Pehle apna Free Fire UID likho taaki dusra admin tumhari ID par reply kar sake.")),"bot");
     return;
   }
   if(/talk to admin|admin se baat|admin support|customer support|support chahiye|admin ko message/.test(q)){
