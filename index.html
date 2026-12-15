@@ -14510,5 +14510,104 @@ document.addEventListener('click',function(e){
 renderRows();
 })();
 </script>
+
+<style id="admin-home-v20">
+/* ADMIN HOME v0.20: client home jaisa — upar hero stats, neeche chhote
+   logo-only boxes. Ek box khule to baki sab hide, content usi ke andar. */
+@media(min-width:900px){#adminModal .sheet{width:min(1280px,98vw)}}
+#adminHero{padding:13px 14px;margin-bottom:12px}
+#adminHero h3{font-size:18px}
+#adminHero .ah-sub{margin:2px 0 9px;font-size:12.5px}
+.ah-stats{grid-template-columns:repeat(4,1fr)!important;gap:7px}
+.ah-stat{padding:8px 4px}.ah-stat b{font-size:17px}.ah-stat span{font-size:9.5px}
+.admin-box-hint{display:none!important}
+#adminBoxes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:start}
+@media(min-width:900px){#adminBoxes{grid-template-columns:repeat(6,1fr);gap:12px}}
+.admin-section-box{aspect-ratio:1/1;border-radius:18px;overflow:hidden}
+.admin-section-box[data-section="matches"]{grid-column:auto}
+@media(min-width:900px){.admin-section-box[data-section="matches"]{grid-column:auto}}
+.admin-section-box[data-section="winner"]{--acc:#ffd84d;--accSoft:rgba(255,180,0,.32)}
+.admin-section-box[data-section="ranking"]{--acc:#00e5ff;--accSoft:rgba(0,190,255,.30)}
+.admin-section-box[data-section="badge"]{--acc:#ffc531;--accSoft:rgba(255,170,0,.34)}
+.admin-section-box[data-section="notify"]{--acc:#ff2d55;--accSoft:rgba(255,45,85,.30)}
+.admin-section-box>.admin-nav-btn{height:100%;min-height:0!important;padding:8px;
+ flex-direction:column;align-items:center;justify-content:center;gap:0}
+.admin-section-box>.admin-nav-btn svg{width:38px;height:38px;padding:8px;border-radius:13px}
+.admin-section-box:not(.open) .admin-tile-name,
+.admin-section-box:not(.open) .admin-tile-sub,
+.admin-section-box:not(.open) .admin-tile-open,
+.admin-section-box:not(.open) .admin-section-chev{display:none!important}
+.admin-section-box>.admin-nav-btn .anav-badge{top:6px;right:6px;min-width:22px;height:22px;font-size:12px}
+/* ek khula = baki hide + hero hide, pura screen sirf wahi box */
+#adminBoxes.has-open .admin-section-box:not(.open){display:none!important}
+#adminBody.has-open #adminHero{display:none!important}
+.admin-section-box.open{grid-column:1/-1;aspect-ratio:auto;overflow:visible}
+.admin-section-box.open>.admin-nav-btn{flex-direction:row;align-items:center;
+ min-height:62px!important;height:auto;padding:10px 14px;gap:12px;text-align:left}
+.admin-section-box.open>.admin-nav-btn svg{width:42px;height:42px}
+.admin-section-box.open .admin-tile-name{display:block;font-size:19px}
+.admin-section-box.open .admin-tile-sub{display:none!important}
+.admin-section-box.open .admin-tile-open{display:inline-flex;margin:0 0 0 auto}
+.admin-section-box.open .admin-section-chev{display:none!important}
+.admin-section-box.open>.admin-panel{padding:12px 10px 4px}
+</style>
+<script id="admin-home-v20-js">
+(function(){'use strict';
+/* showAdminPanel wrap: khula box = baki hide, sheet hamesha top se stable */
+var origShow=window.showAdminPanel;
+if(typeof origShow==='function'&&!origShow.__v20){
+ var wrapped=function(name){
+  origShow(name||'',true);
+  var boxes=document.getElementById('adminBoxes'),body=document.getElementById('adminBody');
+  if(boxes)boxes.classList.toggle('has-open',!!name);
+  if(body)body.classList.toggle('has-open',!!name);
+  var sheet=document.querySelector('#adminModal .sheet');
+  if(sheet)sheet.scrollTop=0;
+ };
+ wrapped.__v20=true;window.showAdminPanel=wrapped;
+}
+/* BAN SCROLL GLITCH FIX: sync poll par list dobara banti thi, khula ban
+   form band + page upar-neeche jump. Ab open form, bhari values, focus
+   aur scroll position — sab preserve. */
+var origRender=window.renderAdminPlayers;
+if(typeof origRender==='function'&&!origRender.__v20){
+ var wrappedRender=function(){
+  var box=document.getElementById('adPlayers');
+  var sheet=document.querySelector('#adminModal .sheet');
+  var keepScroll=sheet?sheet.scrollTop:0,openUids={},vals={},focusKey=null;
+  if(box){
+   box.querySelectorAll('details[open]').forEach(function(d){
+    var b=d.querySelector('[data-ban-ok]');if(b)openUids[b.getAttribute('data-ban-ok')]=1;});
+   box.querySelectorAll('[data-ban-type],[data-ban-days],[data-ban-reason],[data-warn-note]').forEach(function(el){
+    var k=el.getAttribute('data-ban-type')||el.getAttribute('data-ban-days')||
+          el.getAttribute('data-ban-reason')||el.getAttribute('data-warn-note');
+    var kind=el.hasAttribute('data-ban-type')?'t':el.hasAttribute('data-ban-days')?'d':
+             el.hasAttribute('data-ban-reason')?'r':'w';
+    vals[kind+':'+k]=el.value;});
+   var ae=document.activeElement;
+   if(ae&&box.contains(ae)){
+    ['data-ban-type','data-ban-days','data-ban-reason','data-warn-note'].forEach(function(a){
+     if(ae.hasAttribute&&ae.hasAttribute(a))focusKey='['+a+'="'+ae.getAttribute(a)+'"]';});}
+  }
+  origRender();
+  if(box){
+   box.querySelectorAll('details').forEach(function(d){
+    var b=d.querySelector('[data-ban-ok]');
+    if(b&&openUids[b.getAttribute('data-ban-ok')])d.open=true;});
+   box.querySelectorAll('[data-ban-type],[data-ban-days],[data-ban-reason],[data-warn-note]').forEach(function(el){
+    var k=el.getAttribute('data-ban-type')||el.getAttribute('data-ban-days')||
+          el.getAttribute('data-ban-reason')||el.getAttribute('data-warn-note');
+    var kind=el.hasAttribute('data-ban-type')?'t':el.hasAttribute('data-ban-days')?'d':
+             el.hasAttribute('data-ban-reason')?'r':'w';
+    if(vals[kind+':'+k]!=null&&el.value!==vals[kind+':'+k])el.value=vals[kind+':'+k];});
+   if(focusKey){var f=box.querySelector(focusKey);
+    if(f&&document.activeElement!==f)f.focus({preventScroll:true});}
+  }
+  if(sheet&&Math.abs(sheet.scrollTop-keepScroll)>1)sheet.scrollTop=keepScroll;
+ };
+ wrappedRender.__v20=true;window.renderAdminPlayers=wrappedRender;
+}
+})();
+</script>
 </body>
 </html>
