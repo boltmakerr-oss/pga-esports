@@ -15722,7 +15722,12 @@ document.addEventListener('click',function(e){if(!e.target.closest)return;
 </script>
 
 <script id="pga-uid-call">
-/* ===== UID VOICE CALL v0.44 — admin dusre phone login (modal band bhi) incoming show pakka
+/* ===== UID VOICE CALL v0.59 — CONNECTING atka fix: TURN relay (CGNAT mobile network
+   par STUN-only se ICE kabhi connect nahi hota tha), ICE candidate delivery pakki
+   (queue wipe band + dedupe + dusre token ki poll ICE chura nahi sakti), ICE restart
+   auto-retry, Connected sirf asli ICE connected par, mic-permission blur ke baad
+   awaaz khud chalu. Sirf call code badla, pichhla kuch nahi chheda.
+   v0.44 — admin dusre phone login (modal band bhi) incoming show pakka
    v0.43 — admin ACTIVE tabhi ring, decline turant English, pickup fresh voice
    v0.40 — call logo red-circle jagah: Back ke neeche right FIXED, dono side =====
    v0.36 — dono side voice pakka (ICE queue + remote audio unlock)
@@ -15747,6 +15752,7 @@ function api(p,body,tokenOverride){var h={'Content-Type':'application/json'};
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
 var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={},localIceQueue=[],remoteIceQueue=[],privacyMuted=false,callConnected=false,peerBadge=false; /* v0.47 pickup ke baad ring ti-ti band */
+var seenIce={},restartCount=0,restartTimer=null,connectWatch=null,everConnected=false,restartBusy=false,lastRestartOffer='',lastRestartAnswer='',answerSeen=false; /* v0.59 */
 /* v0.50 PGA BADGE CALL GATE: call symbol sirf badge wale client ko dikhega.
    Bina badge = sirf chat. Badge milte hi symbol apne aap show (400ms check). */
 function hasBadge(){try{
@@ -15824,6 +15830,8 @@ function ensureRemoteAudio(){var a=document.getElementById('pgaCallAudio');
 function closeOverlay(){var d=document.getElementById('pgaCallWrap');if(d)d.remove()}
 function setState(t){var e=document.getElementById('pgaCallState');if(e)e.textContent=t}
 function cleanup(){ringStop();if(ringTimer)clearTimeout(ringTimer);if(callTimer)clearInterval(callTimer);
+ if(restartTimer)clearTimeout(restartTimer);if(connectWatch)clearTimeout(connectWatch);restartTimer=connectWatch=null;
+ seenIce={};restartCount=0;everConnected=false;restartBusy=false;lastRestartOffer='';lastRestartAnswer='';answerSeen=false;pendingOffer=null;
  ringTimer=callTimer=null;sec=0;muted=false;privacyMuted=false;callConnected=false;peerBadge=false;localIceQueue=[];remoteIceQueue=[];
  if(localStream)localStream.getTracks().forEach(function(t){t.stop()});localStream=null;
  if(remoteStream)remoteStream.getTracks().forEach(function(t){t.stop()});remoteStream=null;
@@ -15831,10 +15839,51 @@ function cleanup(){ringStop();if(ringTimer)clearTimeout(ringTimer);if(callTimer)
  if(pc){try{pc.close()}catch(e){}pc=null}callId=null;role=null;callToken='';closeOverlay();restoreMusicAfterCall()}
 function flushLocalIce(){if(!callId||!localIceQueue.length)return;var q=localIceQueue.splice(0);
  q.forEach(function(cand){api('/api/call/ice',{callId:callId,candidate:cand}).catch(function(){})})}
+function iceKey(cand){return String((cand&&cand.candidate)||'')+'|'+String((cand&&cand.sdpMid)||'')+'|'+String((cand&&cand.sdpMLineIndex)||'')}
+function addRemoteIce(cand){if(!pc)return;pc.addIceCandidate(cand).catch(function(){remoteIceQueue.push(cand)})}
+function queueRemoteIce(cand){if(!cand||!cand.candidate)return;var k=iceKey(cand);if(seenIce[k])return;seenIce[k]=1;
+ if(pc&&pc.remoteDescription)addRemoteIce(cand);else remoteIceQueue.push(cand)}
 function flushRemoteIce(){if(!pc||!pc.remoteDescription||!remoteIceQueue.length)return;var q=remoteIceQueue.splice(0);
- q.forEach(function(cand){pc.addIceCandidate(cand).catch(function(){})})}
-function newPc(){localIceQueue=[];remoteIceQueue=[];remoteStream=new MediaStream();ensureRemoteAudio();
- pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}],bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'});
+ q.forEach(function(cand){addRemoteIce(cand)})}
+function markConnected(){if(!pc)return;var first=!everConnected;everConnected=true;callConnected=true;
+ if(!document.hidden)privacyMuted=false; /* mic permission dialog ke blur se awaaz band reh gayi thi */
+ if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted});
+ if(remoteStream)remoteStream.getTracks().forEach(function(t){t.enabled=!privacyMuted});
+ ensureRemoteAudio();ringStop();if(ringTimer)clearTimeout(ringTimer);
+ if(connectWatch)clearTimeout(connectWatch);connectWatch=null;
+ if(restartTimer)clearTimeout(restartTimer);restartTimer=null;restartCount=0;
+ if(first)sec=0;
+ setState('🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
+ if(callTimer)clearInterval(callTimer);
+ callTimer=setInterval(function(){sec++;setState('🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))},1000)}
+function iceRestart(){if(!pc||!callId||role!=='caller'||restartBusy)return;
+ if(restartCount>=3){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
+ restartCount++;restartBusy=true;callConnected=false;setState('🔗 Connect ho raha hai… relay try '+restartCount);
+ try{pc.restartIce()}catch(e){}
+ pc.createOffer({iceRestart:true}).then(function(o){return pc.setLocalDescription(o)})
+ .then(function(){return api('/api/call/restart',{callId:callId,sdp:freshSdp(pc.localDescription.sdp)})})
+ .then(function(){restartBusy=false;startConnectWatch()})
+ .catch(function(){restartBusy=false;startConnectWatch()})}
+function startConnectWatch(){if(connectWatch)clearTimeout(connectWatch);
+ connectWatch=setTimeout(function(){connectWatch=null;if(!callId||!pc)return;
+  if(pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed'||pc.connectionState==='connected'){markConnected();return}
+  if(role==='caller')iceRestart();
+  else{restartCount++;if(restartCount>=5){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
+   setState('🔗 Connect ho raha hai… network relay try ho raha hai');startConnectWatch()}},7000)}
+function newPc(){localIceQueue=[];/* v0.59 remoteIceQueue WIPE NAHI — ringing ke time aaye caller ICE yahi the, wipe se callee ke paas caller ka koi candidate nahi bachta tha, Connecting atka rehta tha */
+ remoteStream=new MediaStream();ensureRemoteAudio();
+ /* v0.59 TURN RELAY: mobile CGNAT (Jio/Airtel type) par STUN-only se dono phone
+    ek dusre ko dhoondh hi nahi pate — ICE checking me atka, awaaz kabhi nahi.
+    Free OpenRelay TURN (80/443 UDP+TCP+TLS) relay se awaaz pakki jayegi;
+    direct ho sake to direct hi chalega (iceTransportPolicy all = pehle direct). */
+ pc=new RTCPeerConnection({iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:openrelay.metered.ca:80'},
+  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:80?transport=tcp',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turns:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}],
+  iceCandidatePoolSize:4,iceTransportPolicy:'all',bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'});
  /* Caller ke early ICE candidate callId milne se pehle aate hain — pehle ye DROP ho jate the,
     isliye ek side ki awaaz dusri side nahi jaati thi (admin ko client voice nahi). Ab queue. */
  pc.onicecandidate=function(e){if(!e.candidate)return;
@@ -15844,15 +15893,19 @@ function newPc(){localIceQueue=[];remoteIceQueue=[];remoteStream=new MediaStream
    if(!remoteStream.getTracks().some(function(t){return t.id===e.track.id}))remoteStream.addTrack(e.track);
    e.track.onunmute=function(){ensureRemoteAudio()}}
   ensureRemoteAudio()};
+ pc.oniceconnectionstatechange=function(){if(!pc)return;var st=pc.iceConnectionState;
+  if(st==='connected'||st==='completed')markConnected();
+  else if(st==='failed'){if(role==='caller')iceRestart();else setState('🔗 Connect ho raha hai… network relay try ho raha hai')}
+  else if(st==='disconnected'){setState('🔗 Network check ho raha hai…');
+   if(restartTimer)clearTimeout(restartTimer);
+   restartTimer=setTimeout(function(){if(pc&&(pc.iceConnectionState==='disconnected'||pc.iceConnectionState==='failed')){if(role==='caller')iceRestart()}},3000)}};
  pc.onconnectionstatechange=function(){if(!pc)return;
-  if(pc.connectionState==='connected'){callConnected=true;ensureRemoteAudio();ringStop();if(ringTimer)clearTimeout(ringTimer);
-   setState('🟢 Connected — 0:00');sec=0;
-   if(callTimer)clearInterval(callTimer);
-   callTimer=setInterval(function(){sec++;setState('🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))},1000)}
-  if(['disconnected','failed'].indexOf(pc.connectionState)>=0){toast('📵 Call network se kat gaya — dobara try karo');endCall('hangup',true)}};
+  if(pc.connectionState==='connected')markConnected();
+  /* v0.59 disconnected par turant call KATNA band — ye aksar 2-3 sec me khud jud jata hai */
+  if(pc.connectionState==='failed'){if(role==='caller')iceRestart();else setState('🔗 Connect ho raha hai… network relay try ho raha hai')}};
  return pc}
 function mic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000},latency:{ideal:0}}})
- .then(function(s){localStream=s;s.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted;var sender=pc.addTrack(t,s);
+ .then(function(s){localStream=s;if(!document.hidden)privacyMuted=false;/* v0.59 mic permission dialog blur se privacy mute lag gaya tha — page saamne hai to awaaz chalu */s.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted;var sender=pc.addTrack(t,s);
   try{sender.track.enabled=!muted&&!privacyMuted;var pr=sender.getParameters();if(pr&&pr.encodings&&pr.encodings[0]){pr.encodings[0].maxBitrate=64000;pr.encodings[0].priority='high';sender.setParameters(pr)}}catch(e){}})})}
 function freshSdp(sdp){return String(sdp||'').replace(/a=fmtp:(\d+) ([^\r\n]*)/g,function(m,pt,params){
  return /opus/i.test(m)||/minptime/i.test(params)?'a=fmtp:'+pt+' '+params.replace(/;?maxaveragebitrate=\d+/g,'').replace(/;?useinbandfec=[01]/g,'').replace(/;?usedtx=[01]/g,'')+';maxaveragebitrate=64000;useinbandfec=1;usedtx=0':m})}
@@ -15870,11 +15923,12 @@ window.__pgaStartCall=function(toUid,name){
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));cleanup()})};
 var pendingOffer=null;
 function acceptCall(){if(!pendingOffer)return;ringStop();callConnected=false;role='callee';callId=pendingOffer.id;callToken=pendingOffer.fromAdmin?tok():atok();
- overlay('🔗 Connecting…',false);newPc();
- Promise.all([mic(),pc.setRemoteDescription({type:'offer',sdp:pendingOffer.offer})]).then(function(){flushRemoteIce()})
+ overlay('🔗 Connecting…',false);newPc();ensureRemoteAudio();
+ (pendingOffer.ice||[]).forEach(function(cand){queueRemoteIce(cand)});
+ pc.setRemoteDescription({type:'offer',sdp:pendingOffer.offer}).then(function(){flushRemoteIce();return mic()})
  .then(function(){return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)})
  .then(function(){return api('/api/call/answer',{callId:callId,sdp:freshSdp(pc.localDescription.sdp)})})
- .then(function(){pendingOffer=null;setState('🔗 Connect ho raha hai…')})
+ .then(function(){pendingOffer=null;setState('🔗 Connect ho raha hai…');startConnectWatch()})
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));
   api('/api/call/end',{callId:callId,action:'reject'}).catch(function(){});cleanup()})}
 function endedShow(msg){ringStop();if(ringTimer)clearTimeout(ringTimer);restoreMusicAfterCall();setState(msg);toast(msg);
@@ -15888,7 +15942,7 @@ window.__pgaCallPrivacyMute=function(on){privacyMuted=!!on;
  if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted});
  if(remoteStream)remoteStream.getTracks().forEach(function(t){t.enabled=!privacyMuted});
  ensureRemoteAudio();
- if(callId||document.getElementById('pgaCallWrap'))setState(privacyMuted?'🔒 Recording ban — awaaz band hai':'🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
+ if(callId||document.getElementById('pgaCallWrap'))setState(privacyMuted?'🔒 Recording ban — awaaz band hai':(everConnected?'🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'):'🔗 Connect ho raha hai…'));
  return privacyMuted};
 window.__pgaCallActive=function(){return !!(callId||document.getElementById('pgaCallWrap'))};
 var lastPresence=null,lastPresenceAt=0;
@@ -15903,25 +15957,37 @@ function pollOne(tkn){if(!tkn)return;
   (r.incoming||[]).forEach(function(c){
    if(c.state==='ended'){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;
      endedShow(adminActive()?'📵 Player cancelled the call':'📵 Admin declined the call')}return}
-   if(callId||seenIncoming[c.id])return;
+   if(callId)return;
+   if(seenIncoming[c.id]){/* v0.59 ringing ke beech baad me aaye caller ICE bhi lo (pehle drop ho jate the) */
+    if(pendingOffer&&pendingOffer.id===c.id){pendingOffer.ice=c.ice||pendingOffer.ice;
+     (c.ice||[]).forEach(function(cand){queueRemoteIce(cand)})}return}
    if(!c.fromAdmin&&ownUid()&&String(c.fromUid)===ownUid()&&tkn===atok())return; /* apni hi call admin incoming me nahi */
    seenIncoming[c.id]=1;
    pendingOffer=c;peerBadge=!!c.fromBadge;peerName=c.fromAdmin?'👑 Admin':((c.fromBadge?'🦅 ':'')+c.fromName+(c.fromPgaid?' · '+c.fromPgaid:'')+' · UID '+c.fromUid);role='callee';
-   (c.ice||[]).forEach(function(cand){remoteIceQueue.push(cand)});
+   (c.ice||[]).forEach(function(cand){queueRemoteIce(cand)});
    overlay(c.fromBadge?'🦅 PGA Badge warrior is calling — Receive karo':'📞 Incoming call — Receive karo',true);ringStart();
    ringTimer=setTimeout(function(){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;cleanup();
     toast('📵 Missed call — callback ke liye PGA Chats dekho')}},35000)});
   (r.mine||[]).forEach(function(c){
    if(c.id!==callId)return;
+   if(callToken&&tkn!==callToken)return; /* v0.59 dusre token (admin+client ek phone) ki poll is call ke ICE/answer ko chhuegi nahi */
    if(c.state==='ended'){var byAdmin=c.endedBy==='admin';
      endedShow(adminActive()?(byAdmin?'📵 Call ended':'📵 Player declined / ended the call')
       :(byAdmin?(c.endAction==='reject'?'📵 Admin declined the call':'📵 Admin ended the call'):'📵 Call ended'));
      return}
-   if(role==='caller'&&c.answer&&pc&&!pc.remoteDescription)
-    pc.setRemoteDescription({type:'answer',sdp:c.answer}).then(function(){flushRemoteIce();ensureRemoteAudio()}).catch(function(){});
-   (c.ice||[]).forEach(function(cand){if(!pc)return;
-    if(pc.remoteDescription)pc.addIceCandidate(cand).catch(function(){remoteIceQueue.push(cand)});
-    else remoteIceQueue.push(cand)});
+   if(role==='caller'&&c.answer&&pc&&!answerSeen){answerSeen=true;
+    pc.setRemoteDescription({type:'answer',sdp:c.answer}).then(function(){flushRemoteIce();ensureRemoteAudio();startConnectWatch()}).catch(function(){answerSeen=false})}
+   if(role==='callee'&&c.restartOffer&&c.restartOffer!==lastRestartOffer&&pc&&!restartBusy){
+    lastRestartOffer=c.restartOffer;restartBusy=true;setState('🔗 Connect ho raha hai… network relay try ho raha hai');
+    pc.setRemoteDescription({type:'offer',sdp:c.restartOffer}).then(function(){flushRemoteIce();return pc.createAnswer()})
+    .then(function(a){return pc.setLocalDescription(a)})
+    .then(function(){return api('/api/call/restart',{callId:callId,sdp:freshSdp(pc.localDescription.sdp)})})
+    .then(function(){restartBusy=false;startConnectWatch()}).catch(function(){restartBusy=false})}
+   if(role==='caller'&&c.restartAnswer&&c.restartAnswer!==lastRestartAnswer&&pc&&!restartBusy){
+    lastRestartAnswer=c.restartAnswer;restartBusy=true;
+    pc.setRemoteDescription({type:'answer',sdp:c.restartAnswer}).then(function(){flushRemoteIce();ensureRemoteAudio();restartBusy=false;startConnectWatch()})
+    .catch(function(){restartBusy=false})}
+   (c.ice||[]).forEach(function(cand){queueRemoteIce(cand)});
   });
  }).catch(function(){})}
 function poll(){presence();if(document.hidden&&!callId)return;

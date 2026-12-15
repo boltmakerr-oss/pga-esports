@@ -603,7 +603,8 @@ const server=http.createServer(async(req,res)=>{
    const calls=global.__pgaCalls, nowMs=Date.now();
    const adminActiveNow=()=>{for(const v of global.__pgaAdminPresence.values()){const ts=typeof v==='number'?v:v.ts;if(nowMs-ts<12000)return true}return false}; /* v0.44 window 12s: dusre phone heartbeat late ho to bhi ring */
    const presKey=()=>adm?(adm.id+':'+crypto.createHash('sha256').update(String(req.headers.authorization||'')).digest('hex').slice(0,16)):''; /* har phone/session alag presence: ek phone band kare to dusra admin offline nahi hoga */
-   for(const[id,c]of calls){if(nowMs-c.at>180000){if(c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
+   for(const[id,c]of calls){/* v0.59 connected call 3 minute par signaling se delete NAHI hogi (pehle hoti thi) — sirf ringing 3min / connected 2ghante par safai */
+    if((c.state==='ringing'&&nowMs-c.at>180000)||(c.state==='connected'&&nowMs-c.at>7200000)||(c.state==='ended'&&nowMs-c.at>180000)){if(c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
      if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
      else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,(c.fromBadge?'🦅 PGA BADGE SUPPORT CALL — MISSED CALL — ':'📞 MISSED CALL — ')+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
     }catch(e){}try{db.prepare("UPDATE call_history SET status='missed',ended_at=? WHERE call_id=? AND status='ringing'").run(now(),id)}catch(e){}}calls.delete(id)}}
@@ -615,7 +616,7 @@ const server=http.createServer(async(req,res)=>{
     if(b.active)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs});else global.__pgaAdminPresence.delete(presKey());
     return send(res,200,{ok:true,adminActive:adminActiveNow()});}
    const hist=(c,status)=>{try{db.prepare('UPDATE call_history SET status=?,ended_at=?,duration_sec=?,ended_by=? WHERE call_id=?').run(status,now(),c.answeredAt?Math.max(0,Math.round((Date.now()-c.answeredAt)/1000)):0,c.endedBy||'',c.id)}catch(e){}};
-   const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromBadge:!!c.fromBadge,fromUid:c.fromUid,fromName:c.fromName,fromPgaid:c.fromPgaid||'',toUid:c.toUid,toName:c.toName||'',toPgaid:c.toPgaid||'',at:c.at,offer:c.offer,answer:c.answer});
+   const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromBadge:!!c.fromBadge,fromUid:c.fromUid,fromName:c.fromName,fromPgaid:c.fromPgaid||'',toUid:c.toUid,toName:c.toName||'',toPgaid:c.toPgaid||'',at:c.at,offer:c.offer,answer:c.answer,restartOffer:c.restartOffer||'',restartAnswer:c.restartAnswer||''});
    if(p==='/api/call/offer'&&req.method==='POST'){
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call start nahi hua — dobara try karo'});
     for(const c of calls.values())if(c.callerKey===meKey&&c.state==='connected')return send(res,409,{error:'Ek call pehle se chal raha hai'});
@@ -638,15 +639,17 @@ const server=http.createServer(async(req,res)=>{
     try{db.prepare('INSERT INTO call_history(call_id,direction,uid,name,pgaid,status,started_at) VALUES(?,?,?,?,?,?,?)').run(id,adm?'admin_to_player':'player_to_admin',histUid,histName,histPgaid,'ringing',now())}catch(e){}
     calls.set(id,{id,state:'ringing',fromAdmin:!!adm,fromBadge:adm?false:!!(acc.badge||acc.blue_tick),callerKey:meKey,calleeKey:adm?('uid:'+toUid):'admin:any',
      fromUid:adm?'ADMIN':acc.uid,fromName:adm?'👑 Admin':(acc.name||'Player'),fromPgaid:adm?'':(acc.pgaid||''),toUid:adm?toUid:'ADMIN',toName,toPgaid,
-     offer:sdp,answer:'',iceCaller:[],iceCallee:[],at:nowMs});
+     offer:sdp,answer:'',restartOffer:'',restartAnswer:'',iceCaller:[],iceCallee:[],at:nowMs});
     return send(res,200,{ok:true,callId:id,toName});}
    if(p==='/api/call/poll'){
     if(adm)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs}); /* v0.44 admin poll = heartbeat: dusre phone par admin login+page khula hai to incoming pakka show */
     const mine=[],incoming=[];
     for(const c of calls.values()){
-     if(c.callerKey===meKey)mine.push({...pubCall(c),ice:c.iceCallee.splice(0)});
+     /* v0.59 ICE splice NAHI, slice copy — splice se dusre token/phone ki poll ICE chura leti thi
+        aur asli bande ko candidate milta hi nahi tha (Connecting atka). Client dedupe karta hai. */
+     if(c.callerKey===meKey)mine.push({...pubCall(c),ice:c.iceCallee.slice()});
      else if(c.state==='ringing'&&(adm?!c.fromAdmin:(c.fromAdmin&&c.toUid===acc.uid)))incoming.push({...pubCall(c),ice:c.iceCaller.slice()}); /* caller ICE pehle se mile, pickup turant connect */ /* v0.44 presence gate hata: admin poll kar raha hai matlab active hai, ring show karo */
-     else if((c.state==='connected'||c.state==='ended')&&c.calleeKey===meKey)mine.push({...pubCall(c),ice:c.iceCaller.splice(0)});
+     else if((c.state==='connected'||c.state==='ended')&&c.calleeKey===meKey)mine.push({...pubCall(c),ice:c.iceCaller.slice()});
      else if(c.state==='ended'&&c.calleeKey==='admin:any'&&adm)incoming.push(pubCall(c));
      else if(c.state==='ended'&&c.fromAdmin&&acc&&c.toUid===acc.uid)incoming.push(pubCall(c));}
     return send(res,200,{mine,incoming});}
@@ -660,7 +663,15 @@ const server=http.createServer(async(req,res)=>{
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call connect nahi hua'});
     c.answer=sdp;c.state='connected';c.calleeKey=meKey;c.answeredAt=Date.now();try{db.prepare("UPDATE call_history SET status='connected' WHERE call_id=?").run(c.id)}catch(e){}return send(res,200,{ok:true});}
    if(p==='/api/call/ice'&&req.method==='POST'){
-    const cand=b.candidate;if(cand&&JSON.stringify(cand).length<2000)(isCaller?c.iceCaller:c.iceCallee).push(cand);
+    const cand=b.candidate;
+    if(cand&&cand.candidate&&JSON.stringify(cand).length<2000){const arr=isCaller?c.iceCaller:c.iceCallee;
+     if(!arr.some(x=>x.candidate===cand.candidate&&x.sdpMid===cand.sdpMid))arr.push(cand)} /* v0.59 dedupe */
+    return send(res,200,{ok:true});}
+   if(p==='/api/call/restart'&&req.method==='POST'){/* v0.59 ICE restart: caller naya offer, callee naya answer — Connecting atke to relay se dobara judna */
+    if(c.state!=='connected')return send(res,409,{error:'Call connect state me nahi hai'});
+    const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call connect nahi hua'});
+    if(isCaller){c.restartOffer=sdp;c.restartAnswer=''}else if(isCallee){c.restartAnswer=sdp}
+    else return send(res,403,{error:'Ye call tumhara nahi hai'});
     return send(res,200,{ok:true});}
    if(p==='/api/call/end'&&req.method==='POST'){
     const act=String(b.action||'hangup');
