@@ -12507,7 +12507,7 @@ function api(path,method,data,admin){
     "Authorization":"Bearer "+(admin?atok():tok())},
     body:data?JSON.stringify(data):undefined}).then(function(r){
     return r.json().catch(function(){return{}}).then(function(j){
-      if(!r.ok){var e=new Error(j.error||"Server error");e.data=j;e.status=r.status;throw e}return j})});
+      if(!r.ok){var e=new Error(j.error||"Server error");e.data=j;e.status=r.status;if(j.kicked&&window.__pgaOtherDeviceLogout)window.__pgaOtherDeviceLogout(j.error);throw e}return j})});
 }
 
 var __origProofHTML=(typeof proofHTML==="function")?proofHTML:null;
@@ -12768,7 +12768,7 @@ cap("signupForm",function(){
   if(!$("#suPass").value){err.textContent="⚠️ Enter a password.";return}
   api("/api/signup","POST",{name:$("#suIgn").value.trim(),realName:$("#suName").value.trim(),
     uid:uid,gmail:gmail,password:$("#suPass").value}).then(function(r){
-    localStorage.setItem("pga_api_token",r.token);var u=setMe(r.account);
+    localStorage.setItem("pga_api_token",r.token);window.__pgaKickedDone=false;var _km=document.getElementById("pgaKickedMsg");if(_km)_km.remove();var u=setMe(r.account);
     toast("🦅 Welcome to PGA Esports, "+u.ign+"!");enterApp();window.__pgaSync();
   }).catch(function(e){
     err.textContent="🚫 "+e.message;
@@ -12781,7 +12781,7 @@ cap("loginForm",function(){
   var err=$("#liErr");err.textContent="";var idf=$("#liUid").value.trim();
   if(!idf||!$("#liPass").value){err.textContent="⚠️ Enter UID/Gmail and password.";return}
   api("/api/login","POST",{uid:idf,password:$("#liPass").value}).then(function(r){
-    localStorage.setItem("pga_api_token",r.token);var u=setMe(r.account);
+    localStorage.setItem("pga_api_token",r.token);window.__pgaKickedDone=false;var _km=document.getElementById("pgaKickedMsg");if(_km)_km.remove();var u=setMe(r.account);
     toast("🔥 Welcome back, "+u.ign+"!");enterApp();window.__pgaSync();
   }).catch(function(e){
     err.textContent="🚫 "+e.message;
@@ -13696,6 +13696,29 @@ function openNotifs(){var html=lastNotifs.length?lastNotifs.map(function(n){retu
 function pollNotif(){return;/* LOAD FIX: duplicate poll band */if(!tok()||document.hidden)return;api('/api/notifications').then(function(j){lastNotifs=j.notifications||[];var fresh=lastNotifs.filter(function(n){return n.id>seen});if(fresh.length&&seen){fresh.slice(0,3).forEach(function(n){toast('🔔 '+(n.title||'PGA ESPORTS')+': '+n.text)});seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}else if(lastNotifs[0]&&!seen){seen=lastNotifs[0].id;localStorage.setItem('pga_notif_seen',seen);localStorage.setItem('pga_notif_seen2',seen)}}).catch(function(){})}
 function injectChat(t){var c=document.querySelector('#chatPanel .chat-body,#chatMessages,.chat-messages,.support-thread');if(c){var d=document.createElement('div');d.className='pga-bubble';d.innerHTML='<span class="pga-red">'+esc(t)+'</span>';c.appendChild(d);c.scrollTop=c.scrollHeight}}
 /* instant ban/badge/PGAID via /api/me 1s */
+
+/* EK ID = EK PHONE: dusre phone login -> ye phone 1 second me auto logout,
+   login page par English message. */
+window.__pgaOtherDeviceLogout=function(msg){
+ if(window.__pgaKickedDone)return;window.__pgaKickedDone=true;
+ try{localStorage.removeItem("pga_api_token")}catch(_){}
+ try{localStorage.removeItem("pga_session")}catch(_){}
+ try{localStorage.removeItem("pga_session_backup")}catch(_){}
+ try{window.sessionEmail=null;window.enteredUid=null}catch(_){}
+ var app=document.getElementById("appView"),tab=document.getElementById("tabbar"),auth=document.getElementById("authView");
+ if(app)app.classList.add("hidden");if(tab)tab.classList.add("hidden");
+ if(auth)auth.classList.remove("hidden");
+ try{if(typeof showAuthForm==="function")showAuthForm("login")}catch(_){}
+ window.scrollTo(0,0);
+ var old=document.getElementById("pgaKickedMsg");if(old)old.remove();
+ var d=document.createElement("div");d.id="pgaKickedMsg";
+ d.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99999;width:min(92vw,430px);background:linear-gradient(135deg,#3b0a0a,#7f1d1d);color:#fff;border:2px solid #f87171;border-radius:16px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.65);text-align:center;font-family:inherit";
+ d.innerHTML='<div style="font-size:34px;line-height:1">📱</div><div style="font-weight:900;font-size:18px;margin:6px 0">Logged Out — Another Phone</div><div style="font-size:14.5px;line-height:1.45">'+
+  String(msg||"Your account was logged in on another phone. You have been logged out from this phone. Only one phone can stay logged in at a time.")+
+  '</div><button id="pgaKickedOk" style="margin-top:12px;background:#fff;color:#7f1d1d;border:0;border-radius:999px;padding:10px 34px;font-weight:900;font-size:15px;cursor:pointer">OK</button>';
+ document.body.appendChild(d);
+ document.getElementById("pgaKickedOk").onclick=function(){d.remove();window.__pgaKickedDone=false};
+};
 var lastMe='';
 function pollMe(){if(!tok()||document.hidden)return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag].join('|');if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
  if(a.status!=='active'||a.ban){var bk2=String(a.uid)+'|'+(a.ban?a.ban.type:'')+'|'+(a.ban?a.ban.until||a.ban.banUntil||'':'')+'|'+(a.ban?a.ban.reason||'':'');
@@ -13704,7 +13727,7 @@ function pollMe(){if(!tok()||document.hidden)return;api('/api/me?lite=1').then(f
      ban:a.ban||{type:a.status==='freeze'?'freeze':'perm',reason:'Account band hai — admin se baat karo.'}};
    if(bu.ban&&!bu.ban.until&&bu.ban.banUntil)bu.ban.until=new Date(bu.ban.banUntil).getTime();
    if(window.showBanScreen)showBanScreen(bu);}}
- else window.__banPopupKey=null;}).catch(function(){})}
+ else window.__banPopupKey=null;}).catch(function(e){if(e&&e.data&&e.data.kicked&&window.__pgaOtherDeviceLogout)window.__pgaOtherDeviceLogout(e.data.error)})}
 /* AI typing + admin join/disconnect all languages */
 var joinRe=/(admin.*(join|connect|bulao|jodo|chahiye)|join.*admin|एडमिन|ایڈمن|அட்மின்|అడ్మిన్|অ্যাডমিন|ਐਡਮਿਨ|એડમિન|ಅಡ್ಮಿನ್|അഡ്മിൻ|ଆଡମିନ|অসমীয়া)/i;
 var discRe=/(admin.*(disconnect|leave|band|hatao)|disconnect.*admin)/i;
@@ -13758,7 +13781,7 @@ window.__pgaOpenThread=function(uid){presenceOn(uid);var a=(window.__pgaAcc||[])
   if(f){var r=new FileReader();r.onload=function(){send(r.result)};r.readAsDataURL(f)}else send('')}};
 window.__pgaDelTicket=function(id){api('/api/admin/tickets/delete',{admin:true,method:'POST',body:JSON.stringify({id:id})}).then(function(){toast('✅ Deleted');openChats()}).catch(function(e){toast(e.message)})};
 window.__pgaDelThread=function(uid){api('/api/admin/tickets/delete-thread',{admin:true,method:'POST',body:JSON.stringify({uid:String(uid)})}).then(function(){toast('✕ Is ID ke saare message hata diye');presenceOff();openChats()}).catch(function(e){toast(e.message)})};
-pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollMe();pollPresence()},2000);
+pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollPresence()},2000);setInterval(pollMe,900);
 })();
 </script>
 
