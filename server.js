@@ -755,9 +755,13 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/tickets'){
      try{const cut7=new Date(Date.now()-7*86400000).toISOString();
        db.prepare('DELETE FROM tickets WHERE COALESCE(replied_at,created)<?').run(cut7);}catch(e){}
-     const rows=db.prepare('SELECT t.*,a.uid acc_uid,a.name acc_name FROM tickets t LEFT JOIN accounts a ON a.id=t.account_id ORDER BY t.id DESC LIMIT 300').all();
-     return send(res,200,{tickets:rows.map(t=>({id:t.id,accountId:t.account_id,uid:t.uid||t.acc_uid||'',ign:t.ign||t.acc_name||'',message:t.msg,msg:t.msg,proof:t.proof||'',status:t.status,created:t.created,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',replyProof:t.reply_proof||'',repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||'',quote:t.quote_text||'',quoteWho:t.quote_who||''})),
-       resets:db.prepare('SELECT * FROM reset_requests ORDER BY id DESC').all()});}
+     /* CHAT FAST: ?lite=1 list ke liye proof bina, ?uid= sirf usi bande ka thread — poll <1s */
+     const lite=u.searchParams.get('lite')==='1',onlyUid=String(u.searchParams.get('uid')||'').replace(/\D/g,'');
+     const rows=onlyUid
+       ?db.prepare('SELECT t.*,a.uid acc_uid,a.name acc_name FROM tickets t LEFT JOIN accounts a ON a.id=t.account_id WHERE t.uid=? ORDER BY t.id DESC LIMIT 100').all(onlyUid)
+       :db.prepare('SELECT t.*,a.uid acc_uid,a.name acc_name FROM tickets t LEFT JOIN accounts a ON a.id=t.account_id ORDER BY t.id DESC LIMIT 300').all();
+     return send(res,200,{tickets:rows.map(t=>({id:t.id,accountId:t.account_id,uid:t.uid||t.acc_uid||'',ign:t.ign||t.acc_name||'',message:t.msg,msg:t.msg,proof:lite?'':(t.proof||''),hasProof:!!t.proof,status:t.status,created:t.created,createdAt:t.created?new Date(t.created).getTime():null,adminReply:t.admin_reply||'',replyProof:lite?'':(t.reply_proof||''),repliedAt:t.replied_at?new Date(t.replied_at).getTime():null,replyBy:t.reply_by||'',quote:t.quote_text||'',quoteWho:t.quote_who||''})),
+       resets:lite?[]:db.prepare('SELECT * FROM reset_requests ORDER BY id DESC').all()});}
    if(p==='/api/admin/tickets/reply'&&req.method==='POST'){
      const t=db.prepare('SELECT * FROM tickets WHERE id=?').get(b.id);
      if(!t)return send(res,404,{error:'Support ticket not found'});
