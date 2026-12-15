@@ -3185,7 +3185,7 @@ function save(k,v){try{memStore[k]=JSON.stringify(v)}catch(e){}
     persistMatches();
   }}
 function removeKey(k){delete memStore[k];try{localStorage.removeItem(k);localStorage.removeItem(k+"_backup")}catch(e){}}
-function pgaNotifSound(){try{if(window.__pgaCallActive&&__pgaCallActive())return; /* v0.47 call ke time notification ti-ti mute, call ke baad normal */if(typeof musicOn!=="undefined"&&!musicOn)return;var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var ctx=pgaNotifSound._c||(pgaNotifSound._c=new AC());if(ctx.state==="suspended")ctx.resume();[880,1318].forEach(function(f,i){var o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0.0001,ctx.currentTime+i*0.14);g.gain.exponentialRampToValueAtTime(0.18,ctx.currentTime+i*0.14+0.02);g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+i*0.14+0.32);o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+i*0.14);o.stop(ctx.currentTime+i*0.14+0.36)})}catch(e){}}
+function pgaNotifSound(){try{if(window.__pgaCallActive&&__pgaCallActive())return; /* v0.60 TI-TI EK BAAR: 5 second me kitne bhi notification aaye, awaaz+vibrate sirf ek baar */var __now=Date.now();if(pgaNotifSound._last&&__now-pgaNotifSound._last<5000)return;pgaNotifSound._last=__now;try{navigator.vibrate&&navigator.vibrate([90,50,90])}catch(e){} /* v0.47 call ke time notification ti-ti mute, call ke baad normal */if(typeof musicOn!=="undefined"&&!musicOn){pgaNotifSound._last=0;return}var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var ctx=pgaNotifSound._c||(pgaNotifSound._c=new AC());if(ctx.state==="suspended")ctx.resume();[880,1318].forEach(function(f,i){var o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0.0001,ctx.currentTime+i*0.14);g.gain.exponentialRampToValueAtTime(0.18,ctx.currentTime+i*0.14+0.02);g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+i*0.14+0.32);o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+i*0.14);o.stop(ctx.currentTime+i*0.14+0.36)})}catch(e){}}
 window.__pgaNotifSound=pgaNotifSound;
 function toast(t){var el=$("#toast");
   if(!el.classList.contains("hidden")&&el.textContent===t)return;
@@ -5091,18 +5091,9 @@ function pushAdminNotif(text,slot,team,extra){
   adminNotifs=adminNotifs.slice(0,100);save("pga_admin_notifs",adminNotifs);
   if(typeof renderAdminNotifs==="function")renderAdminNotifs();
   if(window.updateAdminBadges)updateAdminBadges();
-  try{ /* chhoti si ding, taaki turant pata chale — v0.47 call ke time mute */
-    if(window.__pgaCallActive&&__pgaCallActive())throw 0;
-    var AC=window.AudioContext||window.webkitAudioContext;
-    if(AC){var ac=pushAdminNotif._ac||(pushAdminNotif._ac=new AC());
-      if(ac.state==="suspended")ac.resume();
-      [880,1320].forEach(function(f,i){var o=ac.createOscillator(),g=ac.createGain();
-        o.frequency.value=f;o.type="sine";g.gain.setValueAtTime(.12,ac.currentTime+i*.14);
-        g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.14+.22);
-        o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+i*.14);o.stop(ac.currentTime+i*.14+.24)})}
-  }catch(e){}
+  if(!extra.silent)pgaNotifSound(); /* v0.60: ek hi ti-ti+vibrate, toast ke saath double nahi */
   try{ if(window.Notification&&Notification.permission==="granted"&&kind!=="client"&&!(window.__pgaCallActive&&__pgaCallActive()))
-    new Notification(kind==="booking"?"PGA ESPORTS — New Slot Booked!"
+    extra.silent?null:new Notification(kind==="booking"?"PGA ESPORTS — New Slot Booked!"
       :"PGA ESPORTS — New Account Created!",
       {body:text,icon:"eagle.jpg"}); }catch(e){}
 }
@@ -9041,7 +9032,8 @@ setInterval(function(){
   });
 },1000);
 /* naya notification aate hi batao (toast + browser notification agar allowed hai) */
-var announcedNotifs={};
+var announcedNotifs={};try{(JSON.parse(localStorage.getItem("pga_announced_notifs")||"[]")).forEach(function(id){announcedNotifs[id]=1})}catch(e){}
+var __annFirst=true; /* v0.60: page khulne/login ke baad pehli baar purane notification sirf show, ti-ti nahi */
 function announceNewNotifs(first){
   if(!me()||document.hidden)return;
   var fresh=clientNotifications().filter(function(it){
@@ -9049,6 +9041,8 @@ function announceNewNotifs(first){
       (Date.now()-(it.at||0)<7*86400000||it.timerTo>Date.now());
   });
   fresh.forEach(function(it){announcedNotifs[it.id]=1});
+  try{localStorage.setItem("pga_announced_notifs",JSON.stringify(Object.keys(announcedNotifs).slice(-300)))}catch(e){}
+  if(__annFirst){__annFirst=false;paintClientNotifBadge();return} /* refresh/login par purana notification chup-chaap show, awaaz nahi */
   if(!fresh.length)return;
   var it=fresh[0];
   toast("🔔 "+it.title);
@@ -12848,12 +12842,13 @@ window.__pgaNotifSync=function(){
   window.__pgaNotifBusy=true;
   api("/api/admin/notifications?since="+__lastNotif,"GET",null,true).then(function(r){
     var fresh=(r.notifications||[]).filter(function(n){return n.id>__lastNotif});
+    var __firstSync=!window.__pgaNotifSynced;window.__pgaNotifSynced=true; /* v0.60: login/refresh par purane notification silent show */
     fresh.forEach(function(n){
       __lastNotif=Math.max(__lastNotif,n.id);
       localStorage.setItem("pga_last_notif",String(__lastNotif));
-      if(typeof pushAdminNotif==="function")pushAdminNotif(n.text,n.slot||"",n.team||"");
-      toast("🔔 "+n.text);
+      if(typeof pushAdminNotif==="function")pushAdminNotif(n.text,n.slot||"",n.team||"",{silent:__firstSync});
     });
+    if(fresh.length&&!__firstSync)toast("🔔 "+fresh[fresh.length-1].text); /* ek toast, ek ti-ti+vibrate */
     if(fresh.length){window.__pgaAdminSync();
       try{renderAdminNotifs()}catch(e){}}
   }).catch(function(){}).then(function(){window.__pgaNotifBusy=false});
@@ -13960,7 +13955,7 @@ setInterval(function(){
    Broadcast (PGA ESPORTS) + Admin message + FREE MATCH + Room IDP + Done —
    sab isi ek box me. Panel ek baar banta hai, list sirf badalne par repaint
    hoti hai (1s poll par flicker/scroll-jump nahi). */
-var seen=0,seenUid=null,last=[],lastSig='',panelOpen=false,announcedSrv={};try{last=JSON.parse(localStorage.getItem('pga_notif_cache')||'[]')}catch(e){last=[]}
+var seen=0,seenUid=null,last=[],lastSig='',panelOpen=false,announcedSrv={},srvFirst=true; /* v0.60 pehla poll silent */try{last=JSON.parse(localStorage.getItem('pga_notif_cache')||'[]')}catch(e){last=[]}
 function curUid(){try{var u=(typeof me==='function')?me():null;return u?String(u.uid):''}catch(e){return ''}}
 function loadSeen(){var uid=curUid();if(uid===seenUid)return;seenUid=uid;
  seen=+(localStorage.getItem('pga_notif_seen2_'+(uid||'guest'))||0)}
@@ -14115,10 +14110,14 @@ function poll(){
   var rows=j.notifications||[];try{localStorage.setItem('pga_notif_cache',JSON.stringify(rows))}catch(e){}
   var fresh=rows.filter(function(x){return x.id>seen});
   last=rows;
+  try{(JSON.parse(localStorage.getItem('pga_announced_srv_'+(curUid()||'guest'))||'[]')).forEach(function(id){announcedSrv[id]=1})}catch(e){}
   var taaza=fresh.filter(function(n){return !announcedSrv[n.id]&&(seen>0||(Date.now()-(new Date(n.created).getTime()||0)<180000))});
-  if(taaza.length&&!panelOpen){
-   taaza.slice(0,3).forEach(function(n){announcedSrv[n.id]=1;toast('🔔 '+titleOf(n)+': '+n.text)});
+  taaza.forEach(function(n){announcedSrv[n.id]=1});
+  try{localStorage.setItem('pga_announced_srv_'+(curUid()||'guest'),JSON.stringify(Object.keys(announcedSrv).slice(-300)))}catch(e){}
+  if(taaza.length&&!panelOpen&&!srvFirst){
+   var __n=taaza[0];toast('🔔 '+titleOf(__n)+': '+__n.text); /* v0.60: ek toast, ek ti-ti */
   }
+  srvFirst=false;
   if(panelOpen)renderPanel(false);else paintBadge();
  }).catch(function(){});
 }
