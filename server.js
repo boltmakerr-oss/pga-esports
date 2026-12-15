@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot I
 CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT);
 CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT);
 CREATE TABLE IF NOT EXISTS call_history(id INTEGER PRIMARY KEY,call_id TEXT,direction TEXT,uid TEXT,name TEXT,pgaid TEXT,status TEXT,started_at TEXT,ended_at TEXT,duration_sec INTEGER DEFAULT 0,ended_by TEXT);
+CREATE TABLE IF NOT EXISTS match_records(id INTEGER PRIMARY KEY,record_key TEXT UNIQUE,match_id TEXT,folder TEXT,title TEXT,type TEXT,mode TEXT,map TEXT,start_time TEXT,end_time TEXT,room_id TEXT,slots TEXT,entries TEXT,applied TEXT,status TEXT DEFAULT 'pending_kills',created TEXT,updated TEXT);
 CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);`);
 try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
 for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT','ALTER TABLE tickets ADD COLUMN reply_proof TEXT','ALTER TABLE accounts ADD COLUMN pgaid TEXT','ALTER TABLE accounts ADD COLUMN device_id TEXT','ALTER TABLE accounts ADD COLUMN pfp TEXT','ALTER TABLE accounts ADD COLUMN pfp_at TEXT','ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge_status TEXT','ALTER TABLE accounts ADD COLUMN banner TEXT','ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0','ALTER TABLE notifications ADD COLUMN account_id INTEGER','ALTER TABLE notifications ADD COLUMN kind TEXT','ALTER TABLE notifications ADD COLUMN title TEXT','ALTER TABLE tickets ADD COLUMN quote_text TEXT','ALTER TABLE tickets ADD COLUMN quote_who TEXT','ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_call INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_chat INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_call_until TEXT','ALTER TABLE accounts ADD COLUMN block_chat_until TEXT','ALTER TABLE sessions ADD COLUMN revoked TEXT','ALTER TABLE bookings ADD COLUMN counted INTEGER DEFAULT 0'])try{db.exec(q)}catch(e){}
@@ -50,8 +51,8 @@ CREATE INDEX IF NOT EXISTS ix_acc_device ON accounts(device_id);
 CREATE INDEX IF NOT EXISTS ix_acc_pgaid ON accounts(pgaid);`)}catch(e){console.error('index',e)}
 let dataVersion=1; /* har write par badhta hai — cache turant fresh, ban/badge instant */
 /* ---------- FREE permanent DB: Turso (libSQL) mirror + journal ---------- */
-const TABLES=['call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes'];
-const ID_TABLES=new Set(['call_history','accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes']);
+const TABLES=['match_records','call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes'];
+const ID_TABLES=new Set(['match_records','call_history','accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes']);
 const TURSO_URL=(process.env.TURSO_DATABASE_URL||(/^libsql:/.test(process.env.DATABASE_URL||'')?process.env.DATABASE_URL:'')).replace(/^libsql:\/\//,'https://').replace(/\/$/,'');
 const TURSO_TOKEN=process.env.TURSO_AUTH_TOKEN||process.env.DATABASE_AUTH_TOKEN||'';
 const TURSO_ON=!!(TURSO_URL&&TURSO_TOKEN);
@@ -70,6 +71,7 @@ const TURSO_SCHEMA=[
 `CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
 `CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS call_history(id INTEGER PRIMARY KEY,call_id TEXT,direction TEXT,uid TEXT,name TEXT,pgaid TEXT,status TEXT,started_at TEXT,ended_at TEXT,duration_sec INTEGER DEFAULT 0,ended_by TEXT)`,
+`CREATE TABLE IF NOT EXISTS match_records(id INTEGER PRIMARY KEY,record_key TEXT UNIQUE,match_id TEXT,folder TEXT,title TEXT,type TEXT,mode TEXT,map TEXT,start_time TEXT,end_time TEXT,room_id TEXT,slots TEXT,entries TEXT,applied TEXT,status TEXT DEFAULT 'pending_kills',created TEXT,updated TEXT)`,
 `CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT,room_qr TEXT)`,
 `ALTER TABLE admins ADD COLUMN name TEXT`,`ALTER TABLE admins ADD COLUMN last_login TEXT`,`ALTER TABLE matches ADD COLUMN room_qr TEXT`,`ALTER TABLE tickets ADD COLUMN uid TEXT`,`ALTER TABLE tickets ADD COLUMN ign TEXT`,`ALTER TABLE tickets ADD COLUMN admin_reply TEXT`,`ALTER TABLE tickets ADD COLUMN replied_at TEXT`,`ALTER TABLE tickets ADD COLUMN reply_by TEXT`,`ALTER TABLE accounts ADD COLUMN pgaid TEXT`,`ALTER TABLE accounts ADD COLUMN device_id TEXT`,`ALTER TABLE accounts ADD COLUMN pfp TEXT`,`ALTER TABLE accounts ADD COLUMN pfp_at TEXT`,`ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge_status TEXT`,`ALTER TABLE accounts ADD COLUMN banner TEXT`,`ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0`,`ALTER TABLE notifications ADD COLUMN account_id INTEGER`,`ALTER TABLE notifications ADD COLUMN kind TEXT`,`ALTER TABLE notifications ADD COLUMN title TEXT`,`ALTER TABLE tickets ADD COLUMN quote_text TEXT`,`ALTER TABLE tickets ADD COLUMN quote_who TEXT`,`ALTER TABLE tickets ADD COLUMN reply_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_type TEXT`,`ALTER TABLE accounts ADD COLUMN ban_until TEXT`,`ALTER TABLE accounts ADD COLUMN last_login TEXT`,`ALTER TABLE accounts ADD COLUMN ban_reason TEXT`,`ALTER TABLE accounts ADD COLUMN ban_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_text TEXT`,`ALTER TABLE accounts ADD COLUMN warning_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_until TEXT`,`ALTER TABLE accounts ADD COLUMN edited_at TEXT`,`ALTER TABLE bookings ADD COLUMN rank TEXT`,`ALTER TABLE bookings ADD COLUMN mode TEXT`,`ALTER TABLE bookings ADD COLUMN match_id TEXT`,`ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0`,`ALTER TABLE sessions ADD COLUMN revoked TEXT`,`ALTER TABLE accounts ADD COLUMN block_call INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN block_chat INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN block_call_until TEXT`,`ALTER TABLE accounts ADD COLUMN block_chat_until TEXT`,`ALTER TABLE bookings ADD COLUMN counted INTEGER DEFAULT 0`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_uid ON accounts(uid)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_gmail ON accounts(gmail)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
@@ -327,7 +329,7 @@ const RESET_VERSION='reset-2026-12-14-v1';
 function factoryReset(force){
  const done=(db.prepare('SELECT v FROM settings WHERE k=?').get('factory_reset_version')||{}).v;
  if(!force&&done===RESET_VERSION)return false;
- for(const t of ['bookings','tickets','proofs','notifications','records','reset_requests','clips','otp_codes','sessions','matches','accounts'])
+ for(const t of ['match_records','bookings','tickets','proofs','notifications','records','reset_requests','clips','otp_codes','sessions','matches','accounts'])
    db.prepare('DELETE FROM '+t).run();
  for(const k of ['mode','map','match_time','booking_open','room_id','room_password','entry_price','prize_pool','min_rank','perspective','char_skill','gun_attr','headshot_only','airdrop','room_type','extra_rules'])
    db.prepare('DELETE FROM settings WHERE k=?').run(k);
@@ -347,8 +349,41 @@ function bookingOpen(m){m=m||getMatch();return !!(m&&m.match_time&&new Date(m.ma
    played +100 XP sirf LIVE END ke baad, server par ek hi baar (counted flag).
    Purani bookings ka match booking-time par pehle hi jud chuka tha, isliye pehli
    baar unhe counted mark kar do — dobara nahi judega, notification repeat nahi. */
+
+/* AUTO MATCH RECORD v0.67 (Abdullah 2026-12-15): match ka Live End (manual
+   end ya auto start+1.5h) hote hi record khud Match Records me folder ban
+   kar save — FREE MATCHES #1, #2... har match ka alag folder, saare booked
+   slot/team/player naam+UID snapshot ke saath. Admin folder khol kar slot
+   tap kare, har bande ke aage naam+kills bhare, OK dabaye to registered
+   player ka kills/XP/leaderboard update (delta hisaab — dobara OK par
+   double nahi, kills theek karke phir OK karo to sirf farak judega).
+   Manual ADD MATCH RECORD form bhi waisa hi raha. */
+function autoRecordEndedMatches(){try{
+ const t=Date.now();
+ for(const m of allMatches()){
+  if(!m.match_time)continue;
+  const end=matchEndMs(m);if(!end||end>t)continue;
+  const key=m.id+'|'+m.match_time;
+  if(db.prepare('SELECT id FROM match_records WHERE record_key=?').get(key))continue;
+  const bks=db.prepare('SELECT bk.*,a.uid AS cap_uid,a.name AS cap_name,a.pgaid AS cap_pgaid FROM bookings bk LEFT JOIN accounts a ON a.id=bk.captain_id WHERE bk.match_id=? ORDER BY bk.slot').all(m.id);
+  const slots=bks.map(bk=>{let pl=[];try{pl=JSON.parse(bk.players||'[]')}catch{}
+   return{slot:bk.slot,team:bk.team,rank:bk.rank||'',captainUid:bk.cap_uid||'',captainName:bk.cap_name||'',captainPgaid:bk.cap_pgaid||'',
+    players:pl.map(x=>({name:x.name||x.ign||'',uid:String(x.uid||'')}))}});
+  const type=m.type||'free';
+  const seq=(db.prepare('SELECT COUNT(*) c FROM match_records WHERE type=?').get(type).c||0)+1;
+  const folder=(type==='free'?'FREE MATCHES':String(m.name||'MATCH').toUpperCase())+' #'+seq;
+  db.prepare('INSERT OR IGNORE INTO match_records(record_key,match_id,folder,title,type,mode,map,start_time,end_time,room_id,slots,entries,applied,status,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+   .run(key,m.id,folder,m.name,type,m.mode,m.map||'Bermuda',m.match_time,new Date(end).toISOString(),m.room_id||'',JSON.stringify(slots),'[]','{}','pending_kills',now(),now());
+ }
+}catch(e){console.error('autoRecord',e.message)}}
+function pubMatchRecord(r){let slots=[],entries=[],applied={};
+ try{slots=JSON.parse(r.slots||'[]')}catch{} try{entries=JSON.parse(r.entries||'[]')}catch{} try{applied=JSON.parse(r.applied||'{}')}catch{}
+ return{id:r.id,folder:r.folder,title:r.title,type:r.type,mode:r.mode,map:r.map,startTime:r.start_time,endTime:r.end_time,roomId:r.room_id||'',
+  slots,entries,applied,status:r.status||'pending_kills',created:r.created,updated:r.updated,
+  bookedSlots:slots.length,totalPlayers:slots.reduce((n,s)=>n+((s.players||[]).length),0)}}
 let __settleAt=0;
 function settleEndedBookings(){const t=Date.now();if(t-__settleAt<4000)return;__settleAt=t;
+ autoRecordEndedMatches();
  try{
   if(!getSet('xp_settle_v65')){db.prepare('UPDATE bookings SET counted=1 WHERE COALESCE(counted,0)=0').run();setSet('xp_settle_v65','1');return}
   const rows=db.prepare('SELECT bk.id,bk.captain_id,m.name,m.match_time,m.opts FROM bookings bk JOIN matches m ON m.id=bk.match_id WHERE COALESCE(bk.counted,0)=0').all();
@@ -1009,6 +1044,56 @@ const server=http.createServer(async(req,res)=>{
      if(racc)playerNotif(racc.id,reply,'admin');
      return send(res,200,{ok:true,id:t.id,uid:t.uid||'',adminReply:reply,replyProof})}
    if(p==='/api/admin/records'){const q='%'+(u.searchParams.get('q')||'')+'%';return send(res,200,{records:db.prepare('SELECT * FROM records WHERE title LIKE ? OR detail LIKE ? OR created LIKE ? ORDER BY id DESC').all(q,q,q)})}
+
+   if(p==='/api/admin/match-records'&&req.method==='GET'){autoRecordEndedMatches();
+     return send(res,200,{records:db.prepare('SELECT * FROM match_records ORDER BY id DESC').all().map(pubMatchRecord)})}
+   if(p==='/api/admin/match-records/delete'&&req.method==='POST'){
+     const r=db.prepare('DELETE FROM match_records WHERE id=?').run(parseInt(b.id)||0);
+     return send(res,200,{ok:true,removed:r.changes})}
+   if(p==='/api/admin/match-records/kills'&&req.method==='POST'){
+     const rec=db.prepare('SELECT * FROM match_records WHERE id=?').get(parseInt(b.id)||0);
+     if(!rec)return send(res,404,{error:'Match record folder nahi mila — page refresh karo'});
+     const entriesIn=(Array.isArray(b.entries)?b.entries:[]).slice(0,60)
+       .map(x=>({name:String(x.name||'').trim().slice(0,40),uid:String(x.uid||'').replace(/\D/g,''),
+         kills:Math.max(0,Math.min(60,parseInt(x.kills)||0))}))
+       .filter(x=>x.name||x.uid);
+     if(!entriesIn.length)return send(res,400,{error:'Naam + kills bharo, phir OK dabao'});
+     let slots=[];try{slots=JSON.parse(rec.slots||'[]')}catch{}
+     const captainUids=new Set(slots.map(s=>String(s.captainUid||'')).filter(Boolean));
+     let applied={};try{applied=JSON.parse(rec.applied||'{}')}catch{}
+     const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+     const core=s=>norm(s).replace(/\d+$/,'');
+     const accs=db.prepare("SELECT * FROM accounts WHERE status='active'").all();
+     const updated=[],ignored=[],seen=new Set();
+     db.exec('BEGIN');
+     try{
+      for(const en of entriesIn){
+       let a=en.uid?accs.find(x=>String(x.uid)===en.uid):null;
+       if(!a&&en.name){let cand=accs.filter(x=>norm(x.name)===norm(en.name));
+         if(!cand.length&&core(en.name).length>=3)cand=accs.filter(x=>core(x.name)===core(en.name));
+         if(cand.length===1)a=cand[0];}
+       const key=a?('uid:'+a.uid):('name:'+norm(en.name||en.uid));
+       if(seen.has(key))continue;seen.add(key);
+       const prev=applied[key]||null;
+       const delta=en.kills-(prev?prev.kills||0:0);
+       if(!a){applied[key]={name:en.name,uid:en.uid,kills:en.kills,registered:false};
+         ignored.push((en.name||en.uid)+' (unregistered — leaderboard nahi badha)');continue}
+       const first=!prev;
+       const matchBonus=(first&&!captainUids.has(String(a.uid)))?1:0; /* captain ko match+100XP settle se mil chuka */
+       db.prepare('UPDATE accounts SET kills=MAX(0,COALESCE(kills,0)+?),xp=MAX(0,COALESCE(xp,0)+?),matches=COALESCE(matches,0)+? WHERE id=?')
+         .run(delta,delta*10+matchBonus*100,matchBonus,a.id);
+       const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);
+       applied[key]={name:en.name||a.name,uid:a.uid,pgaid:a.pgaid||'',kills:en.kills,registered:true};
+       if(delta!==0||first)playerNotif(a.id,'🏆 '+rec.folder+' ('+rec.title+') — 🎯 '+en.kills+' kills! Leaderboard update ho gaya, total kills '+(after.kills||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner');
+       updated.push({name:a.name,pgaid:a.pgaid||'',uid:a.uid,kills:en.kills,delta,totalKills:after.kills||0,
+         xpGain:delta*10+matchBonus*100,level:Math.floor(Math.sqrt((after.xp||0)/100))+1});
+      }
+      db.prepare("UPDATE match_records SET entries=?,applied=?,status='kills_done',updated=? WHERE id=?")
+        .run(JSON.stringify(entriesIn),JSON.stringify(applied),now(),rec.id);
+      db.exec('COMMIT');
+     }catch(e){db.exec('ROLLBACK');throw e}
+     return send(res,200,{ok:true,folder:rec.folder,updated,ignored,
+       record:pubMatchRecord(db.prepare('SELECT * FROM match_records WHERE id=?').get(rec.id))})}
    if(p==='/api/admin/clips'&&req.method==='GET')return send(res,200,{clips:db.prepare('SELECT * FROM clips ORDER BY id DESC').all()});
    if(p==='/api/admin/clips'&&req.method==='POST'){if(!['edit','drop'].includes(b.folder)||!b.title)return send(res,400,{error:'Choose folder and title'});db.prepare('INSERT INTO clips(folder,title,url,note,created) VALUES(?,?,?,?,?)').run(b.folder,b.title,b.url||'',b.note||'',now());return send(res,200,{ok:true})}
    if(p==='/api/admin/clips/delete'&&req.method==='POST'){db.prepare('DELETE FROM clips WHERE id=?').run(b.id);return send(res,200,{ok:true})}
