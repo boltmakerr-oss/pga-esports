@@ -2981,6 +2981,9 @@ body{top:0!important}
           <button class="chip" type="button" data-bot-q="kitne registered hain sab naam batao">👥 Registered List</button>
           <button class="chip" type="button" data-bot-q="top killer kaun hai">🎯 Top Killer</button>
           <button class="chip" type="button" data-bot-q="aaj kitne register hue">🆕 Aaj Register</button>
+          <button class="chip" type="button" data-bot-q="abhi kaun kaun booked hai timer ke saath">🎟️ Booked + Timer</button>
+          <button class="chip" type="button" data-bot-q="MP40 ka attribute batao">🔫 Gun Attribute</button>
+          <button class="chip" type="button" data-bot-q="sab match ka timer room id qr status batao">⏳ Match Timer / Room</button>
         </div>
         <div class="bot-log" id="aiAnswer"></div>
         <div class="bot-inputrow">
@@ -10765,6 +10768,14 @@ function botHelpText(){
   "• notification #10001 ko: message — ek bande ko\n"+
   "• notification #10001 #10002 ko: message — ek ek karke chune hue bande\n"+
   "• auto notification on / off / status — naya account + booking par khud notification\n\n"+
+  "🔫 FREE FIRE DEEP KNOWLEDGE\n"+
+  "• MP40 / M1887 / AWM / Woodpecker ka attribute batao — damage, range, fire rate, magazine sab\n"+
+  "• gun attribute skin ka matlab · character skill · headshot only · airdrop · gloo wall\n"+
+  "• Bermuda / Kalahari / Purgatory map · Heroic / Grandmaster rank · custom room rules\n\n"+
+  "🎟️ BOOKED / TIMER / ROOM (live)\n"+
+  "• abhi kaun kaun booked hai timer ke saath · Deadly booked hai kya, kaun se match me\n"+
+  "• sab match ka timer room id qr status · slot 3 par kaun hai · room id kab milega\n"+
+  "• Deadly ka booked slot hata do · booking remove slot 3\n\n"+
   "📊 REPORT\n"+
   "• full report · support pending · complaints · reset requests";
 }
@@ -10820,6 +10831,7 @@ function botOfferText(u){
     "2️⃣ kill ghata do — number bolo, jaise: kill ghata do 5\n"+
     "3️⃣ warning bhej do\n"+
     "4️⃣ PGA Badge do / hatao\n"+
+    "5️⃣ iska booked slot hata do\n"+
     "Bas number ya command type karo, Owner.";
 }
 function botPlayerCard(u){
@@ -10832,6 +10844,7 @@ function botPlayerCard(u){
     " · 🏆 Leaderboard Rank: "+(pos?"#"+pos:"—")+"\n"+
     "⚡ XP: "+(u.xp||0)+" · 📈 Level: "+levelOf(u.xp)+
     " · 🎮 Official Matches: "+(u.matches||0)+" · 👑 BOOYAH Wins: "+(u.wins||0)+"\n"+
+    botBookedLine(u)+"\n"+
     banStatusLine(u)+
     ((u.warning&&u.warning.until>Date.now())?"\n⚠️ Warning chal rahi hai — "+
       new Date(u.warning.until).toLocaleString("en-IN")+" tak":"")+
@@ -10882,6 +10895,230 @@ function botStatsAdjust(u,killsDelta,xpDelta){
   if(window.renderAdminPlayers)renderAdminPlayers();
   if(window.renderRankings)renderRankings();
 }
+
+/* ===== ADMIN AI DEEP v0.24: Free Fire gun/attribute + booked/timer/room
+   live detail + booking-hata action. Jawab question ke type ka hi. ===== */
+var BOT_GUNS={
+"mp40":{n:"MP40",t:"SMG",d:"Close range king — damage medium, fire rate bahut tez, movement fast. Squad rush / room custom me sabse zyada chalta hai.",a:"Damage ++ · Fire Rate ++ · Movement + · Range -- (door se kamzor)"},
+"m1887":{n:"M1887",t:"Shotgun (2 goli)",d:"Ek shot me close se banda gira deta hai, lekin sirf 2 goli — miss hua to reload me maroge. Rush ke liye best.",a:"Damage +++ · Range - · Reload slow · Magazine 2"},
+"m1014":{n:"M1014",t:"Shotgun",d:"Auto shotgun, close-mid range me lagatar damage. M1887 se easy, rush + cover fight dono me kaam ki.",a:"Damage ++ · Fire Rate + · Magazine badi · Range -"},
+"mag-7":{n:"MAG-7",t:"Shotgun",d:"Chhoti shotgun, pistol slot me aati hai — sniper ke saath combo best.",a:"Damage ++ · Magazine chhoti · Range -"},
+"spas12":{n:"SPAS12",t:"Shotgun",d:"Pump shotgun, ek shot bhari damage lekin slow.",a:"Damage +++ · Fire Rate -- · Range -"},
+"awm":{n:"AWM",t:"Sniper",d:"Sabse bhari sniper — headshot par level-3 helmet bhi tod deta hai. Long range king, goli kam milti hai.",a:"Damage ++++ · Range ++++ · Fire Rate -- · Magazine 5"},
+"kar98":{n:"Kar98K",t:"Sniper",d:"Bolt sniper, mid-long range me tez aur halki. Headshot damage bahut zyada.",a:"Damage +++ · Range +++ · Movement + · Magazine 5"},
+"m82b":{n:"M82B",t:"Anti-material Sniper",d:"Gloo wall / vehicle ke paar damage deta hai — camper ki gloo todne ke liye best.",a:"Damage +++ · Range ++++ · Gloo-pierce special"},
+"woodpecker":{n:"Woodpecker",t:"Marksman",d:"Semi-auto marksman, headshot damage + armor penetration zyada. Mid-long range me pro players ki pasand.",a:"Damage ++ · Armor Penetration ++ · Range +++ · Fire Rate +"},
+"svd":{n:"SVD",t:"Marksman",d:"Auto marksman, lagatar goli, mid-long range pressure ke liye.",a:"Damage ++ · Fire Rate ++ · Range +++"},
+"ac80":{n:"AC80",t:"Marksman",d:"Do goli ek saath burst — pehli lage to dusri extra damage. Mid range me khatarnak.",a:"Damage ++ (burst) · Range ++ · Accuracy +"},
+"aug":{n:"AUG",t:"AR",d:"Stable AR, recoil kam, mid range spray easy. Beginner + pro dono ke liye safe.",a:"Damage + · Accuracy ++ · Range ++ · Magazine 30"},
+"scar":{n:"SCAR",t:"AR",d:"Balanced AR — damage, range, stability sab medium. Har situation me chalti hai.",a:"Damage + · Range ++ · Stability ++"},
+"m4a1":{n:"M4A1",t:"AR",d:"Door tak seedhi goli, recoil sabse kam. Long spray ke liye best AR me se ek.",a:"Damage + · Range +++ · Accuracy ++ · Fire Rate +"},
+"ak47":{n:"AK47",t:"AR",d:"Damage bhari lekin recoil zyada — tap-tap headshot ke liye, spray mushkil.",a:"Damage ++ · Range ++ · Recoil zyada"},
+"groza":{n:"Groza",t:"AR (Airdrop)",d:"Airdrop AR — damage + fire rate dono upar, close-mid me sabko hara deti hai.",a:"Damage ++ · Fire Rate ++ · Range ++"},
+"xm8":{n:"XM8",t:"AR",d:"Scope ke saath aati hai, mid-long range ready gun. Movement bhi theek.",a:"Damage + · Range ++ · Scope inbuilt"},
+"famas":{n:"FAMAS",t:"AR (Burst)",d:"3 goli burst, mid range headshot burst khatarnak, close me kamzor.",a:"Damage + (burst) · Range ++ · Accuracy +"},
+"p90":{n:"P90",t:"SMG",d:"Magazine 50 goli — poori squad par spray, reload ki tension nahi. Damage kam.",a:"Magazine ++++ (50) · Fire Rate ++ · Damage -"},
+"ump":{n:"UMP",t:"SMG",d:"Armor penetration wali SMG — vest todne me tez, mid range bhi chalti hai.",a:"Armor Penetration ++ · Damage + · Range +"},
+"mp5":{n:"MP5",t:"SMG",d:"Stable SMG, recoil kam, close-mid dono me safe.",a:"Damage + · Accuracy ++ · Fire Rate +"},
+"vector":{n:"Vector",t:"SMG (Dual)",d:"Do haath me do Vector — fire rate sabse tez, close me melt kar deti hai, goli jaldi khatam.",a:"Fire Rate ++++ · Damage + · Range --"},
+"thompson":{n:"Thompson",t:"SMG",d:"Damage MP40 se zyada, fire rate thodi kam — close-mid balanced SMG.",a:"Damage ++ · Fire Rate + · Magazine badi"},
+"mac10":{n:"MAC10",t:"SMG",d:"Halki + tez SMG, movement fast, close rush ke liye.",a:"Movement ++ · Fire Rate ++ · Range -"},
+"desert eagle":{n:"Desert Eagle",t:"Pistol",d:"Pistol me sabse bhari damage — ek headshot me banda down ke kareeb.",a:"Damage +++ · Range + · Magazine 7"},
+"m500":{n:"M500",t:"Pistol (Scope)",d:"Scope wali pistol, door se tap damage.",a:"Range ++ · Damage + · Scope inbuilt"},
+"g18":{n:"G18",t:"Pistol (Auto)",d:"Auto pistol, close me chhoti SMG jaisi.",a:"Fire Rate ++ · Damage - · Range -"},
+"charge buster":{n:"Charge Buster",t:"Shotgun (Charge)",d:"Charge karke ek bhari shot — full charge par damage sabse zyada.",a:"Damage +++ (charge) · Range + · Slow"},
+"trogon":{n:"Trogon",t:"Shotgun",d:"Grenade launcher mode bhi hai — gloo ke peeche wale ko uda sakti hai.",a:"Damage ++ · Grenade mode special"},
+"m60":{n:"M60",t:"LMG",d:"Badi magazine LMG, gloo/vehicle todne aur cover fire ke liye.",a:"Magazine +++ · Damage + · Movement -"},
+"kord":{n:"Kord",t:"LMG",d:"Baith kar chalao to fire rate + damage badh jata hai — zone hold ke liye best.",a:"Damage ++ (crouch) · Magazine +++"},
+"m249":{n:"M249",t:"LMG (Airdrop)",d:"100 goli magazine, rukne ka naam nahi — squad wipe spray.",a:"Magazine ++++ (100) · Damage +"},
+"rgs50":{n:"RGS50",t:"Grenade Launcher",d:"Grenade fenkne wali gun — camper/gloo ke peeche blast damage.",a:"Blast damage · Range ++ · Goli kam"},
+"m79":{n:"M79",t:"Grenade Launcher",d:"Ek grenade shot, sahi lage to poori squad hil jati hai.",a:"Blast damage +++ · Magazine 1"},
+"crossbow":{n:"Crossbow",t:"Special",d:"Chup-chaap teer, bleeding damage — awaaz nahi aati.",a:"Damage ++ · Silent · Slow reload"}
+};
+function botGunAnswer(q){
+  var keys=Object.keys(BOT_GUNS).sort(function(a,b){return b.length-a.length});
+  for(var i=0;i<keys.length;i++){
+    if(q.indexOf(keys[i])>=0){
+      var g=BOT_GUNS[keys[i]];
+      return "🔫 "+g.n+" — "+g.t+"\n"+g.d+"\n📊 Attribute: "+g.a+
+        "\n⚠️ Note: har update me gun balance thoda badal sakta hai, ye general pro knowledge hai."+
+        "\nAur gun pucho: AWM · M1887 · Woodpecker · MP40 — ya likho: gun attribute skin ka matlab";
+    }
+  }
+  if(/(gun attribute|attribute skin|gun skin)/.test(q))
+    return "🔫 GUN ATTRIBUTE SKIN ka matlab:\n"+
+      "• Skin ke saath gun ki taakat badalti hai — jaise Damage ++ matlab zyada damage, Range + matlab door tak asar, Fire Rate + matlab goli tez, Magazine + matlab zyada goli, Reload Speed + matlab jaldi reload, Movement + matlab gun haath me tez chaloge.\n"+
+      "• Jahan + hai wahan fayda, jahan - hai wahan kamzori — jaise Damage ++ / Range - wali skin close me raja, door me kamzor.\n"+
+      "• PGA custom room me Gun Attributes ON/OFF admin match setting se hota hai — OFF rakho to sabki gun barabar, sirf skill chalegi. Abhi ke match: "+
+      matches.map(function(m){return m.name+" = GunAttr "+(m.gunAttr||"Off")}).join(" · ")+
+      "\nKisi gun ka naam likho, uska pura attribute bata dunga: MP40 · M1887 · AWM";
+  if(/(character skill|char skill|skill on|skill off)/.test(q))
+    return "🦸 CHARACTER SKILL: Alok (speed+heal), Kelly (daud tez), Chrono (shield), Skyler (gloo todna), Wukong (jhaadi banna), Dimitri (khud revive) jaise character ki khaas taakat.\n"+
+      "PGA match me Character Skill ON/OFF admin setting se hai — abhi: "+
+      matches.map(function(m){return m.name+" = "+(m.charSkill||"On")}).join(" · ")+
+      "\nOFF rakho to sirf gun skill chalegi, character taakat nahi.";
+  if(/headshot/.test(q))
+    return "🎯 HEADSHOT ONLY mode: sirf sir par goli lagegi tabhi damage hoga, body shot bekaar. Aim training ke liye best.\nAbhi ke match: "+
+      matches.map(function(m){return m.name+" = Headshot "+(m.headshotOnly||"Off")}).join(" · ");
+  if(/gloo/.test(q))
+    return "🧱 GLOO WALL: turant khadi hone wali barf ki deewar — goli se bachne, revive karne, rush rokne ke kaam aati hai. Room custom me gloo spam aam hai; M82B / Skyler skill gloo tod deti hai.";
+  if(/(bermuda|kalahari|purgatory|alpine|nexterra|map)/.test(q)&&/(map|kaun|kaisa|batao|detail)/.test(q))
+    return "🏝️ FREE FIRE MAPS:\n• BERMUDA — sabse purana, bada map, Peak/Clock Tower hot drop, PGA free match yahi hota hai.\n• KALAHARI — registan, khula area, sniper ke liye best.\n• PURGATORY — chhota map, tez fight, rush zyada.\n• ALPINE / NEXTERRA — naye map, unchai + naye area.\nAbhi ke PGA match map: "+
+      matches.map(function(m){return m.name+" = "+mapLabel(m)}).join(" · ");
+  if(/(heroic|grandmaster|diamond|platinum|gold rank|rank system|br rank)/.test(q))
+    return "💎 BR RANK SYSTEM (neeche se upar): Bronze → Silver → Gold → Platinum → Diamond → Heroic → Grandmaster.\n"+
+      "PGA match me minimum rank admin set karta hai — abhi: "+
+      matches.map(function(m){return m.name+" = Min "+(m.minRank||"Diamond")}).join(" · ")+
+      "\nUsse neeche rank wala slot book nahi kar payega.";
+  if(/(custom room|room card|advanced room)/.test(q)&&!/(room id|room pass|password|qr|kab milega|set hai)/.test(q))
+    return "🏠 CUSTOM ROOM: apna banaya room jisme 48 player (12 squad × 4) khelte hain. Admin Room ID + Password/QR deta hai, booked bande 10 minute pehle join karte hain.\n"+
+      "PGA rule: chaaro bande group me join karo, galat/unregistered banda aaya to captain freeze/ban.";
+  if(/(clash squad|lone wolf|craftland|br ranked|battle royale)/.test(q))
+    return "🎮 MODES:\n• BR (Battle Royale) — 48 player, last squad BOOYAH, PGA tournament yahi hai (Solo 48×1, Duo 24×2, Squad 12×4).\n• Clash Squad — 4v4 chhote round, paisa se gun kharido.\n• Lone Wolf — 1v1 duel.\n• Craftland — apna map banao.";
+  if(/booyah/.test(q)&&/(matlab|kya|meaning)/.test(q))
+    return "👑 BOOYAH matlab match jeet gaye — last squad zinda bachi. PGA me BOOYAH par +100 XP aur winner slide par naam aata hai.";
+  return null;
+}
+function botMatchTimer(m){
+  if(typeof matchTimerText==="function")return matchTimerText(m);
+  if(!m.matchTime)return "⏳ Time not set yet";
+  var left=m.matchTime-Date.now();
+  return left>0?"⏳ Starts in "+fmtCountdown(left):"🔴 LIVE / shuru ho gaya";
+}
+function botMatchLine(m,showRoom){
+  var bs=matchBookings(m),mi=modeInfo(m);
+  var roomSet=!!(m.roomId||m.roomPass||m.roomQr);
+  var unlock=m.matchTime?m.matchTime-10*60000:null;
+  var roomTxt=!roomSet?"🔑 Room ID/QR abhi set nahi":
+    (unlock&&Date.now()>=unlock?"🔑 Room UNLOCKED hai (booked ko dikh raha hai)":
+     "🔑 Room set hai, booked ko "+(unlock?fmtCountdown(unlock-Date.now()):"—")+" me unlock hoga (match se 10 min pehle)");
+  return "🏆 "+m.name+" · "+mi.icon+" "+mi.label+" "+mi.slots+"×"+mi.per+" · 🏝️ "+mapLabel(m)+"\n"+
+    "   🗓️ "+fmtTime(m.matchTime)+" · "+botMatchTimer(m)+"\n"+
+    "   🎟️ Booked "+bs.length+"/"+mi.slots+" slot · "+(mi.slots-bs.length)+" slot khali · "+
+    (m.entryPrice>0?"💰 Entry ₹"+m.entryPrice:"⭐ FREE")+
+    (m.prizePool>0?" · 🏆 Prize ₹"+m.prizePool:"")+"\n"+
+    "   "+roomTxt+(m.roomQr?" · 📷 QR set hai":"")+
+    "\n   ⚙️ "+(m.perspective||"TPP")+" · Min "+(m.minRank||"Diamond")+
+    " · CharSkill "+(m.charSkill||"On")+" · GunAttr "+(m.gunAttr||"Off")+
+    (m.headshotOnly==="On"?" · 🎯 HEADSHOT ONLY":"")+
+    (showRoom&&roomSet?"\n   🔑 Room ID: "+(m.roomId||"—")+" · Password: "+(m.roomPass||"—")+(m.roomQr?" · QR laga hai":""):"");
+}
+function botPlayerBookings(u){
+  var out=[];
+  matches.forEach(function(m){
+    matchBookings(m).forEach(function(b){
+      var inTeam=(b.players||[]).some(function(pl){return String(pl.uid)===String(u.uid)});
+      if(inTeam||String(b.email)===String(u.uid))
+        out.push({match:m,booking:b,captain:String(b.email)===String(u.uid)});
+    });
+  });
+  return out;
+}
+function botBookedLine(u){
+  var list=botPlayerBookings(u);
+  if(!list.length)return "🎟️ Booked: abhi kisi match me slot book nahi hai.";
+  return "🎟️ Booked: "+list.map(function(x){
+    return x.match.name+" Slot "+x.booking.slot+" ("+x.booking.team+")"+
+      (x.captain?" 👑Captain":"")+" · "+botMatchTimer(x.match)}).join(" | ");
+}
+function botRemoveBooking(u,matchFilter,slotFilter){
+  var list=botPlayerBookings(u).filter(function(x){
+    if(slotFilter&&x.booking.slot!==slotFilter)return false;
+    if(matchFilter&&x.match.name.toLowerCase().indexOf(matchFilter)<0)return false;
+    return true});
+  if(!list.length)return "ℹ️ "+u.ign+" ka koi booked slot nahi mila — hatane ko kuch nahi hai.";
+  if(list.length>1&&!matchFilter&&!slotFilter)
+    return "🎟️ "+u.ign+" "+list.length+" match me booked hai:\n"+
+      list.map(function(x,i){return (i+1)+". "+x.match.name+" · Slot "+x.booking.slot+" · "+x.booking.team+" · "+botMatchTimer(x.match)}).join("\n")+
+      "\nKaun sa hataun? Match ka naam likho, jaise: "+list[0].match.name+" ka booking hata do "+u.ign;
+  var done=[];
+  list.forEach(function(x){
+    x.match.bookings=matchBookings(x.match).filter(function(b){return b.slot!==x.booking.slot});
+    if(String(x.match.id)===String(selectedMatchId))bookings=x.match.bookings;
+    done.push(x.match.name+" Slot "+x.booking.slot+" ("+x.booking.team+")");
+    try{
+      var at=localStorage.getItem("pga_admin_token")||"";
+      if(at)fetch("/api/admin/booking/delete",{method:"POST",
+        headers:{"Content-Type":"application/json",Authorization:"Bearer "+at},
+        body:JSON.stringify({matchId:x.match.id,slot:x.booking.slot})})
+        .then(function(){if(window.__pgaAdminSync)__pgaAdminSync()}).catch(function(){});
+    }catch(_){}
+  });
+  if(typeof persistMatches==="function")persistMatches();
+  if(window.renderAdminBookings)renderAdminBookings();
+  if(window.renderAll)renderAll();
+  return "✅ Done — BOOKED SLOT HATA DIYA.\n👤 "+u.ign+" · "+pgaIdText(u)+
+    "\n🎟️ Hataya: "+done.join(" | ")+"\n🕐 "+nowText()+
+    "\nSlot ab khali hai, dusra banda book kar sakta hai.";
+}
+function botDeepAnswer(raw,q){
+  /* booking hata action */
+  if(/(booked|booking|slot)/.test(q)&&/(hata|remove|cancel|delete|nikal)/.test(q)&&
+     !/(list|kaun|kitne)/.test(q)){
+    var slotM=q.match(/slot\s*(\d+)/);
+    var u1=botFindTarget(raw,q);
+    if(u1&&!u1.ambiguous){
+      var mf=null;
+      matches.forEach(function(m){if(q.indexOf(m.name.toLowerCase())>=0)mf=m.name.toLowerCase()});
+      return botRemoveBooking(u1,mf,slotM?parseInt(slotM[1],10):null);
+    }
+    if(slotM){
+      var n1=parseInt(slotM[1],10),found=[];
+      matches.forEach(function(m){var b=slotBooking(n1,m);if(b)found.push({m:m,b:b})});
+      if(!found.length)return "ℹ️ Slot "+n1+" kisi match me booked nahi hai.";
+      if(found.length>1)return "🎟️ Slot "+n1+" "+found.length+" match me booked hai: "+
+        found.map(function(x){return x.m.name+" ("+x.b.team+")"}).join(" · ")+
+        "\nMatch ka naam likh kar bolo, jaise: booking hata do slot "+n1+" "+found[0].m.name;
+      var cap=userByUid(found[0].b.email);
+      if(cap)return botRemoveBooking(cap,found[0].m.name.toLowerCase(),n1);
+      found[0].m.bookings=matchBookings(found[0].m).filter(function(b){return b.slot!==n1});
+      if(typeof persistMatches==="function")persistMatches();
+      return "✅ Done — "+found[0].m.name+" Slot "+n1+" ("+found[0].b.team+") booking hata diya.";
+    }
+    return "🤖 Kiska booking hataun, Owner? Naam/UID/Gmail likho, jaise: Deadly ka booked slot hata do";
+  }
+  /* gun / free fire knowledge */
+  var gun=botGunAnswer(q);
+  if(gun)return gun;
+  /* ek bande ka booked/timer */
+  if(/(booked|booking|slot|timer|room)/.test(q)){
+    var u2=botFindTarget(raw,q);
+    if(u2&&!u2.ambiguous&&!/(sab|saare|kaun kaun|list)/.test(q)){
+      __botLastUid=String(u2.uid);
+      var list=botPlayerBookings(u2);
+      if(!list.length)
+        return "🎟️ "+u2.ign+" ("+pgaIdText(u2)+") abhi kisi match me BOOKED NAHI hai.\n"+
+          "🎯 Kills "+(u2.kills||0)+" · Level "+levelOf(u2.xp)+botOfferText(u2);
+      return "🎟️ "+u2.ign+" ("+pgaIdText(u2)+") BOOKED hai:\n"+
+        list.map(function(x){
+          return botMatchLine(x.match,false)+"\n   👥 Slot "+x.booking.slot+" · Team "+x.booking.team+
+            (x.captain?" · 👑 Captain hai":" · Player hai")+
+            "\n   Squad: "+(x.booking.players||[]).map(function(pl){
+              var r=userByUid(pl.uid);
+              return pl.ign+(r?" ✅":" 🔴unregistered")}).join(", ");
+        }).join("\n\n")+botOfferText(u2);
+    }
+  }
+  /* sab match timer/room/booked live */
+  if(/(timer|room id|room pass|password|qr|kab milega|kab khulega|unlock)/.test(q)||
+     /(abhi|kaun kaun|saare|sab).*(booked|booking)/.test(q)||
+     /(match).*(timer|status|detail|kab)/.test(q)){
+    var showRoom=/(room id|password|pass kya|id kya)/.test(q);
+    var totalB=matches.reduce(function(a,m){return a+matchBookings(m).length},0);
+    return "⏳ LIVE MATCH / TIMER / ROOM STATUS\n🕐 "+nowText()+
+      " · 🏆 "+matches.length+" match · 🎟️ Kul booked slot "+totalB+"\n\n"+
+      sortedMatches(matches).map(function(m){
+        var bs=matchBookings(m).slice().sort(function(a,b){return a.slot-b.slot});
+        return botMatchLine(m,showRoom)+
+          (bs.length?"\n   🎟️ "+bs.map(function(b){
+            var cap=(b.players||[])[0];
+            return "Slot "+b.slot+" "+b.team+(cap?" (👑"+cap.ign+")":"")}).join(" · "):
+            "\n   🎟️ Abhi koi slot book nahi");
+      }).join("\n\n")+
+      "\n\nKisi bande ka naam likho — uska booked/timer bata kar freeze/booking-hata offer dunga.";
+  }
+  return null;
+}
 function botAnswer(rawInput){
   var raw=botNorm(String(rawInput||"").trim());
   var q=raw.toLowerCase();
@@ -10894,6 +11131,8 @@ function botAnswer(rawInput){
       " · 🏆 Matches: "+matches.length+"\n"+
       "Naam / UID / Gmail / #10001 likh kar pucho, jaise: Deadly ke kitne kill hain\n"+
       "Saare command: help";
+  var __deep=botDeepAnswer(raw,q);
+  if(__deep)return __deep;
   /* ---- AUTO NOTIFICATION ---- */
   if(/auto\s*(notification|notif)/.test(q)){
     var st=autoNotifState();
@@ -10957,7 +11196,7 @@ function botAnswer(rawInput){
   }
 
   /* ---- CONTEXT FOLLOW-UP: detail ke baad 1/2/3/4 ya haan ---- */
-  if(__botOffer&&__botLastUid&&/^[1-4]$/.test(q.trim())){
+  if(__botOffer&&__botLastUid&&/^[1-5]$/.test(q.trim())){
     var ctxU=userByUid(__botLastUid);
     if(ctxU){
       if(q.trim()==="1"){__botOffer=false;
@@ -10972,6 +11211,8 @@ function botAnswer(rawInput){
       if(q.trim()==="4"){__botOffer=false;
         return botAnswer("pga badge "+(ctxU.verified?"hatao ":"do ")+
           pgaIdText(ctxU).replace("PGAID ",""));}
+      if(q.trim()==="5"){__botOffer=false;
+        return botRemoveBooking(ctxU,null,null);}
     }
   }
   /* ---- KILL / XP GHATA-BADHA (naam/UID/Gmail/context) ---- */
@@ -11343,6 +11584,7 @@ function botAnswer(rawInput){
     "• suspend #10001 1 din / 2 din / 3 din\n"+
     "• freeze #10001 · permanent ban #10001 · unban #10001\n"+
     "• kick list · booked list · full report\n"+
+    "• MP40 ka attribute · abhi kaun booked hai timer ke saath · Deadly ka booking hata do\n"+
     "• notification sab ko: message · auto notification on\n"+
     "Saare command ke liye likho: help";
 }
