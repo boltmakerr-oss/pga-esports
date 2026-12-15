@@ -12596,12 +12596,21 @@ window.__pgaHealProfile=function(a){
   try{
     if(!a||!tok())return;
     var old=(typeof userByUid==="function")?userByUid(a.uid):null;
-    var __hk=String(a.uid)+"|"+((old&&old.pfp)||"").length+"|"+((old&&old.banner)||"").length;
-    if(window.__pgaHealKey===__hk)return;window.__pgaHealKey=__hk;
+    var __lp=(old&&old.pfp)||"",__lb=(old&&old.banner)||"";
+    try{var __st=JSON.parse(localStorage.getItem("pga_pfp_store")||"{}");
+      if(!__lp&&__st[String(a.uid)]&&__st[String(a.uid)].pfp)__lp=__st[String(a.uid)].pfp;}catch(_){}
+    var __hk=String(a.uid)+"|"+__lp.length+"|"+__lb.length;
+    if(window.__pgaHealKey===__hk)return;
+    if(window.__pgaHealBusy)return;
     var jobs=[];
-    if(old&&old.pfp&&!a.pfp)jobs.push(api("/api/profile/pfp","POST",{pfp:old.pfp}).catch(function(){}));
-    if(old&&old.banner&&!a.banner)jobs.push(api("/api/profile/banner","POST",{banner:old.banner}).catch(function(){}));
-    if(jobs.length)Promise.all(jobs).then(function(){if(window.__pgaMePoll)window.__pgaMePoll()});
+    if(__lp&&!a.pfp)jobs.push(api("/api/profile/pfp","POST",{pfp:__lp}));
+    if(__lb&&!a.banner)jobs.push(api("/api/profile/banner","POST",{banner:__lb}));
+    if(!jobs.length){window.__pgaHealKey=__hk;return}
+    window.__pgaHealBusy=true;
+    Promise.all(jobs).then(function(){window.__pgaHealBusy=false;window.__pgaHealKey=__hk;
+      try{toast("🖼️ PFP server par save ho gaya — dusre phone par bhi yahi dikhega 🦅")}catch(_){}
+      if(window.__pgaMePoll)window.__pgaMePoll()})
+    .catch(function(){window.__pgaHealBusy=false;/* fail = agle poll par dobara try, key band nahi */});
   }catch(e){}
 };
 function setMe(a){
@@ -13784,7 +13793,7 @@ window.__pgaOtherDeviceLogout=function(msg){
  document.getElementById("pgaKickedOk").onclick=function(){d.remove();window.__pgaKickedDone=false};
 };
 var lastMe='';
-function pollMe(){if(!tok()||document.hidden)return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag].join('|');if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
+function pollMe(){if(!tok())return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag].join('|');if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
  if(a.status!=='active'||a.ban){var bk2=String(a.uid)+'|'+(a.ban?a.ban.type:'')+'|'+(a.ban?a.ban.until||a.ban.banUntil||'':'')+'|'+(a.ban?a.ban.reason||'':'');
   if(window.__banPopupKey!==bk2){window.__banPopupKey=bk2;
    var bu={uid:a.uid,pgaid:a.pgaid,ign:a.ign||a.name,name:a.name,
@@ -13845,7 +13854,7 @@ window.__pgaOpenThread=function(uid){presenceOn(uid);var a=(window.__pgaAcc||[])
   if(f){var r=new FileReader();r.onload=function(){send(r.result)};r.readAsDataURL(f)}else send('')}};
 window.__pgaDelTicket=function(id){api('/api/admin/tickets/delete',{admin:true,method:'POST',body:JSON.stringify({id:id})}).then(function(){toast('✅ Deleted');openChats()}).catch(function(e){toast(e.message)})};
 window.__pgaDelThread=function(uid){api('/api/admin/tickets/delete-thread',{admin:true,method:'POST',body:JSON.stringify({uid:String(uid)})}).then(function(){toast('✕ Is ID ke saare message hata diye');presenceOff();openChats()}).catch(function(e){toast(e.message)})};
-pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollPresence()},2000);setInterval(pollMe,900);
+pollNotif();pollMe();pollPresence();setInterval(function(){pollNotif();pollPresence()},2000);setInterval(pollMe,900);document.addEventListener('visibilitychange',function(){if(!document.hidden){pollMe();if(window.__pgaMePoll)window.__pgaMePoll()}});window.addEventListener('focus',function(){pollMe()});
 })();
 </script>
 
