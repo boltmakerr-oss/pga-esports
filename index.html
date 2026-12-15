@@ -975,9 +975,9 @@ body.no-anim *,body.no-anim *::before,body.no-anim *::after{
   animation:bsPop .45s cubic-bezier(.2,1.4,.3,1) both}
 .ban-card .circle3d{margin:0 auto}
 .ban-card .circle3d img{border-color:rgba(255,51,85,.9);filter:grayscale(.55) brightness(.85)}
-.ban-title{font-family:Orbitron;font-weight:900;letter-spacing:2px;line-height:1.15;
+.ban-title{font-family:Orbitron;font-weight:900;letter-spacing:2px;line-height:1.15;text-transform:uppercase;transform:perspective(500px) rotateX(8deg);
   font-size:clamp(26px,7.4vw,36px);margin-top:20px;color:#ff4d6d;
-  text-shadow:0 0 20px rgba(255,51,85,.75)}
+  text-shadow:0 2px 0 #7a0c24,0 4px 0 #5c081b,0 6px 0 #3d0512,0 10px 24px rgba(0,0,0,.8),0 0 26px rgba(255,51,85,.85)}
 .ban-sub{color:#ffd7de;font-weight:800;font-size:17px;line-height:1.45;margin:12px 0 0}
 .ban-timer{font-family:Orbitron;font-weight:900;letter-spacing:2px;margin-top:16px;
   font-size:clamp(24px,7vw,34px);color:var(--gold);text-shadow:0 0 18px rgba(255,197,49,.7);
@@ -1118,9 +1118,10 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
 .support-thread{border:1.5px solid var(--line);border-radius:16px;padding:13px;margin-bottom:11px;
   background:rgba(255,255,255,.045)}
 .support-thread.unread{border-color:rgba(255,197,49,.85);box-shadow:var(--glow-gold)}
+.complaint-row{display:flex;flex-direction:column;gap:8px}.complaint-row .support-msg.user{align-self:flex-start}.complaint-row .support-msg.admin{align-self:flex-end}
 .support-msgs{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;
   padding:10px 2px;margin:10px 0}
-.support-msg{max-width:88%;padding:10px 12px;border-radius:15px;font-weight:700;line-height:1.42;
+.support-msg{width:fit-content;max-width:88%;padding:10px 12px;white-space:pre-line;word-break:break-word;border-radius:15px;font-weight:700;line-height:1.42;
   white-space:pre-line;word-break:break-word}
 .support-msg.user{align-self:flex-start;background:#fff;color:#111;border-bottom-left-radius:5px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
 .support-msg.admin{align-self:flex-end;background:linear-gradient(160deg,#22c55e,#128c4a);color:#fff;border-bottom-right-radius:5px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
@@ -2154,6 +2155,7 @@ body{top:0!important}
     <div><h1>PGA <span>ESPORTS</span></h1><div class="sub">FREE FIRE ARENA</div></div>
     </div>
     <div class="top-actions">
+      <button class="head-iconbtn" id="shareBtn" type="button" aria-label="Share PGA ESPORTS" title="Share">↗</button>
       <button class="head-iconbtn" id="bellBtn" type="button" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.6 3.2H4.4z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg><span id="bellBadge" class="hidden">0</span></button>
       <button class="head-iconbtn" id="themeBtn" type="button" aria-label="Day / Night background" title="Day / Night">☀️</button>
       <button class="head-iconbtn" id="settingsBtn" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button>
@@ -2311,7 +2313,7 @@ body{top:0!important}
   <section class="tabpage" id="page-account">
     <h2 class="page-title">MY <span>PROFILE</span></h2>
     <div class="card glow">
-      <img class="banner-img" src="eagle.jpg" alt="PGA Esports eagle">
+      <img class="banner-img" id="accBanner" src="eagle.jpg" alt="PGA Esports eagle">
       <div class="profile-head">
         <span class="ava-badge-wrap"><img class="avatar" id="accAvatar" src="eagle.jpg" alt="Profile PFP"><img class="pga-badge-corner hidden" id="accBadgeCorner" src="eagle.jpg" alt="PGA Badge" title="PGA Badge"></span>
         <div style="min-width:0">
@@ -4487,6 +4489,7 @@ $("#saveProfileBtn").addEventListener("click",function(){
       if(String(b.email)===String(oldUid))b.email=uid})});
     persistMatches()}
   save("pga_users",users);renderAccount();
+  try{var _t3=localStorage.getItem("pga_api_token");if(_t3)fetch("/api/profile/edit",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+_t3},body:JSON.stringify({name:ign})}).catch(function(){})}catch(_){}
   $("#accOk").style.color="";$("#accOk").textContent="Profile saved! Next edit after 7 days.";
 });
 function checkPlayed(){
@@ -5324,6 +5327,7 @@ window.renderAdminBookings=function(){
     m.bookings=matchBookings(m).filter(function(x){return x.slot!==+btn.dataset.delBooking});
     if(String(m.id)===String(selectedMatchId))bookings=m.bookings;
     persistMatches();renderAdminBookings();renderAll();toast("Booking removed.");
+    try{var _at2=localStorage.getItem("pga_admin_token");if(_at2)fetch("/api/admin/booking/delete",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+_at2},body:JSON.stringify({matchId:m.id,slot:+btn.dataset.delBooking})}).then(function(){if(window.__pgaAdminSync)__pgaAdminSync()}).catch(function(){})}catch(_){}
   })});
 };
 var pendingAdminMode=null; /* select kiya mode — OK dabane par hi client ko dikhega */
@@ -7696,17 +7700,17 @@ window.showBanScreen=function(u){
   if(typeof showAuthForm==="function")showAuthForm("login");
   var title=$("#banTitle"),text=$("#banText"),until=$("#banUntil");
   if(st.type==="perm"){
-    title.textContent="🚫 This account is banned";
+    title.textContent="🚫 PERMANENT BAN";
     text.textContent="This account is PERMANENTLY BANNED. "+
       "This account will not open now.";
-    until.textContent="UID "+u.uid+" · "+(u.ign||u.name||"");
+    until.textContent=(u.pgaid?u.pgaid+" · ":"")+"UID "+u.uid+" · "+(u.ign||u.name||"");
   }else if(st.type==="freeze"){
-    title.textContent="🧊 This account is frozen";
+    title.textContent="🧊 FROZEN";
     text.textContent="This account is FROZEN. "+
       "The account opens only when the admin unbans it.";
-    until.textContent="UID "+u.uid+" · "+(u.ign||u.name||"");
+    until.textContent=(u.pgaid?u.pgaid+" · ":"")+"UID "+u.uid+" · "+(u.ign||u.name||"");
   }else{
-    title.textContent="🚫 This account is banned";
+    title.textContent="🚫 TEMPORARY BAN";
     text.textContent="This account is banned temporarily — "+
       banLeftText(st.until)+". The account opens by itself when the timer ends.";
     until.textContent="Ban ends: "+new Date(st.until).toLocaleString("en-IN")+
@@ -7734,7 +7738,14 @@ document.addEventListener("click",function(e){
   if(!e.target||e.target.id!=="banOkBtn")return;
   var scr=$("#banScreen");if(scr)scr.classList.add("hidden");
   window.__banUid=null;
-  if(typeof enterApp==="function")enterApp();
+  try{localStorage.removeItem("pga_api_token")}catch(_){}
+  sessionEmail=null;enteredUid=null;loginStampedUid=null;
+  save("pga_session",null);removeKey("pga_session_backup");
+  var app=$("#appView"),tab=$("#tabbar"),auth=$("#authView");
+  if(app)app.classList.add("hidden");if(tab)tab.classList.add("hidden");
+  if(auth)auth.classList.remove("hidden");
+  if(typeof showAuthForm==="function")showAuthForm("login");
+  window.scrollTo(0,0);
 });
 /* har 1 second: ban laga? turant screen + logout. Timer bhi yahi chalata hai. */
 window.checkBanNow=function(){
@@ -10379,9 +10390,9 @@ window.__lsServerFetch=function(){
   if(!id||id.error||!id.key)return;
   var gmail=id.gmail||(id.account?id.account.gmail||"":"");
   var pga=id.pga||(id.account?pgaIdText(id.account):"");
-  if(!gmail&&!pga)return;
-  var q="/api/support/mine?uid="+encodeURIComponent(id.key)+"&gmail="+encodeURIComponent(gmail)+"&pgaid="+encodeURIComponent(pga);
-  api(q).then(function(r){
+  if(!gmail)return;
+  var q="/api/support/mine?uid="+encodeURIComponent(id.key)+"&gmail="+encodeURIComponent(gmail);
+  fetch(q).then(function(x){return x.json()}).then(function(r){
     var all=supportThreads(),th=all[id.key];
     if(!th){th={uid:id.key,messages:[],unreadAdmin:0,updatedAt:Date.now()};all[id.key]=th}
     var changed=false;
@@ -11375,6 +11386,7 @@ document.addEventListener("click",function(e){
     if(window.renderHomeProfile)renderHomeProfile();
     if(window.renderRankings)renderRankings();
     toast("🖼️ PFP saved permanently! Next change after 7 days 🦅");
+    try{var _t=localStorage.getItem("pga_api_token");if(_t)fetch("/api/profile/pfp",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+_t},body:JSON.stringify({pfp:meUser.pfp})}).then(function(x){return x.json()}).then(function(r){if(r&&r.error)toast("⚠️ "+r.error)}).catch(function(){})}catch(_){}
   }
 });
 
@@ -11572,8 +11584,10 @@ window.renderBadgeBox=function(){
   if(u.pgaBadge)status='<p style="font-weight:900;color:var(--green);margin:10px 0 0">✅ PGA BADGE IS ACTIVE — the eagle badge shows on your profile corner, Home and Rankings 🦅</p>';
   else if(req&&req.status==="pending")status='<p style="font-weight:900;color:var(--gold);margin:10px 0 0">⏳ Your application is with the admin — after the gameplay check, if approved, the badge applies instantly and a notification arrives.</p>';
   else if(req&&req.status==="rejected")status='<p style="font-weight:900;color:#ff8296;margin:10px 0 0">❌ Approval was not given this time. Play more matches, strengthen your gameplay — then you can apply again.</p>';
-  else if(!eligible)status='<p style="font-weight:800;color:var(--muted);margin:10px 0 0">🔒 The Apply button opens as soon as the first 5 criteria above are complete. Very few warriors get this badge — keep working hard 🔥</p>';
+  else if(!eligible)status='<p style="font-weight:800;color:var(--muted);margin:10px 0 0">🔒 Complete the criteria above — ticks update live as you play. Very few warriors get this badge — keep working hard 🔥</p>';
   else status="";
+  if(u.pgaBadge){box.innerHTML='<h3>🦅 PGA BADGE — ONLY FOR PRO WARRIORS</h3>'+status+
+    '<p style="font-weight:700;color:var(--muted);margin:8px 0 0">🎁 <b style="color:var(--gold)">Benefits:</b> eagle badge on profile/Home/Rankings · match + room information first · priority admin support · trusted pro identity.</p>';return}
   box.innerHTML='<h3>🦅 PGA BADGE — ONLY FOR PRO WARRIORS</h3>'+
     '<p style="color:var(--muted);font-weight:700;margin:7px 0 0">This is the <b style="color:var(--gold)">PGA Badge</b> — a small <b style="color:var(--gold)">eagle badge</b> on your profile corner. Even after completing the criteria, the badge is given only with <b style="color:var(--gold)">admin approval after watching your gameplay</b>, otherwise not.</p>'+
     '<ul class="badge-crit">'+crit.map(function(c){
@@ -11581,10 +11595,7 @@ window.renderBadgeBox=function(){
         '<span>'+esc(c.label)+'</span><span class="prog">'+esc(c.prog)+'</span></li>';
     }).join("")+'</ul>'+
     '<p style="font-weight:700;color:var(--muted);margin:0 0 11px">🎁 <b style="color:var(--gold)">Benefits:</b> eagle badge on profile/Home/Rankings · match + room information first · priority admin support · trusted pro identity — faster slot/room checks · badge with your name on the winner slide.</p>'+
-    (u.pgaBadge?"":'<div class="field"><label>Write about your best gameplay (recording / clip note)</label>'+
-      '<input id="badgeGameplay" placeholder="e.g. 9 kills in the last squad match, recording is ready" maxlength="160" autocomplete="off"></div>'+
-      '<button class="btn btn-gold btn-sm" id="badgeApplyBtn" type="button" '+
-      (eligible&&!(req&&req.status==="pending")?"":"disabled style=\"opacity:.5\"")+'>🦅 Apply for PGA Badge</button>')+
+    ""+
     status;
 };
 document.addEventListener("click",function(e){
@@ -11686,7 +11697,7 @@ function publishWinner(withRanking){
   var matched=[],unmatched=[];
   w.players.forEach(function(pl){
     var acc=pl.registered?resolveWinnerPlayer(pl.ref,pl.name):null;
-    if(acc){pl.uid=String(acc.uid);pl.pgaSeq=pgaSeqOf(acc);matched.push({pl:pl,acc:acc})}
+    if(acc){pl.uid=String(acc.uid);pl.pgaSeq=pgaSeqOf(acc);pl.pgaid="#"+pl.pgaSeq;matched.push({pl:pl,acc:acc})}
     else unmatched.push(pl.name);
   });
   w.at=Date.now();
@@ -11711,6 +11722,7 @@ function publishWinner(withRanking){
         audience:"all",uids:uids});
   }
   save("pga_winner",w);filledWinnerAt=w.at;
+  try{var _at=localStorage.getItem("pga_admin_token");if(_at)fetch("/api/admin/winner",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+_at},body:JSON.stringify({winner:w,withRanking:!!withRanking})}).catch(function(){})}catch(_){}
   renderWinnerHistory();renderHomeSlides();renderRankings();renderHomeProfile();
   renderAccount();renderBadgeBox();
   if(ok)ok.textContent=(withRanking
@@ -12105,6 +12117,10 @@ function applyMatches(list,adminSquads){
   persistMatches();
 }
 window.__pgaSync=function(){
+  try{fetch("/api/public-state").then(function(x){return x.json()}).then(function(r){
+    if(r&&r.winner&&r.winner.at){var cur=null;try{cur=JSON.parse(localStorage.getItem("pga_winner")||"null")}catch(_){}
+      if(!cur||cur.at!==r.winner.at){save("pga_winner",r.winner);if(window.renderHomeSlides)renderHomeSlides();}}
+  }).catch(function(){})}catch(_){}
   return api("/api/matches").then(function(r){
     applyMatches(r.matches);
     if(!tok()){try{renderAll()}catch(e){}return}
@@ -12114,7 +12130,7 @@ window.__pgaSync=function(){
       return api("/api/matches").then(function(r2){applyMatches(r2.matches);
         enterApp();try{renderAll()}catch(e){}
         if(window.checkWarningNow)checkWarningNow();});
-    }).catch(function(){localStorage.removeItem("pga_api_token");try{renderAll()}catch(e){}});
+    }).catch(function(e){if(e&&e.status===401)localStorage.removeItem("pga_api_token");try{renderAll()}catch(_){}});
   }).catch(function(){});
 };
 
@@ -12963,8 +12979,9 @@ window.renderAdminSupport=function(){
       '<details class="admin-slot-details" open><summary>💬 MESSAGES + REPLY</summary>'+
       '<div class="support-msgs">'+msgs+'</div>'+
       '<div class="field"><label>Reply to UID '+esc(th.uid)+'</label>'+
-      '<input data-support-input="'+esc(th.uid)+'" placeholder="Admin reply likho…" autocomplete="off"></div>'+
-      '<button class="btn btn-gold btn-sm" data-support-reply="'+esc(th.uid)+'" type="button">📩 Reply Bhejo</button>'+
+      '<input data-support-input="'+esc(th.uid)+'" placeholder="Admin reply likho… (photo/video ke saath bhi)" autocomplete="off"></div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn btn-cyan btn-sm" style="cursor:pointer">📎 Photo/Video<input type="file" data-support-photo="'+esc(th.uid)+'" accept="image/*,video/*" class="hidden"></label>'+
+      '<button class="btn btn-gold btn-sm" data-support-reply="'+esc(th.uid)+'" type="button">📩 Reply Bhejo</button></div>'+
       '</details></div>';
   }).join("");
 };
@@ -14301,6 +14318,28 @@ document.addEventListener('click',function(e){
   },350);
  }
 },true);
+})();
+</script>
+<script id="pga-share-banner-fix">
+(function(){'use strict';
+document.addEventListener('click',function(e){
+ var b=e.target&&e.target.closest&&e.target.closest('#shareBtn');if(!b)return;
+ var url=location.origin+'/';
+ var text='🦅 PGA ESPORTS — Free Fire Tournament! Free match slot booking, Room ID, rankings. Join karo warrior: '+url;
+ if(navigator.share){navigator.share({title:'PGA ESPORTS',text:text,url:url}).catch(function(){})}
+ else if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){if(window.__pgaToast)__pgaToast('↗ Share link copied — kahin bhi bhej do!')})}
+ else prompt('Copy share link:',text);
+});
+var lastBanner='';
+function applyBanner(){
+ var img=document.getElementById('accBanner');if(!img)return;
+ var t=localStorage.getItem('pga_api_token');if(!t){if(lastBanner){img.src='eagle.jpg';lastBanner=''}return}
+ fetch('/api/me',{headers:{Authorization:'Bearer '+t}}).then(function(r){return r.json()}).then(function(j){
+  var bn=(j.account&&j.account.banner)||'';
+  if(bn!==lastBanner){lastBanner=bn;img.src=bn||'eagle.jpg'}
+ }).catch(function(){});
+}
+applyBanner();setInterval(function(){if(!document.hidden)applyBanner()},15000);
 })();
 </script>
 </body>
