@@ -2170,7 +2170,6 @@ body{top:0!important}
     <div><h1>PGA <span>ESPORTS</span></h1><div class="sub">FREE FIRE ARENA</div></div>
     </div>
     <div class="top-actions">
-      <button class="head-iconbtn" id="shareBtn" type="button" aria-label="Share PGA ESPORTS" title="Share">↗</button>
       <button class="head-iconbtn" id="bellBtn" type="button" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.6 3.2H4.4z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg><span id="bellBadge" class="hidden">0</span></button>
       <button class="head-iconbtn" id="themeBtn" type="button" aria-label="Day / Night background" title="Day / Night">☀️</button>
       <button class="head-iconbtn" id="settingsBtn" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button>
@@ -14343,14 +14342,6 @@ document.addEventListener('click',function(e){
 </script>
 <script id="pga-share-banner-fix">
 (function(){'use strict';
-document.addEventListener('click',function(e){
- var b=e.target&&e.target.closest&&e.target.closest('#shareBtn');if(!b)return;
- var url=location.origin+'/';
- var text='🦅 PGA ESPORTS — Free Fire Tournament! Free match slot booking, Room ID, rankings. Join karo warrior: '+url;
- if(navigator.share){navigator.share({title:'PGA ESPORTS',text:text,url:url}).catch(function(){})}
- else if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){if(window.__pgaToast)__pgaToast('↗ Share link copied — kahin bhi bhej do!')})}
- else prompt('Copy share link:',text);
-});
 var lastBanner='';
 function applyBanner(){
  var img=document.getElementById('accBanner');if(!img)return;
