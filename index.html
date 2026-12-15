@@ -15723,13 +15723,17 @@ function presence(){if(!atok())return;var on=!document.hidden; /* v0.44 admin lo
  fetch('/api/call/presence',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+atok()},body:JSON.stringify({active:on})}).catch(function(){})}
 setInterval(presence,1000);presence();
 document.addEventListener('visibilitychange',function(){lastPresence=null;presence()});
-function poll(){presence();if(document.hidden&&!callId)return;if(!tok()&&!atok())return;
- api('/api/call/poll').then(function(r){
+function ownUid(){return String(localStorage.getItem('pga_session')||'').replace(/\D/g,'')}
+function pollOne(tkn){if(!tkn)return;
+ api('/api/call/poll',null,tkn).then(function(r){
   (r.incoming||[]).forEach(function(c){
    if(c.state==='ended'){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;
      endedShow(adminActive()?'📵 Player cancelled the call':'📵 Admin declined the call')}return}
-   if(callId||seenIncoming[c.id])return;seenIncoming[c.id]=1;
-   pendingOffer=c;peerName=c.fromAdmin?'👑 Admin':(c.fromName+' · UID '+c.fromUid);role='callee';
+   if(callId||seenIncoming[c.id])return;
+   if(!c.fromAdmin&&ownUid()&&String(c.fromUid)===ownUid()&&tkn===atok())return; /* apni hi call admin incoming me nahi */
+   seenIncoming[c.id]=1;
+   pendingOffer=c;peerName=c.fromAdmin?'👑 Admin':(c.fromName+(c.fromPgaid?' · '+c.fromPgaid:'')+' · UID '+c.fromUid);role='callee';
+   (c.ice||[]).forEach(function(cand){remoteIceQueue.push(cand)});
    overlay('📞 Incoming call — Receive karo',true);ringStart();
    ringTimer=setTimeout(function(){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;cleanup();
     toast('📵 Missed call — callback ke liye PGA Chats dekho')}},35000)});
@@ -15746,6 +15750,10 @@ function poll(){presence();if(document.hidden&&!callId)return;if(!tok()&&!atok()
     else remoteIceQueue.push(cand)});
   });
  }).catch(function(){})}
+function poll(){presence();if(document.hidden&&!callId)return;
+ /* v0.45: dono token alag poll — admin home par ho aur player token bhi ho
+    to bhi admin incoming pakka milega (pehle galat token se call gayab thi) */
+ var seen={};[atok(),tok()].forEach(function(t){if(t&&!seen[t]){seen[t]=1;pollOne(t)}})}
 setInterval(poll,300);poll(); /* v0.43 decline/cut turant (<1s) dono side */
 /* Call symbol SIRF chat ke andar — alag box NAHI (Abdullah order, red circle mark).
    Dono side SAME jagah FIXED: Back bar ke NEECHE, right side (Admin heading ke bagal).
@@ -15991,6 +15999,55 @@ window.__pgaPrivacyShield={show:show,chatOpen:chatOpen};
   }else if(wm){wm.remove();wm=null}
  },500);
  window.__pgaSsBlack=black;
+})();
+</script>
+
+<script id="pga-call-history-v045">
+/* v0.45 CALL HISTORY box — admin home par: kaun call kar raha hai / kiya,
+   naam + PGAID + FF UID + exact time, tap = chat, 📞 = callback. */
+(function(){'use strict';
+function atok(){return localStorage.getItem('pga_admin_token')||''}
+function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fmt(t){if(!t)return'';var d=new Date(t);if(isNaN(d))return String(t);
+ return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+', '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+var st={ringing:'🔴 CALL AA RAHA HAI',connected:'🟢 Baat ho rahi hai',missed:'📵 Missed call',declined:'📵 Decline kiya',cancelled:'📵 Caller ne cut kiya',ended:'✅ Baat hui'};
+function load(){var box=document.getElementById('pgaCallHistList');if(!box||!atok())return;
+ fetch('/api/admin/call-history',{headers:{Authorization:'Bearer '+atok()}}).then(function(r){return r.json()}).then(function(j){
+  var rows=j.calls||[];
+  var ring=rows.filter(function(x){return x.status==='ringing'}).length;
+  var badge=document.getElementById('pgaCallHistBadge');
+  if(badge){badge.textContent=ring?(' 🔴 '+ring+' ringing'):'';badge.style.color='#f87171'}
+  if(!rows.length){box.innerHTML='<p style="opacity:.8;font-weight:700">Abhi koi call nahi aaya 📞</p>';return}
+  box.innerHTML=rows.map(function(x){
+   return '<div data-ch-uid="'+esc(x.uid)+'" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:'+(x.status==='ringing'?'#450a0a':'#111827')+';border:1px solid '+(x.status==='ringing'?'#ef4444':'#374151')+';border-radius:14px;padding:12px;margin:8px 0;cursor:pointer">'
+   +'<b style="color:#fff;font-size:16px">'+esc(x.name||'Player')+'</b>'
+   +'<span style="color:#fbbf24;font-weight:900">'+esc(x.pgaid||'')+'</span>'
+   +'<span style="opacity:.9;font-weight:800">FF UID '+esc(x.uid)+'</span>'
+   +'<span style="font-weight:900">'+(st[x.status]||esc(x.status))+(x.durationSec?' · '+x.durationSec+'s':'')+'</span>'
+   +'<span style="opacity:.85;width:100%">🕐 '+esc(fmt(x.startedAt))+(x.direction==='admin_to_player'?' · Admin ne call kiya':' · Player ne call kiya')+'</span>'
+   +'<span style="flex:1"></span>'
+   +'<button class="btn btn-ghost btn-sm" data-ch-chat="'+esc(x.uid)+'">💬 Chat</button>'
+   +'<button class="btn btn-ghost btn-sm" data-ch-call="'+esc(x.uid)+'" data-ch-name="'+esc(x.name||'Player')+'">📞 Callback</button>'
+   +'</div>'}).join('');
+ }).catch(function(){})}
+window.__pgaLoadCallHistory=load;
+setInterval(function(){
+ var hero=document.getElementById('adminHero');
+ if(hero&&atok()&&!document.getElementById('pgaCallHistBox')){
+  var d=document.createElement('div');d.className='admin-box';d.id='pgaCallHistBox';
+  d.innerHTML='<h3>📞 CALL HISTORY<span id="pgaCallHistBadge"></span></h3>'
+   +'<p style="opacity:.85;font-weight:700">Kaun call kar raha hai / kiya — naam, PGAID, FF UID aur exact time ke saath. Row tap = uski chat, 📞 = callback.</p>'
+   +'<div id="pgaCallHistList"></div>';
+  hero.parentNode.insertBefore(d,hero.nextSibling);
+  d.addEventListener('click',function(e){
+   var cb=e.target.closest('[data-ch-call]');
+   if(cb){e.stopPropagation();if(window.__pgaStartCall)__pgaStartCall(cb.dataset.chCall,cb.dataset.chName);return}
+   var row=e.target.closest('[data-ch-uid]');
+   if(row&&window.__pgaOpenThread)__pgaOpenThread(row.dataset.chUid);});
+  load();}
+},700);
+setInterval(function(){var m=document.getElementById('adminModal');
+ if(m&&!m.classList.contains('hidden'))load()},2500);
 })();
 </script>
 </body>

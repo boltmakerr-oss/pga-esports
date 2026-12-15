@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,folder TEXT,title TEXT,u
 CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot INTEGER,team TEXT,created TEXT);
 CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT);
 CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT);
+CREATE TABLE IF NOT EXISTS call_history(id INTEGER PRIMARY KEY,call_id TEXT,direction TEXT,uid TEXT,name TEXT,pgaid TEXT,status TEXT,started_at TEXT,ended_at TEXT,duration_sec INTEGER DEFAULT 0,ended_by TEXT);
 CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);`);
 try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
 for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT','ALTER TABLE tickets ADD COLUMN reply_proof TEXT','ALTER TABLE accounts ADD COLUMN pgaid TEXT','ALTER TABLE accounts ADD COLUMN device_id TEXT','ALTER TABLE accounts ADD COLUMN pfp TEXT','ALTER TABLE accounts ADD COLUMN pfp_at TEXT','ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge_status TEXT','ALTER TABLE accounts ADD COLUMN banner TEXT','ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0','ALTER TABLE notifications ADD COLUMN account_id INTEGER','ALTER TABLE notifications ADD COLUMN kind TEXT','ALTER TABLE notifications ADD COLUMN title TEXT','ALTER TABLE tickets ADD COLUMN quote_text TEXT','ALTER TABLE tickets ADD COLUMN quote_who TEXT','ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_call INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_chat INTEGER DEFAULT 0','ALTER TABLE sessions ADD COLUMN revoked TEXT'])try{db.exec(q)}catch(e){}
@@ -48,8 +49,8 @@ CREATE INDEX IF NOT EXISTS ix_acc_device ON accounts(device_id);
 CREATE INDEX IF NOT EXISTS ix_acc_pgaid ON accounts(pgaid);`)}catch(e){console.error('index',e)}
 let dataVersion=1; /* har write par badhta hai — cache turant fresh, ban/badge instant */
 /* ---------- FREE permanent DB: Turso (libSQL) mirror + journal ---------- */
-const TABLES=['accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes'];
-const ID_TABLES=new Set(['accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes']);
+const TABLES=['call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes'];
+const ID_TABLES=new Set(['call_history','accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes']);
 const TURSO_URL=(process.env.TURSO_DATABASE_URL||(/^libsql:/.test(process.env.DATABASE_URL||'')?process.env.DATABASE_URL:'')).replace(/^libsql:\/\//,'https://').replace(/\/$/,'');
 const TURSO_TOKEN=process.env.TURSO_AUTH_TOKEN||process.env.DATABASE_AUTH_TOKEN||'';
 const TURSO_ON=!!(TURSO_URL&&TURSO_TOKEN);
@@ -67,6 +68,7 @@ const TURSO_SCHEMA=[
 `CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,text TEXT,slot INTEGER,team TEXT,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid TEXT,ign TEXT,name TEXT,proof_type TEXT,proof_data TEXT,proof_name TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
 `CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT)`,
+`CREATE TABLE IF NOT EXISTS call_history(id INTEGER PRIMARY KEY,call_id TEXT,direction TEXT,uid TEXT,name TEXT,pgaid TEXT,status TEXT,started_at TEXT,ended_at TEXT,duration_sec INTEGER DEFAULT 0,ended_by TEXT)`,
 `CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT,room_qr TEXT)`,
 `ALTER TABLE admins ADD COLUMN name TEXT`,`ALTER TABLE admins ADD COLUMN last_login TEXT`,`ALTER TABLE matches ADD COLUMN room_qr TEXT`,`ALTER TABLE tickets ADD COLUMN uid TEXT`,`ALTER TABLE tickets ADD COLUMN ign TEXT`,`ALTER TABLE tickets ADD COLUMN admin_reply TEXT`,`ALTER TABLE tickets ADD COLUMN replied_at TEXT`,`ALTER TABLE tickets ADD COLUMN reply_by TEXT`,`ALTER TABLE accounts ADD COLUMN pgaid TEXT`,`ALTER TABLE accounts ADD COLUMN device_id TEXT`,`ALTER TABLE accounts ADD COLUMN pfp TEXT`,`ALTER TABLE accounts ADD COLUMN pfp_at TEXT`,`ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge_status TEXT`,`ALTER TABLE accounts ADD COLUMN banner TEXT`,`ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0`,`ALTER TABLE notifications ADD COLUMN account_id INTEGER`,`ALTER TABLE notifications ADD COLUMN kind TEXT`,`ALTER TABLE notifications ADD COLUMN title TEXT`,`ALTER TABLE tickets ADD COLUMN quote_text TEXT`,`ALTER TABLE tickets ADD COLUMN quote_who TEXT`,`ALTER TABLE tickets ADD COLUMN reply_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_type TEXT`,`ALTER TABLE accounts ADD COLUMN ban_until TEXT`,`ALTER TABLE accounts ADD COLUMN last_login TEXT`,`ALTER TABLE accounts ADD COLUMN ban_reason TEXT`,`ALTER TABLE accounts ADD COLUMN ban_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_text TEXT`,`ALTER TABLE accounts ADD COLUMN warning_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_until TEXT`,`ALTER TABLE accounts ADD COLUMN edited_at TEXT`,`ALTER TABLE bookings ADD COLUMN rank TEXT`,`ALTER TABLE bookings ADD COLUMN mode TEXT`,`ALTER TABLE bookings ADD COLUMN match_id TEXT`,`ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0`,`ALTER TABLE sessions ADD COLUMN revoked TEXT`,`ALTER TABLE accounts ADD COLUMN block_call INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN block_chat INTEGER DEFAULT 0`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_uid ON accounts(uid)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_gmail ON accounts(gmail)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
@@ -586,7 +588,7 @@ const server=http.createServer(async(req,res)=>{
    for(const[id,c]of calls){if(nowMs-c.at>180000){if(c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
      if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
      else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,'📞 MISSED CALL — '+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
-    }catch(e){}}calls.delete(id)}}
+    }catch(e){}try{db.prepare("UPDATE call_history SET status='missed',ended_at=? WHERE call_id=? AND status='ringing'").run(now(),id)}catch(e){}}calls.delete(id)}}
    const adm=adminAuth(req), acc=adm?null:auth(req);
    if(!adm&&!acc)return send(res,401,{error:'Please log in first'});
    const meKey=adm?('admin:'+adm.id):('uid:'+acc.uid);
@@ -594,23 +596,27 @@ const server=http.createServer(async(req,res)=>{
     if(!adm)return send(res,401,{error:'Admin login required'});
     if(b.active)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs});else global.__pgaAdminPresence.delete(presKey());
     return send(res,200,{ok:true,adminActive:adminActiveNow()});}
-   const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromUid:c.fromUid,fromName:c.fromName,toUid:c.toUid,at:c.at,offer:c.offer,answer:c.answer});
+   const hist=(c,status)=>{try{db.prepare('UPDATE call_history SET status=?,ended_at=?,duration_sec=?,ended_by=? WHERE call_id=?').run(status,now(),c.answeredAt?Math.max(0,Math.round((Date.now()-c.answeredAt)/1000)):0,c.endedBy||'',c.id)}catch(e){}};
+   const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromUid:c.fromUid,fromName:c.fromName,fromPgaid:c.fromPgaid||'',toUid:c.toUid,toName:c.toName||'',toPgaid:c.toPgaid||'',at:c.at,offer:c.offer,answer:c.answer});
    if(p==='/api/call/offer'&&req.method==='POST'){
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call start nahi hua — dobara try karo'});
-    for(const c of calls.values())if(c.callerKey===meKey&&c.state!=='ended')return send(res,409,{error:'Ek call pehle se chal raha hai'});
+    for(const c of calls.values())if(c.callerKey===meKey&&c.state==='connected')return send(res,409,{error:'Ek call pehle se chal raha hai'});
+    for(const c of calls.values())if(c.callerKey===meKey&&c.state==='ringing'){c.state='ended';c.endedBy=adm?'admin':'player';c.endAction='hangup';hist(c,'cancelled');setTimeout(()=>calls.delete(c.id),8000)} /* purani atki ringing nayi call ko block nahi karegi */
     if(acc&&acc.block_call)return send(res,403,{error:'🚫 Your calls to the admin are blocked. You can only chat with the admin.'});
     /* v0.43: admin portal ACTIVE (khula+visible, heartbeat <5s) ho tabhi player call ring hogi.
        Admin active nahi = ringing show hi nahi, client ko English me saaf jawab + callback ticket. */
-    if(!adm&&!adminActiveNow()){
-     try{db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(acc.uid,'📞 CALL REQUEST — '+(acc.name||'Player')+' (UID '+acc.uid+') ne call kiya jab admin active nahi tha. PGA Chats me uski ID khol kar 📞 callback karo.',now())}catch(e){}
-     return send(res,409,{error:'📵 Admin is not active right now. Your call request has been sent — the admin will call you back.'});}
-    let toUid='',toName='Admin';
+    /* v0.45: admin-active gate HATA — call hamesha ring hogi + history me aayegi.
+       Admin home/modal/dusre phone kahin bhi ho, poll se incoming pakka milega;
+       admin page band ho to bhi history + missed ticket rahega, callback hoga. */
+    let toUid='',toName='Admin',toPgaid='';
     if(adm){toUid=normUid(b.toUid);const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(toUid);
      if(!a)return send(res,404,{error:'Ye UID registered nahi hai'});
-     toName=a.name;playerNotif(a.id,'📞 Admin tumhe UID par call kar raha hai — website kholo aur Receive dabao.','admin');}
+     toName=a.name;toPgaid=a.pgaid||'';playerNotif(a.id,'📞 Admin tumhe UID par call kar raha hai — website kholo aur Receive dabao.','admin');}
     const id='call-'+crypto.randomBytes(6).toString('hex');
+    const histUid=adm?toUid:acc.uid,histName=adm?toName:(acc.name||'Player'),histPgaid=adm?toPgaid:(acc.pgaid||'');
+    try{db.prepare('INSERT INTO call_history(call_id,direction,uid,name,pgaid,status,started_at) VALUES(?,?,?,?,?,?,?)').run(id,adm?'admin_to_player':'player_to_admin',histUid,histName,histPgaid,'ringing',now())}catch(e){}
     calls.set(id,{id,state:'ringing',fromAdmin:!!adm,callerKey:meKey,calleeKey:adm?('uid:'+toUid):'admin:any',
-     fromUid:adm?'ADMIN':acc.uid,fromName:adm?'👑 Admin':(acc.name||'Player'),toUid:adm?toUid:'ADMIN',toName,
+     fromUid:adm?'ADMIN':acc.uid,fromName:adm?'👑 Admin':(acc.name||'Player'),fromPgaid:adm?'':(acc.pgaid||''),toUid:adm?toUid:'ADMIN',toName,toPgaid,
      offer:sdp,answer:'',iceCaller:[],iceCallee:[],at:nowMs});
     return send(res,200,{ok:true,callId:id,toName});}
    if(p==='/api/call/poll'){
@@ -618,7 +624,7 @@ const server=http.createServer(async(req,res)=>{
     const mine=[],incoming=[];
     for(const c of calls.values()){
      if(c.callerKey===meKey)mine.push({...pubCall(c),ice:c.iceCallee.splice(0)});
-     else if(c.state==='ringing'&&(adm?!c.fromAdmin:(c.fromAdmin&&c.toUid===acc.uid)))incoming.push(pubCall(c)); /* v0.44 presence gate hata: admin poll kar raha hai matlab active hai, ring show karo */
+     else if(c.state==='ringing'&&(adm?!c.fromAdmin:(c.fromAdmin&&c.toUid===acc.uid)))incoming.push({...pubCall(c),ice:c.iceCaller.slice()}); /* caller ICE pehle se mile, pickup turant connect */ /* v0.44 presence gate hata: admin poll kar raha hai matlab active hai, ring show karo */
      else if((c.state==='connected'||c.state==='ended')&&c.calleeKey===meKey)mine.push({...pubCall(c),ice:c.iceCaller.splice(0)});
      else if(c.state==='ended'&&c.calleeKey==='admin:any'&&adm)incoming.push(pubCall(c));
      else if(c.state==='ended'&&c.fromAdmin&&acc&&c.toUid===acc.uid)incoming.push(pubCall(c));}
@@ -631,7 +637,7 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/call/answer'&&req.method==='POST'){
     if(!isCallee||c.state!=='ringing')return send(res,409,{error:'Call already receive/end ho gaya'});
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call connect nahi hua'});
-    c.answer=sdp;c.state='connected';c.calleeKey=meKey;return send(res,200,{ok:true});}
+    c.answer=sdp;c.state='connected';c.calleeKey=meKey;c.answeredAt=Date.now();try{db.prepare("UPDATE call_history SET status='connected' WHERE call_id=?").run(c.id)}catch(e){}return send(res,200,{ok:true});}
    if(p==='/api/call/ice'&&req.method==='POST'){
     const cand=b.candidate;if(cand&&JSON.stringify(cand).length<2000)(isCaller?c.iceCaller:c.iceCallee).push(cand);
     return send(res,200,{ok:true});}
@@ -641,7 +647,10 @@ const server=http.createServer(async(req,res)=>{
      if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
      else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,'📞 MISSED CALL — '+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
     }catch(e){}}
-    c.state='ended';c.endedBy=adm?'admin':'player';c.endAction=act;setTimeout(()=>calls.delete(c.id),8000);
+    const wasConnected=c.state==='connected';
+    c.state='ended';c.endedBy=adm?'admin':'player';c.endAction=act;
+    hist(c,wasConnected?'ended':(act==='missed'?'missed':(act==='reject'?'declined':'cancelled')));
+    setTimeout(()=>calls.delete(c.id),8000);
     return send(res,200,{ok:true});}
    return send(res,404,{error:'Not found'});}
   if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
@@ -662,6 +671,10 @@ const server=http.createServer(async(req,res)=>{
    try{playerNotif(a2.id,msg,'admin')}catch(e){}
    const a3=db.prepare('SELECT * FROM accounts WHERE id=?').get(a2.id);
    return send(res,200,{ok:true,uid:uid2,name:a3.name,blockCall:!!a3.block_call,blockChat:!!a3.block_chat,blockedAccount:a3.ban_type==='freeze'});}
+  if(p==='/api/admin/call-history'){const adm2=adminAuth(req);if(!adm2)return send(res,401,{error:'Admin login required'});
+   const rows=db.prepare('SELECT * FROM call_history ORDER BY id DESC LIMIT 100').all();
+   const live=new Set();try{for(const c of (global.__pgaCalls||new Map()).values())if(c.state==='ringing')live.add(c.id)}catch(e){}
+   return send(res,200,{calls:rows.map(r=>({id:r.id,callId:r.call_id,direction:r.direction,uid:r.uid,name:r.name,pgaid:r.pgaid||'',status:live.has(r.call_id)?'ringing':r.status,startedAt:r.started_at,endedAt:r.ended_at,durationSec:r.duration_sec||0,endedBy:r.ended_by||''}))});}
   if(p==='/api/admin/blocked-list'){const adm2=adminAuth(req);if(!adm2)return send(res,401,{error:'Admin login required'});
    const rows=db.prepare("SELECT uid,name,pgaid,block_call,block_chat,ban_type FROM accounts WHERE block_call=1 OR block_chat=1 OR ban_type='freeze' ORDER BY id DESC LIMIT 200").all();
    return send(res,200,{blocked:rows.map(r=>({uid:r.uid,name:r.name,pgaid:r.pgaid,blockCall:!!r.block_call,blockChat:!!r.block_chat,blockedAccount:r.ban_type==='freeze'}))});}
