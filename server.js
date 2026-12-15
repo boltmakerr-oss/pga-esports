@@ -100,14 +100,16 @@ function queueJournal(sql,args,result){
  journal.push({sql:s,args:a});
  clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),250);}
 async function flushJournal(){
- if(flushing||!journal.length)return;flushing=true;
+ if(flushing){for(let i=0;i<50&&flushing;i++)await new Promise(r=>setTimeout(r,100));}
+ if(!journal.length)return true;flushing=true;
  const batch=journal;journal=[];
  try{let out=[];for(let i=0;i<batch.length;i+=200)out=out.concat(await tursoExec(batch.slice(i,i+200)));
    out.forEach((o,i)=>{if(o.error)console.error('Turso journal drop:',o.error,batch[i].sql.slice(0,90))});}
  catch(e){console.error('Turso journal retry:',e.message);journal=batch.concat(journal);
    clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),5000);}
  flushing=false;
- if(journal.length){clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),250);}}
+ if(journal.length){clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),250);return false}
+ return true}
 const rawPrepare=db.prepare.bind(db);
 const stmtCache=new Map();
 db.prepare=sql=>{let st=stmtCache.get(sql);if(st)return st;st=rawPrepare(sql);
@@ -297,7 +299,7 @@ const pub=a=>{if(!a)return null;let ban=null;
  if(a.ban_type){ban={type:a.ban_type,until:a.ban_until?new Date(a.ban_until).getTime():null,at:a.ban_at?new Date(a.ban_at).getTime():Date.now(),reason:a.ban_reason||''};Object.assign(ban,parseJ(a.ban_proof)||{})}
  const warning=(a.warning_text&&a.warning_until&&new Date(a.warning_until)>new Date())?{text:a.warning_text,at:a.warning_at?new Date(a.warning_at).getTime():Date.now(),until:new Date(a.warning_until).getTime()}:null;
  return{id:a.id,uid:a.uid,gmail:a.gmail,name:a.real_name||a.name,ign:a.name,realName:a.real_name,status:a.status,ban,warning,xp:a.xp,matches:a.matches,tag:a.pgaid||('#'+String(10000+a.id)),pgaid:a.pgaid||('#'+String(10000+a.id)),pfp:a.pfp||'',pfpAt:a.pfp_at?new Date(a.pfp_at).getTime():null,banner:a.banner||'',pgaIdClaimed:true,blueTick:!!(a.blue_tick||a.badge),verified:!!(a.blue_tick||a.badge),badge:!!(a.blue_tick||a.badge),pgaBadge:!!(a.blue_tick||a.badge),badgeStatus:a.badge_status||'',pgaSeq:parseInt(String(a.pgaid||'').replace(/\D/g,''),10)||(10000+a.id),kills:a.kills||0,wins:a.wins||0,level:Math.floor(Math.sqrt((a.xp||0)/100))+1,createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null,editedAt:a.edited_at||null,blockCall:!!a.block_call,blockChat:!!a.block_chat,blockCallUntil:a.block_call_until?new Date(a.block_call_until).getTime():null,blockChatUntil:a.block_chat_until?new Date(a.block_chat_until).getTime():null,blockCallPermanent:!!a.block_call&&!a.block_call_until,blockChatPermanent:!!a.block_chat&&!a.block_chat_until,warningCount:a.warning_count||0,freezeCount:a.freeze_count||0,tempBanCount:a.temp_ban_count||0,permBanCount:a.perm_ban_count||0,discipline:{warningCount:a.warning_count||0,freezeCount:a.freeze_count||0,tempBanCount:a.temp_ban_count||0,permBanCount:a.perm_ban_count||0}}};
-const pubLite=a=>{const r=pub(a);if(!r)return r;delete r.pfp;delete r.gmail;delete r.realName;
+const pubLite=a=>{const r=pub(a);if(!r)return r;r.pfpFlag=!!a.pfp;r.pfpLen=a.pfp?a.pfp.length:0;delete r.pfp;delete r.gmail;delete r.realName;
  r.bannerFlag=!!a.banner;delete r.banner;
  if(r.ban){delete r.ban.proofData;delete r.ban.proofClipId}return r};
 function blockUntilText(until){if(!until)return 'permanently';const ms=new Date(until).getTime()-Date.now();const d=Math.ceil(ms/86400000);return 'for '+d+' day'+(d===1?'':'s')+' (until '+new Date(until).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})+')'}
@@ -669,8 +671,8 @@ const server=http.createServer(async(req,res)=>{
     setTimeout(()=>calls.delete(c.id),8000);
     return send(res,200,{ok:true});}
    return send(res,404,{error:'Not found'});}
-  if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp&&a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
-  if(p==='/api/profile/banner'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const d=String(b.banner||'');if(d&&(!d.startsWith('data:image/')||d.length>4000000))return send(res,400,{error:'Send a smaller 16:9 banner image'});db.prepare('UPDATE accounts SET banner=? WHERE id=?').run(d||null,a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
+  if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp&&a.pfp_at&&a.pfp===String(b.pfp||''))return send(res,200,{ok:true,already:true,account:pub(a)});if(a.pfp&&a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);const saved=await flushJournal().catch(()=>false);const row=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);if(!row||row.pfp!==d)return send(res,500,{error:'PFP server par save nahi hua — dobara Save dabao'});return send(res,200,{ok:true,savedPermanent:!!saved||!TURSO_ON,account:pub(row)})}
+  if(p==='/api/profile/banner'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const d=String(b.banner||'');if(d&&(!d.startsWith('data:image/')||d.length>4000000))return send(res,400,{error:'Send a smaller 16:9 banner image'});db.prepare('UPDATE accounts SET banner=? WHERE id=?').run(d||null,a.id);const saved=await flushJournal().catch(()=>false);return send(res,200,{ok:true,savedPermanent:!!saved||!TURSO_ON,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
   if(p==='/api/badge/apply'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const lvl=Math.floor(Math.sqrt((a.xp||0)/100))+1;const clean=!a.ban_type&&!(a.warning_text&&a.warning_until&&new Date(a.warning_until)>new Date());const eligible=lvl>=7&&(a.matches||0)>=25&&(a.kills||0)>=100&&(a.wins||0)>=3&&clean;if(!eligible)return send(res,403,{error:'Complete the PGA Badge criteria first: Level 7+, 25 matches, 100 kills, 3 BOOYAH wins and a clean record. No request was sent to the admin.'});if(a.badge_status==='pending')return send(res,200,{ok:true,already:true});db.prepare("UPDATE accounts SET badge_status='pending' WHERE id=?").run(a.id);db.prepare('INSERT INTO notifications(text,created,kind) VALUES(?,?,?)').run('🦅 PGA Badge application — '+(a.pgaid||'')+' UID '+a.uid+' '+a.name,now(),'badge');return send(res,200,{ok:true})}
   if(p==='/api/admin/block'&&req.method==='POST'){const adm2=adminAuth(req);if(!adm2)return send(res,401,{error:'Admin login required'});
    const uid2=normUid(b.uid);const a2=db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid2);

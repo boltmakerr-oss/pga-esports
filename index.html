@@ -9985,7 +9985,7 @@ aiAnalyze=function(){
    KICK/BAN REGISTERED CAPTAIN + LOGIN PAGE ADMIN SUPPORT +
    ADMIN AI BOT TYPING COMMAND + PROFILE PFP (7 DIN EK CHANGE)
    ============================================================ */
-function saveUsersAll(){save("pga_users",users);save("pga_users_backup",users)}
+function saveUsersAll(){save("pga_users",users)} /* save() khud backup mirror banata hai — teen copy se localStorage full hokar PFP save chup-chaap fail hota tha */
 function nowText(){return new Date().toLocaleString("en-IN")}
 function pfpOf(u){return (u&&u.pfp)?u.pfp:"eagle.jpg"}
 window.pfpOf=pfpOf;
@@ -11817,10 +11817,10 @@ document.addEventListener("change",function(e){
     var side=Math.min(img.width,img.height);
     var sx=(img.width-side)/2,sy=(img.height-side)/2;
     var cv=document.createElement("canvas");
-    cv.width=512;cv.height=512;
-    cv.getContext("2d").drawImage(img,sx,sy,side,side,0,0,512,512);
+    cv.width=384;cv.height=384;
+    cv.getContext("2d").drawImage(img,sx,sy,side,side,0,0,384,384);
     URL.revokeObjectURL(url);
-    try{pendingPfpData=cv.toDataURL("image/jpeg",0.85)}
+    try{pendingPfpData=cv.toDataURL("image/jpeg",0.82)}
     catch(err){pendingPfpData=""}
     if(!pendingPfpData){toast("⚠️ The photo could not be saved — set another photo");return}
     renderPfpPreview();
@@ -11843,30 +11843,39 @@ document.addEventListener("click",function(e){
   if(e.target.id==="pfpReplaceBtn"){var f2=$("#pfpFile");if(f2)f2.click()}
   if(e.target.id==="pfpSaveBtn"){
     var meUser=me();if(!meUser||!pendingPfpData)return;
-    if(pfpLockLeft(meUser)>0){
+    if(pfpLockLeft(meUser)>0&&meUser.pfp){
       toast("🔒 PFP can be changed only once every 7 days");
       pendingPfpData="";renderPfpPreview();paintPfpState();return;
     }
-    meUser.pfp=pendingPfpData;
-    meUser.pfpAt=Date.now();
-    meUser.lastPfpEdit=Date.now();
-    var store=pfpStore();
-    store[String(meUser.uid)]={pfp:meUser.pfp,at:meUser.pfpAt};
-    save("pga_pfp_store",store);
-    saveUsersAll();
-    pendingPfpData="";renderPfpPreview();
-    renderAccount();
-    if(window.renderHomeProfile)renderHomeProfile();
-    if(window.renderRankings)renderRankings();
-    toast("🖼️ PFP saving…");
-    try{var _t=localStorage.getItem("pga_api_token");
-      if(_t)fetch("/api/profile/pfp",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+_t},body:JSON.stringify({pfp:meUser.pfp})})
-        .then(function(x){return x.json()}).then(function(r){
-          if(r&&r.error)toast("⚠️ PFP is phone par laga hai, server par save nahi hua: "+r.error);
-          else toast("🖼️ PFP saved permanently! Dusre phone par bhi yahi dikhega. Next change after 7 days 🦅");
-        }).catch(function(){toast("⚠️ Net slow hai — PFP is phone par laga hai, login par server par khud chadh jayega")});
-      else toast("🖼️ PFP saved! Next change after 7 days 🦅");
-    }catch(_){}
+    var _t="";try{_t=localStorage.getItem("pga_api_token")||""}catch(_){}
+    if(!_t){toast("⚠️ Pehle login karo — bina login PFP dusre phone par nahi jayega");return}
+    var _data=pendingPfpData,_btn=e.target;
+    _btn.disabled=true;_btn.textContent="⏳ Saving…";
+    toast("🖼️ PFP server par save ho raha hai…");
+    fetch("/api/profile/pfp",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+_t},body:JSON.stringify({pfp:_data})})
+      .then(function(x){return x.json().catch(function(){return{}}).then(function(r){return{ok:x.ok,r:r}})})
+      .then(function(o){
+        if(!o.ok||!o.r||o.r.error||!o.r.account||!o.r.account.pfp){
+          _btn.disabled=false;_btn.textContent="✅ Save PFP";
+          toast("⚠️ PFP save nahi hua: "+((o.r&&o.r.error)||"net slow hai")+" — photo yahin hai, dobara ✅ Save dabao");
+          return;
+        }
+        meUser.pfp=o.r.account.pfp;
+        meUser.pfpAt=o.r.account.pfpAt||Date.now();
+        meUser.lastPfpEdit=meUser.pfpAt;
+        var store=pfpStore();
+        store[String(meUser.uid)]={pfp:meUser.pfp,at:meUser.pfpAt};
+        save("pga_pfp_store",store);
+        saveUsersAll();
+        pendingPfpData="";renderPfpPreview();
+        renderAccount();
+        if(window.renderHomeProfile)renderHomeProfile();
+        if(window.renderRankings)renderRankings();
+        toast("🖼️ PFP saved permanently! Dusre phone par bhi yahi dikhega. Next change after 7 days 🦅");
+      }).catch(function(){
+        _btn.disabled=false;_btn.textContent="✅ Save PFP";
+        toast("⚠️ Net slow hai — PFP save nahi hua, photo yahin hai, dobara ✅ Save dabao");
+      });
   }
 });
 
@@ -12552,6 +12561,8 @@ function fileToProof(file){
 }
 function mapUser(a){
   var old=(typeof userByUid==="function")?userByUid(a.uid):null;
+  if(old&&!old.pfp){try{var __st0=JSON.parse(localStorage.getItem("pga_pfp_store")||"{}");
+    if(__st0[String(a.uid)]&&__st0[String(a.uid)].pfp)old=Object.assign({},old,{pfp:__st0[String(a.uid)].pfp})}catch(_){}}
   var seq=parseInt(a.pgaSeq,10)||parseInt(String(a.pgaid||a.tag||"").replace(/\D/g,""),10)||(old&&old.pgaSeq)||undefined;
   var u=ensureUser(Object.assign({},old||{},{name:a.name||a.ign,ign:a.ign||a.name,
     uid:String(a.uid),gmail:a.gmail||(old&&old.gmail)||"",
@@ -12597,18 +12608,22 @@ window.__pgaHealProfile=function(a){
     var __lp=(old&&old.pfp)||"",__lb=(old&&old.banner)||"";
     try{var __st=JSON.parse(localStorage.getItem("pga_pfp_store")||"{}");
       if(!__lp&&__st[String(a.uid)]&&__st[String(a.uid)].pfp)__lp=__st[String(a.uid)].pfp;}catch(_){}
-    var __hk=String(a.uid)+"|"+__lp.length+"|"+__lb.length;
-    if(window.__pgaHealKey===__hk)return;
-    if(window.__pgaHealBusy)return;
+    if(!__lp){try{var __av=document.getElementById("accAvatar");
+      if(__av&&/^data:image\//.test(__av.src||""))__lp=__av.src;}catch(_){}}
+    if(a.pfp){window.__pgaHealKey=String(a.uid)+"|server-ok";return}
+    if(!__lp&&!__lb)return;
+    if(window.__pgaHealBusy&&Date.now()-(window.__pgaHealAt||0)<10000)return;
     var jobs=[];
-    if(__lp&&!a.pfp)jobs.push(api("/api/profile/pfp","POST",{pfp:__lp}));
+    if(__lp)jobs.push(api("/api/profile/pfp","POST",{pfp:__lp}).then(function(r){
+      if(!r||!r.account||!r.account.pfp)throw new Error("pfp heal verify fail");return r}));
     if(__lb&&!a.banner)jobs.push(api("/api/profile/banner","POST",{banner:__lb}));
-    if(!jobs.length){window.__pgaHealKey=__hk;return}
-    window.__pgaHealBusy=true;
-    Promise.all(jobs).then(function(){window.__pgaHealBusy=false;window.__pgaHealKey=__hk;
+    if(!jobs.length)return;
+    window.__pgaHealBusy=true;window.__pgaHealAt=Date.now();
+    Promise.all(jobs).then(function(){window.__pgaHealBusy=false;
+      window.__pgaHealKey=String(a.uid)+"|server-ok";
       try{toast("🖼️ PFP server par save ho gaya — dusre phone par bhi yahi dikhega 🦅")}catch(_){}
       if(window.__pgaMePoll)window.__pgaMePoll()})
-    .catch(function(){window.__pgaHealBusy=false;/* fail = agle poll par dobara try, key band nahi */});
+    .catch(function(){window.__pgaHealBusy=false;/* fail = agle 900ms poll par dobara try, key band nahi */});
   }catch(e){}
 };
 function setMe(a){
@@ -13791,7 +13806,7 @@ window.__pgaOtherDeviceLogout=function(msg){
  document.getElementById("pgaKickedOk").onclick=function(){d.remove();window.__pgaKickedDone=false};
 };
 var lastMe='';
-function pollMe(){if(!tok())return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag].join('|');if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
+function pollMe(){if(!tok())return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag,a.pfpFlag].join('|');if(!a.pfpFlag&&window.__pgaHealProfile)window.__pgaHealProfile({uid:a.uid,pfp:'',banner:a.bannerFlag?'x':''});if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
  if(a.status!=='active'||a.ban){var bk2=String(a.uid)+'|'+(a.ban?a.ban.type:'')+'|'+(a.ban?a.ban.until||a.ban.banUntil||'':'')+'|'+(a.ban?a.ban.reason||'':'');
   if(window.__banPopupKey!==bk2){window.__banPopupKey=bk2;
    var bu={uid:a.uid,pgaid:a.pgaid,ign:a.ign||a.name,name:a.name,
