@@ -15570,7 +15570,7 @@ function api(p,body){var h={'Content-Type':'application/json'};var t=atok()||tok
  return fetch(p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
-var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={},localIceQueue=[],remoteIceQueue=[];
+var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={},localIceQueue=[],remoteIceQueue=[],privacyMuted=false;
 var st=document.createElement('style');
 st.textContent='.pga-call-sym{float:right;width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,#22c55e,#15803d);color:#fff;border:2px solid #4ade80;font-size:26px;line-height:1;cursor:pointer;box-shadow:0 0 20px rgba(34,197,94,.65);display:inline-flex;align-items:center;justify-content:center;margin:2px 4px 6px 10px;flex:none}'+
 '#pgaCallWrap{position:fixed;inset:0;z-index:100005;background:radial-gradient(circle at 50% 30%,#14532d,#020617 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px}'+
@@ -15595,6 +15595,7 @@ function overlay(state,showAccept){
  d.innerHTML='<img class="ava" src="eagle.jpg" alt="PGA"><h2>'+esc(peerName)+'</h2>'+
   '<div id="pgaCallState">'+esc(state)+'</div>'+
   '<div style="opacity:.85;margin-top:6px">📞 UID Voice Call — number share nahi hota</div>'+
+  '<div style="margin-top:10px;background:#450a0a;border:1px solid #ef4444;color:#fecaca;font-weight:900;font-size:13px;padding:8px 14px;border-radius:12px">🔒 Call recording BAN hai — screen recording par awaaz band ho jayegi</div>'+
   '<div class="pga-call-row">'+
   (showAccept?'<button class="pga-call-btn pga-call-ok" id="pgaCallAccept" title="Receive">📞</button>':'')+
   '<button class="pga-call-btn pga-call-mute" id="pgaCallMute" title="Mute">🎙️</button>'+
@@ -15603,19 +15604,19 @@ function overlay(state,showAccept){
  var acc=document.getElementById('pgaCallAccept');if(acc)acc.onclick=acceptCall;
  document.getElementById('pgaCallEnd').onclick=function(){endCall(role==='callee'&&sec===0?'reject':'hangup')};
  document.getElementById('pgaCallMute').onclick=function(){muted=!muted;
-  if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!muted});
+  if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted});
   this.textContent=muted?'🔇':'🎙️';toast(muted?'🔇 Mic band':'🎙️ Mic chalu')};
 }
 function ensureRemoteAudio(){var a=document.getElementById('pgaCallAudio');
  if(!a){a=document.createElement('audio');a.id='pgaCallAudio';document.body.appendChild(a)}
- a.autoplay=true;a.playsInline=true;a.muted=false;a.volume=1;
+ a.autoplay=true;a.playsInline=true;a.muted=privacyMuted;a.volume=privacyMuted?0:1;
  if(remoteStream&&a.srcObject!==remoteStream)a.srcObject=remoteStream;
- if(a.srcObject)a.play().catch(function(){});
+ if(a.srcObject&&!privacyMuted)a.play().catch(function(){}); else if(privacyMuted){try{a.pause()}catch(e){}}
  return a}
 function closeOverlay(){var d=document.getElementById('pgaCallWrap');if(d)d.remove()}
 function setState(t){var e=document.getElementById('pgaCallState');if(e)e.textContent=t}
 function cleanup(){ringStop();if(ringTimer)clearTimeout(ringTimer);if(callTimer)clearInterval(callTimer);
- ringTimer=callTimer=null;sec=0;muted=false;localIceQueue=[];remoteIceQueue=[];
+ ringTimer=callTimer=null;sec=0;muted=false;privacyMuted=false;localIceQueue=[];remoteIceQueue=[];
  if(localStream)localStream.getTracks().forEach(function(t){t.stop()});localStream=null;
  if(remoteStream)remoteStream.getTracks().forEach(function(t){t.stop()});remoteStream=null;
  var ra=document.getElementById('pgaCallAudio');if(ra){try{ra.pause()}catch(e){}ra.srcObject=null}
@@ -15631,7 +15632,7 @@ function newPc(){localIceQueue=[];remoteIceQueue=[];remoteStream=new MediaStream
  pc.onicecandidate=function(e){if(!e.candidate)return;
   if(callId)api('/api/call/ice',{callId:callId,candidate:e.candidate}).catch(function(){});
   else localIceQueue.push(e.candidate)};
- pc.ontrack=function(e){if(e.track){e.track.enabled=true;
+ pc.ontrack=function(e){if(e.track){e.track.enabled=!privacyMuted;
    if(!remoteStream.getTracks().some(function(t){return t.id===e.track.id}))remoteStream.addTrack(e.track);
    e.track.onunmute=function(){ensureRemoteAudio()}}
   ensureRemoteAudio()};
@@ -15643,7 +15644,7 @@ function newPc(){localIceQueue=[];remoteIceQueue=[];remoteStream=new MediaStream
   if(['disconnected','failed'].indexOf(pc.connectionState)>=0){toast('📵 Call network se kat gaya — dobara try karo');endCall('hangup',true)}};
  return pc}
 function mic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
- .then(function(s){localStream=s;s.getAudioTracks().forEach(function(t){t.enabled=!muted;var sender=pc.addTrack(t,s);try{sender.track.enabled=!muted}catch(e){}})})}
+ .then(function(s){localStream=s;s.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted;var sender=pc.addTrack(t,s);try{sender.track.enabled=!muted&&!privacyMuted}catch(e){}})})}
 window.__pgaStartCall=function(toUid,name){
  if(callId)return toast('📞 Ek call pehle se chal raha hai');
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('⚠️ Is browser me voice call nahi chalega — Chrome use karo');
@@ -15667,6 +15668,15 @@ function acceptCall(){if(!pendingOffer)return;ringStop();role='callee';callId=pe
 function endCall(action,silent){var id=callId;cleanup();
  if(id)api('/api/call/end',{callId:id,action:action||'hangup'}).catch(function(){});
  if(!silent)toast('📵 Call band')}
+/* v0.39 CALL RECORDING BAN: screen-record/background/blur par dono awaaz band.
+   Mic track + remote audio dono band, wapas aane par khud chalu (user mute rakha to band rahega). */
+window.__pgaCallPrivacyMute=function(on){privacyMuted=!!on;
+ if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted});
+ if(remoteStream)remoteStream.getTracks().forEach(function(t){t.enabled=!privacyMuted});
+ ensureRemoteAudio();
+ if(callId||document.getElementById('pgaCallWrap'))setState(privacyMuted?'🔒 Recording ban — awaaz band hai':'🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
+ return privacyMuted};
+window.__pgaCallActive=function(){return !!(callId||document.getElementById('pgaCallWrap'))};
 function poll(){if(document.hidden&&!callId)return;if(!tok()&&!atok())return;
  api('/api/call/poll').then(function(r){
   (r.incoming||[]).forEach(function(c){
@@ -15831,20 +15841,23 @@ var ov=document.createElement('div');ov.id='pgaPrivacyShield';
 ov.style.cssText='position:fixed;inset:0;background:#000;z-index:2147483647;display:none;align-items:center;justify-content:center;text-align:center;padding:24px';
 ov.innerHTML='<div><div style="font-size:64px">🔒</div>'+
  '<div style="color:#fff;font-weight:900;font-size:24px;margin:14px 0 8px">Screenshot / Recording Not Allowed</div>'+
- '<div style="color:#fbbf24;font-weight:800;font-size:16px;line-height:1.5">This chat is private.<br>Screenshot allowed nahi hai is chat par — privacy protected hai.</div>'+
+ '<div style="color:#fbbf24;font-weight:800;font-size:16px;line-height:1.5">This chat is private.<br>Screenshot allowed nahi hai is chat/call par — privacy protected hai.<br>Call recording par awaaz bhi band ho jayegi.</div>'+
  '<div style="color:#9ca3af;font-weight:700;font-size:13px;margin-top:12px">PGA ESPORTS · Privacy Shield ON</div></div>';
 document.body.appendChild(ov);
 var holdUntil=0;
 function chatOpen(){
- var sels=['#pgaSlide .pga-chat-head','.pga-chat-head','#pgaWaThread','.wa-thread','#chatPanel.open','#aiPanel.open','.support-thread'];
+ var sels=['#pgaCallWrap','#pgaSlide .pga-chat-head','.pga-chat-head','#pgaWaThread','.wa-thread','#chatPanel.open','#aiPanel.open','.support-thread'];
  for(var i=0;i<sels.length;i++){var els=document.querySelectorAll(sels[i]);
   for(var j=0;j<els.length;j++){var e=els[j],r=e.getBoundingClientRect();
    if(r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden')return true}}
  return false}
+function callOn(){return window.__pgaCallActive&&__pgaCallActive()}
 function show(ms){if(!chatOpen())return;ov.style.display='flex';
+ if(callOn()&&window.__pgaCallPrivacyMute)__pgaCallPrivacyMute(true);
  if(ms){holdUntil=Date.now()+ms;setTimeout(hide,ms+50)}}
 function hide(){if(Date.now()<holdUntil)return;
- if(document.hidden||!document.hasFocus())return;ov.style.display='none'}
+ if(document.hidden||!document.hasFocus())return;ov.style.display='none';
+ if(window.__pgaCallPrivacyMute)__pgaCallPrivacyMute(false)}
 document.addEventListener('visibilitychange',function(){
  if(document.hidden)show(0);else setTimeout(hide,350)});
 window.addEventListener('blur',function(){show(0)});
@@ -15872,5 +15885,19 @@ window.__pgaPrivacyShield={show:show,chatOpen:chatOpen};
 })();
 </script>
 
+<script>
+/* v0.39 call recording ban extra guard: page chhupa/blur = call awaaz band + black shield.
+   Wapas focus = awaaz khud chalu. Web limit: phone OS screen-recording website detect
+   nahi kar sakta jab page saamne khula ho — background/switch par pakka band hoga. */
+(function(){
+ function callOn(){return window.__pgaCallActive&&__pgaCallActive()}
+ document.addEventListener('visibilitychange',function(){
+  if(document.hidden&&callOn()&&window.__pgaCallPrivacyMute)__pgaCallPrivacyMute(true);
+  if(!document.hidden)setTimeout(function(){if(window.__pgaCallPrivacyMute)__pgaCallPrivacyMute(false)},400)});
+ window.addEventListener('blur',function(){if(callOn()&&window.__pgaCallPrivacyMute)__pgaCallPrivacyMute(true)});
+ window.addEventListener('focus',function(){setTimeout(function(){if(window.__pgaCallPrivacyMute)__pgaCallPrivacyMute(false)},400)});
+ window.addEventListener('pagehide',function(){if(window.__pgaCallPrivacyMute)__pgaCallPrivacyMute(true)});
+})();
+</script>
 </body>
 </html>
