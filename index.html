@@ -3910,6 +3910,9 @@ window.addEventListener("pageshow",function(e){
 });
 function enterApp(){
   var u=me(),ban=u?banInfo(u):null;
+  /* Server token hai to ban ka faisla SERVER karega (/api/me poll) —
+     local purana ban refresh par FROZEN flash karke gayab hota tha. */
+  try{if(ban&&localStorage.getItem("pga_api_token"))ban=null}catch(e){}
   if(ban){var bannedUser=u;sessionEmail=null;enteredUid=null;loginStampedUid=null;save("pga_session",null);
     removeKey("pga_session_backup");u=null;
     setTimeout(function(){$("#liErr").textContent="🚫 "+ban.text;
@@ -7772,8 +7775,10 @@ window.checkBanNow=function(){
           showBanScreen(bu); /* ban type/days badla to screen update */
       }
     }
-    /* login banda banned hua? turant pakdo */
-    if(sessionEmail!=null){
+    /* login banda banned hua? turant pakdo — par server token ho to
+       faisla server poll ka hai, local purana ban FROZEN flash nahi karega */
+    var __hasTok=false;try{__hasTok=!!localStorage.getItem("pga_api_token")}catch(e){}
+    if(sessionEmail!=null&&!__hasTok){
       var meStored=null;
       list.forEach(function(x){if(x&&String(x.uid)===String(sessionEmail))meStored=x});
       if(meStored&&banStateOf(meStored)){
@@ -7791,7 +7796,8 @@ window.addEventListener("pageshow",function(){checkBanNow()});
 (function(){
   try{
     var u=(typeof me==="function")?me():null;
-    if(u&&banStateOf(u))showBanScreen(u);
+    var __tk=false;try{__tk=!!localStorage.getItem("pga_api_token")}catch(e){}
+    if(u&&banStateOf(u)&&!__tk)showBanScreen(u);
     else checkBanNow();
   }catch(e){}
 })();
@@ -11854,8 +11860,15 @@ document.addEventListener("click",function(e){
     renderAccount();
     if(window.renderHomeProfile)renderHomeProfile();
     if(window.renderRankings)renderRankings();
-    toast("🖼️ PFP saved permanently! Next change after 7 days 🦅");
-    try{var _t=localStorage.getItem("pga_api_token");if(_t)fetch("/api/profile/pfp",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+_t},body:JSON.stringify({pfp:meUser.pfp})}).then(function(x){return x.json()}).then(function(r){if(r&&r.error)toast("⚠️ "+r.error)}).catch(function(){})}catch(_){}
+    toast("🖼️ PFP saving…");
+    try{var _t=localStorage.getItem("pga_api_token");
+      if(_t)fetch("/api/profile/pfp",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+_t},body:JSON.stringify({pfp:meUser.pfp})})
+        .then(function(x){return x.json()}).then(function(r){
+          if(r&&r.error)toast("⚠️ PFP is phone par laga hai, server par save nahi hua: "+r.error);
+          else toast("🖼️ PFP saved permanently! Dusre phone par bhi yahi dikhega. Next change after 7 days 🦅");
+        }).catch(function(){toast("⚠️ Net slow hai — PFP is phone par laga hai, login par server par khud chadh jayega")});
+      else toast("🖼️ PFP saved! Next change after 7 days 🦅");
+    }catch(_){}
   }
 });
 
@@ -12302,7 +12315,11 @@ document.addEventListener("click",function(e){
 window.checkPgaIdPopup=function(){
   var pop=$("#pgaIdPopup");if(!pop)return;
   var u=me();
-  if(!u||banInfo(u)||u.pgaIdClaimed){pop.classList.add("hidden");return}
+  /* PGAID ek baar ban gaya (server se aaya) to kisi bhi phone par
+     dobara CREATE popup kabhi nahi — pgaIdClaimed sirf is phone ka
+     local flag tha, dusre phone par popup wapas aa jata tha. */
+  if(u&&pgaSeqOf(u))u.pgaIdClaimed=true;
+  if(!u||banInfo(u)||u.pgaIdClaimed||pgaSeqOf(u)){pop.classList.add("hidden");return}
   var ava=$("#pgaIdPopAva");if(ava)ava.src=u.pfp||"eagle.jpg";
   var who=$("#pgaIdPopWho");
   if(who)who.innerHTML='<b style="font-family:Orbitron;letter-spacing:1px">'+
@@ -12537,19 +12554,58 @@ function fileToProof(file){
 }
 function mapUser(a){
   var old=(typeof userByUid==="function")?userByUid(a.uid):null;
+  var seq=parseInt(a.pgaSeq,10)||parseInt(String(a.pgaid||a.tag||"").replace(/\D/g,""),10)||(old&&old.pgaSeq)||undefined;
   var u=ensureUser(Object.assign({},old||{},{name:a.name||a.ign,ign:a.ign||a.name,
-    uid:String(a.uid),gmail:a.gmail,xp:a.xp||0,matches:a.matches||0,
-    kills:a.kills||0,wins:a.wins||0,pfp:a.pfp||(old&&old.pfp)||"",
+    uid:String(a.uid),gmail:a.gmail||(old&&old.gmail)||"",
+    xp:(typeof a.xp==="number"?a.xp:(old&&old.xp)||0),
+    matches:(typeof a.matches==="number"?a.matches:(old&&old.matches)||0),
+    kills:(typeof a.kills==="number"?a.kills:(old&&old.kills)||0),
+    wins:(typeof a.wins==="number"?a.wins:(old&&old.wins)||0),
+    /* PFP/banner server se — dusre phone par wahi photo, reset nahi.
+       Lite/admin jawab me field gayab ho to purana local wala bacha rahe. */
+    pfp:(a.pfp!==undefined&&a.pfp!==null&&a.pfp!=="")?a.pfp:((old&&old.pfp)||""),
+    banner:(a.banner!==undefined&&a.banner!==null&&a.banner!=="")?a.banner:((old&&old.banner)||""),
+    pfpAt:a.pfpAt||(old&&old.pfpAt)||null,
+    lastPfpEdit:a.pfpAt||(old&&old.lastPfpEdit)||null,
+    editedAt:(a.editedAt!==undefined?a.editedAt:(old&&old.editedAt)||null),
+    status:a.status||(old&&old.status)||"active",
+    blockCall:!!a.blockCall,blockChat:!!a.blockChat,
+    blockCallUntil:a.blockCallUntil||null,blockChatUntil:a.blockChatUntil||null,
+    blockCallPermanent:!!a.blockCallPermanent,blockChatPermanent:!!a.blockChatPermanent,
+    warningCount:a.warningCount||0,freezeCount:a.freezeCount||0,
+    tempBanCount:a.tempBanCount||0,permBanCount:a.permBanCount||0,
     verified:!!(a.verified||a.blueTick||a.pgaBadge||a.badge),blueTick:!!(a.verified||a.blueTick||a.pgaBadge||a.badge),
     pgaBadge:!!(a.verified||a.blueTick||a.pgaBadge||a.badge),badge:!!(a.verified||a.blueTick||a.pgaBadge||a.badge),
     badgeRequest:(a.badgeStatus==="pending"?{status:"pending"}:(old&&old.badgeRequest)||null),
-    pgaSeq:parseInt(a.pgaSeq,10)||parseInt(String(a.pgaid||a.tag||"").replace(/\D/g,""),10)||(old&&old.pgaSeq)||undefined,
+    pgaSeq:seq,pgaid:seq?("#"+seq):(old&&old.pgaid)||"",
+    /* PGAID server par ban chuka hai = claimed, kisi phone par dobara nahi */
+    pgaIdClaimed:!!seq||!!(old&&old.pgaIdClaimed),
     hid:String(100000+a.id),createdAt:a.createdAt||(old&&old.createdAt)||Date.now(),
     lastLoginAt:a.lastLoginAt||(old&&old.lastLoginAt)||null,
     ban:a.ban||null,warning:a.warning||null}));
-  u.serverId=a.id;return u;
+  u.serverId=a.id;
+  /* Server bol raha hai account ACTIVE hai to local purana ban-history
+     saaf — warna refresh par FROZEN aakar gayab hota rehta tha. */
+  if(a.status==="active"&&!a.ban){try{var __h=banHistory();
+    if(__h[String(a.uid)]){delete __h[String(a.uid)];save("pga_ban_history",__h)}}catch(e){}}
+  return u;
 }
+/* Local-only PFP/banner (purana save server tak gaya hi nahi tha) ko
+   login par server par chadha do — dusre phone par bhi wahi dikhega. */
+window.__pgaHealProfile=function(a){
+  try{
+    if(!a||!tok())return;
+    var old=(typeof userByUid==="function")?userByUid(a.uid):null;
+    var __hk=String(a.uid)+"|"+((old&&old.pfp)||"").length+"|"+((old&&old.banner)||"").length;
+    if(window.__pgaHealKey===__hk)return;window.__pgaHealKey=__hk;
+    var jobs=[];
+    if(old&&old.pfp&&!a.pfp)jobs.push(api("/api/profile/pfp","POST",{pfp:old.pfp}).catch(function(){}));
+    if(old&&old.banner&&!a.banner)jobs.push(api("/api/profile/banner","POST",{banner:old.banner}).catch(function(){}));
+    if(jobs.length)Promise.all(jobs).then(function(){if(window.__pgaMePoll)window.__pgaMePoll()});
+  }catch(e){}
+};
 function setMe(a){
+  if(window.__pgaHealProfile)window.__pgaHealProfile(a);
   var u=mapUser(a);
   users=users.filter(function(x){return String(x.uid)!==String(u.uid)});users.push(u);
   sessionEmail=String(u.uid);save("pga_users",users);save("pga_session",sessionEmail);
@@ -13709,6 +13765,10 @@ window.__pgaOtherDeviceLogout=function(msg){
  try{localStorage.removeItem("pga_session")}catch(_){}
  try{localStorage.removeItem("pga_session_backup")}catch(_){}
  try{window.sessionEmail=null;window.enteredUid=null}catch(_){}
+ /* Dusra phone login = sirf ye English popup, peeche FROZEN/ban screen nahi */
+ try{var __bs=document.getElementById("banScreen");if(__bs)__bs.classList.add("hidden");
+  document.body.classList.remove("ban-on");window.__banUid=null;window.__banPopupKey=null;
+  var __pp=document.getElementById("pgaIdPopup");if(__pp)__pp.classList.add("hidden")}catch(_){}
  var app=document.getElementById("appView"),tab=document.getElementById("tabbar"),auth=document.getElementById("authView");
  if(app)app.classList.add("hidden");if(tab)tab.classList.add("hidden");
  if(auth)auth.classList.remove("hidden");
