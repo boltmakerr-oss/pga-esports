@@ -3437,7 +3437,11 @@ if(users.length){save("pga_users",users);save("pga_users_backup",users)}
 (function migrate(){
   function uidOf(v){if(!v)return v;if(String(v).indexOf("@")<0)return v;
     for(var i=0;i<users.length;i++)if(users[i].email===v)return users[i].uid;return null}
-  if(!sessionEmail)sessionEmail=load("pga_session_backup",null);
+  /* LOGOUT LOCK v0.57: dusra phone login/manual logout ke baad refresh par bhi
+     auto-login kabhi nahi — sirf ID+password khud dalne par khulega */
+  var __loLock=false;try{__loLock=localStorage.getItem("pga_logged_out_lock")==="1"&&!localStorage.getItem("pga_api_token")}catch(e){}
+  if(__loLock){sessionEmail=null;save("pga_session",null);removeKey("pga_session_backup")}
+  else if(!sessionEmail)sessionEmail=load("pga_session_backup",null);
   sessionEmail=uidOf(sessionEmail);
   if(sessionEmail){save("pga_session",sessionEmail);save("pga_session_backup",sessionEmail)}
   bookings.forEach(function(b){b.email=uidOf(b.email)||b.email});
@@ -3511,7 +3515,8 @@ function stampLogin(u){if(!u||loginStampedUid===String(u.uid))return;loginStampe
 function flushPersist(){
   if(window.__matchesReady&&typeof persistMatches==="function")persistMatches();
   if(users.length){save("pga_users",users);save("pga_users_backup",users)}
-  if(sessionEmail){save("pga_session",String(sessionEmail));save("pga_session_backup",String(sessionEmail))}
+  var __lk=false;try{__lk=localStorage.getItem("pga_logged_out_lock")==="1"&&!localStorage.getItem("pga_api_token")}catch(e){}
+  if(sessionEmail&&!__lk){save("pga_session",String(sessionEmail));save("pga_session_backup",String(sessionEmail))}
   var admSess=load("pga_admin_session",null);
   if(admSess)save("pga_admin_session",admSess);
   var sup=load("pga_support_threads",null);
@@ -3882,7 +3887,9 @@ $("#saveGmailBtn").addEventListener("click",function(){
 /* recovery code hata — Gmail OTP hi rasta hai */
 $("#logoutBtn").addEventListener("click",function(){
   sessionEmail=null;loginStampedUid=null;enteredUid=null;save("pga_session",null);
-  removeKey("pga_session_backup");enterApp();toast("🚪 Logged out. See you again, warrior!");
+  removeKey("pga_session_backup");
+  try{localStorage.removeItem("pga_api_token");localStorage.setItem("pga_logged_out_lock","1")}catch(e){}
+  window.__pgaLoggedOutLock=true;enterApp();toast("🚪 Logged out. See you again, warrior!");
 });
 
 /* ---------- APP SHELL / TABS ---------- */
@@ -3909,6 +3916,11 @@ window.addEventListener("pageshow",function(e){
      $("#splash").style.display==="none")enterApp();
 });
 function enterApp(){
+  /* LOGOUT LOCK: OK ke baad koi poll/sync/recover ID ke andar nahi ghusayega */
+  try{if(localStorage.getItem("pga_logged_out_lock")==="1"&&!localStorage.getItem("pga_api_token")){
+    sessionEmail=null;enteredUid=null;loginStampedUid=null;save("pga_session",null);removeKey("pga_session_backup");
+    $("#authView").classList.remove("hidden");$("#appView").classList.add("hidden");$("#tabbar").classList.add("hidden");
+    showAuthForm("login");return}}catch(e){}
   var u=me(),ban=u?banInfo(u):null;
   /* Server token hai to ban ka faisla SERVER karega (/api/me poll) —
      local purana ban refresh par FROZEN flash karke gayab hota tha. */
@@ -6359,7 +6371,8 @@ function autoRepair(){
     }
     if(!Array.isArray(settings.extraRules))settings.extraRules=[];
     /* if session disappears, restore login from backup (no re-login) */
-    if(!sessionEmail){
+    var __loL=false;try{__loL=localStorage.getItem("pga_logged_out_lock")==="1"&&!localStorage.getItem("pga_api_token")}catch(e){}
+    if(!sessionEmail&&!__loL){
       var bk=load("pga_session_backup",null);
       if(bk&&userByUid(bk)){sessionEmail=String(bk);save("pga_session",sessionEmail);
         fixes.push("Login session auto-restored from backup");if($("#splash").style.display==="none")enterApp()}
@@ -12627,6 +12640,8 @@ window.__pgaHealProfile=function(a){
   }catch(e){}
 };
 function setMe(a){
+  /* kick ke baad purani in-flight /api/me ya sync jawab session wapas nahi layega */
+  try{if(localStorage.getItem("pga_logged_out_lock")==="1"&&!localStorage.getItem("pga_api_token"))return mapUser(a)}catch(e){}
   if(window.__pgaHealProfile)window.__pgaHealProfile(a);
   var u=mapUser(a);
   users=users.filter(function(x){return String(x.uid)!==String(u.uid)});users.push(u);
@@ -12868,7 +12883,7 @@ cap("signupForm",function(){
   api("/api/signup","POST",{name:$("#suIgn").value.trim(),realName:$("#suName").value.trim(),
     uid:uid,gmail:gmail,password:$("#suPass").value}).then(function(r){
     __suDone();
-    localStorage.setItem("pga_api_token",r.token);window.__pgaKickedDone=false;var _km=document.getElementById("pgaKickedMsg");if(_km)_km.remove();var u=setMe(r.account);
+    localStorage.setItem("pga_api_token",r.token);try{localStorage.removeItem("pga_logged_out_lock")}catch(e){}window.__pgaLoggedOutLock=false;window.__pgaKickedDone=false;var _km=document.getElementById("pgaKickedMsg");if(_km)_km.remove();var u=setMe(r.account);
     toast("🦅 Welcome to PGA Esports, "+u.ign+"!");enterApp();window.__pgaSync();
   }).catch(function(e){
     __suDone();
@@ -12882,7 +12897,7 @@ cap("loginForm",function(){
   var err=$("#liErr");err.textContent="";var idf=$("#liUid").value.trim();
   if(!idf||!$("#liPass").value){err.textContent="⚠️ Enter UID/Gmail and password.";return}
   api("/api/login","POST",{uid:idf,password:$("#liPass").value}).then(function(r){
-    localStorage.setItem("pga_api_token",r.token);window.__pgaKickedDone=false;var _km=document.getElementById("pgaKickedMsg");if(_km)_km.remove();var u=setMe(r.account);
+    localStorage.setItem("pga_api_token",r.token);try{localStorage.removeItem("pga_logged_out_lock")}catch(e){}window.__pgaLoggedOutLock=false;window.__pgaKickedDone=false;var _km=document.getElementById("pgaKickedMsg");if(_km)_km.remove();var u=setMe(r.account);
     toast("🔥 Welcome back, "+u.ign+"!");enterApp();window.__pgaSync();
   }).catch(function(e){
     err.textContent="🚫 "+e.message;
@@ -13802,6 +13817,8 @@ function injectChat(t){var c=document.querySelector('#chatPanel .chat-body,#chat
    login page par English message. */
 window.__pgaOtherDeviceLogout=function(msg){
  if(window.__pgaKickedDone)return;window.__pgaKickedDone=true;
+ window.__pgaLoggedOutLock=true;
+ try{localStorage.setItem("pga_logged_out_lock","1")}catch(_){}
  try{localStorage.removeItem("pga_api_token")}catch(_){}
  try{localStorage.removeItem("pga_session")}catch(_){}
  try{localStorage.removeItem("pga_session_backup")}catch(_){}
@@ -13822,7 +13839,17 @@ window.__pgaOtherDeviceLogout=function(msg){
   String(msg||"Your account was logged in on another phone. You have been logged out from this phone. Only one phone can stay logged in at a time.")+
   '</div><button id="pgaKickedOk" style="margin-top:12px;background:#fff;color:#7f1d1d;border:0;border-radius:999px;padding:10px 34px;font-weight:900;font-size:15px;cursor:pointer">OK</button>';
  document.body.appendChild(d);
- document.getElementById("pgaKickedOk").onclick=function(){d.remove();window.__pgaKickedDone=false};
+ document.getElementById("pgaKickedOk").onclick=function(){d.remove();
+  /* OK = sirf login page. Auto sign-in kabhi nahi — ID+password khud dalna padega */
+  try{localStorage.removeItem("pga_api_token");localStorage.removeItem("pga_session");
+   localStorage.removeItem("pga_session_backup");localStorage.setItem("pga_logged_out_lock","1")}catch(_){}
+  window.__pgaLoggedOutLock=true;window.__pgaKickedDone=true;
+  try{window.sessionEmail=null;window.enteredUid=null;
+   var __pw=document.getElementById("liPass");if(__pw)__pw.value="";
+   var __av=document.getElementById("appView"),__tb=document.getElementById("tabbar"),__au=document.getElementById("authView");
+   if(__av)__av.classList.add("hidden");if(__tb)__tb.classList.add("hidden");if(__au)__au.classList.remove("hidden");
+   if(typeof showAuthForm==="function")showAuthForm("login")}catch(_){}
+  window.scrollTo(0,0)};
 };
 var lastMe='';
 function pollMe(){if(!tok())return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag,a.pfpFlag].join('|');if(!a.pfpFlag&&window.__pgaHealProfile)window.__pgaHealProfile({uid:a.uid,pfp:'',banner:a.bannerFlag?'x':''});if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
