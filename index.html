@@ -15831,8 +15831,10 @@ st.textContent='.pga-block-sym{float:right;width:54px;height:54px;border-radius:
 '#pgaBlockMenu .card{background:#0f172a;border:2px solid #ef4444;border-radius:20px;padding:22px;width:min(420px,94vw);color:#fff;text-align:center}'+
 '#pgaBlockMenu button{display:block;width:100%;margin:9px 0;padding:15px;border-radius:14px;border:0;font-weight:900;font-size:16px;cursor:pointer}';
 document.head.appendChild(st);
-function doBlock(uid,kind,on){api('/api/admin/block',{uid:uid,kind:kind,on:on}).then(function(r){
- toast((on?'🚫 Block ho gaya: ':'✅ Unblock ho gaya: ')+r.name+' · UID '+r.uid);loadBlocked();
+function durText(until){if(!until)return 'Permanent';var d=Math.ceil((until-Date.now())/86400000);
+ return d+' din baki — '+new Date(until).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' tak hatege'}
+function doBlock(uid,kind,on,days){api('/api/admin/block',{uid:uid,kind:kind,on:on,days:days||0}).then(function(r){
+ toast((on?'🚫 Block ho gaya ('+(r.permanent?'Permanent':r.days+' din')+'): ':'✅ Unblock ho gaya: ')+r.name+' · UID '+r.uid);loadBlocked();
  }).catch(function(e){toast('⚠️ '+e.message)})}
 window.__pgaBlockMenu=function(uid,name){if(!adminActive())return; /* client side block menu kabhi nahi khulega */
  var old=document.getElementById('pgaBlockMenu');if(old)old.remove();
@@ -15848,8 +15850,19 @@ window.__pgaBlockMenu=function(uid,name){if(!adminActive())return; /* client sid
  '<button data-b="close" style="background:#1e293b;color:#fff">✕ Close</button></div>';
  document.body.appendChild(d);
  d.onclick=function(e){var b=e.target.closest('[data-b]');if(!b){if(e.target===d)d.remove();return}
-  var v=b.dataset.b;d.remove();if(v==='close')return;
-  var p=v.split(':');doBlock(uid,p[0],p[1]==='1')};
+  var v=b.dataset.b;if(v==='close'){d.remove();return}
+  var p=v.split(':');
+  if(p[1]==='1'&&p.length<3){ /* duration choose karo: temporary ya permanent */
+   var label=p[0]==='call'?'📵 Block Call':p[0]==='chat'?'💬 Block Chat':'🚫 Block Account';
+   d.querySelector('.card').innerHTML='<h2 style="margin:0 0 4px">'+label+' — '+esc(name)+'</h2>'+
+   '<div style="opacity:.85;margin-bottom:12px">Kitne din ke liye band karna hai? Client ko turant show hoga.</div>'+
+   '<button data-b="'+p[0]+':1:1" style="background:#dc2626;color:#fff">1 Din (Temporary)</button>'+
+   '<button data-b="'+p[0]+':1:3" style="background:#b91c1c;color:#fff">3 Din (Temporary)</button>'+
+   '<button data-b="'+p[0]+':1:7" style="background:#991b1b;color:#fff">7 Din (Temporary)</button>'+
+   '<button data-b="'+p[0]+':1:30" style="background:#7f1d1d;color:#fff">30 Din (Temporary)</button>'+
+   '<button data-b="'+p[0]+':1:0" style="background:#450a0a;color:#fff">♾️ Permanent</button>'+
+   '<button data-b="close" style="background:#1e293b;color:#fff">✕ Close</button>';return}
+  d.remove();doBlock(uid,p[0],p[1]==='1',Number(p[2]||0))};
 };
 function blockSym(uid,name){var b=document.createElement('button');b.type='button';b.className='pga-block-sym';
  b.textContent='🚫';b.title='Block / Unblock '+name;b.setAttribute('aria-label','Block '+name);
@@ -15882,7 +15895,7 @@ function loadBlocked(){var box=document.getElementById('pgaBlockedList');if(!box
   box.innerHTML=r.blocked.map(function(x){
    return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#111827;border:1px solid #374151;border-radius:14px;padding:12px;margin:8px 0">'+
    '<b style="color:#fff">'+esc(x.name)+'</b><span style="opacity:.85">'+esc(x.pgaid||'')+' · UID '+esc(x.uid)+'</span>'+
-   (x.blockCall?'<span>📵 Call blocked</span>':'')+(x.blockChat?'<span>💬 Chat blocked</span>':'')+(x.blockedAccount?'<span>🚫 Account blocked</span>':'')+
+   (x.blockCall?'<span>📵 Call blocked · '+durText(x.blockCallUntil)+'</span>':'')+(x.blockChat?'<span>💬 Chat blocked · '+durText(x.blockChatUntil)+'</span>':'')+(x.blockedAccount?'<span>🚫 Account blocked · '+durText(x.accountUntil)+'</span>':'')+
    '<span style="flex:1"></span>'+
    (x.blockCall?'<button class="btn btn-ghost btn-sm" data-un="call:'+esc(x.uid)+'">Unblock Call</button>':'')+
    (x.blockChat?'<button class="btn btn-ghost btn-sm" data-un="chat:'+esc(x.uid)+'">Unblock Chat</button>':'')+
@@ -15901,6 +15914,40 @@ setInterval(function(){if(!adminActive())return;
   d.addEventListener('click',function(e){var b=e.target.closest('[data-un]');if(!b)return;
    var p=b.dataset.un.split(':');doBlock(p[1],p[0],false)});
   loadBlocked();}
+},700);
+setInterval(function(){if(adminActive()&&document.getElementById('pgaBlockedList'))loadBlocked()},4000);
+/* CLIENT INSTANT: block hote hi 1s ke andar typing band + English banner,
+   unblock hote hi typing wapas. Call blocked = call symbol gayab. */
+var lastBlockKey='';
+function applyClientBlock(a){
+ var inp=document.getElementById('pgaMyReply'),send=document.getElementById('pgaMySend'),
+     thread=document.getElementById('pgaMyThread'),banner=document.getElementById('pgaChatBlocked');
+ if(a.blockChat){
+  if(inp)inp.style.display='none';if(send)send.style.display='none';
+  var txt='🚫 Your chat is blocked by the admin '+(a.blockChatUntil?('for '+Math.ceil((a.blockChatUntil-Date.now())/86400000)+' day(s) — until '+new Date(a.blockChatUntil).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})):'permanently')+'. You cannot send messages to the admin.';
+  if(thread&&!banner){banner=document.createElement('div');banner.id='pgaChatBlocked';
+   banner.style.cssText='background:linear-gradient(135deg,#3b0a0a,#7f1d1d);color:#fff;border:2px solid #f87171;border-radius:16px;padding:16px;margin:10px 0;font-weight:800;text-align:center;line-height:1.5';
+   thread.parentNode.insertBefore(banner,thread.nextSibling)}
+  if(banner)banner.textContent=txt;
+ }else{
+  if(inp)inp.style.display='';if(send)send.style.display='';
+  if(banner)banner.remove();
+ }
+ var cb=document.getElementById('pgaCallBtn');
+ if(cb)cb.style.display=a.blockCall?'none':'';
+}
+setInterval(function(){
+ if(!tok()||document.hidden)return;
+ fetch('/api/me?lite=1',{headers:{Authorization:'Bearer '+tok()}}).then(function(r){return r.json()})
+ .then(function(j){var a=j.account;if(!a)return;
+  var key=[a.blockChat,a.blockChatUntil,a.blockCall,a.blockCallUntil].join('|');
+  applyClientBlock(a);
+  if(lastBlockKey&&key!==lastBlockKey){
+   if(a.blockChat)toast('🚫 Your chat is blocked by the admin '+(a.blockChatUntil?'for '+Math.ceil((a.blockChatUntil-Date.now())/86400000)+' day(s)':'permanently')+'.');
+   else if(a.blockCall)toast('📵 Your calls to the admin are blocked '+(a.blockCallUntil?'for '+Math.ceil((a.blockCallUntil-Date.now())/86400000)+' day(s)':'permanently')+'.');
+   else toast('✅ Admin ne block hata diya hai.')}
+  lastBlockKey=key;
+ }).catch(function(){});
 },700);
 })();
 </script>
