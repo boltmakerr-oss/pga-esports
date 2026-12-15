@@ -1494,6 +1494,27 @@ header.top .sub::after{background:linear-gradient(90deg,#ff2445,transparent)}
   font-weight:900;letter-spacing:.8px;color:#05240f;
   background:linear-gradient(90deg,#19c86b,#2dff8f);border-radius:99px;padding:5px 11px}
 @media(max-width:460px){.hf-body{max-width:82%}.hf-meta{font-size:14px}}
+/* FREE MATCHES gateway: bahar sirf naam beech me + LIVE NOW (live ho tabhi),
+   date/entry/slot/timer bahar nahi — sab andar wale bade boxes me */
+.home-free.gateway{text-align:center}
+.home-free.gateway .hf-body{max-width:100%;padding:26px 16px 24px;text-align:center}
+.home-free.gateway .hf-name{margin-top:0;font-size:clamp(34px,10vw,52px);letter-spacing:1.5px}
+.home-free.gateway .hf-badge{margin-bottom:12px;font-size:13px;padding:8px 16px}
+.hf-tap{display:block;margin-top:13px;font-family:Orbitron;font-weight:900;
+  font-size:15px;letter-spacing:1.2px;color:#ff8fa3;text-shadow:0 1px 10px #000}
+.free-match-grid{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:16px}
+.free-match-grid .match-box .mb-img{height:128px}
+.free-match-grid .match-box .mb-body{padding:14px 16px 15px}
+.free-match-grid .match-box .mb-name{font-size:clamp(21px,6vw,27px)}
+.free-match-grid .match-box .mb-modebig{display:block;margin-top:7px;font-family:Orbitron;
+  font-weight:900;font-size:clamp(19px,5.6vw,25px);letter-spacing:.8px;color:#ffc531;
+  text-shadow:0 2px 12px #000}
+.free-match-grid .match-box .mb-when{font-size:16.5px;margin-top:7px}
+.free-match-grid .match-box .mb-meta{font-size:15.5px;line-height:1.5}
+.free-match-grid .match-box .mb-timer{font-size:14px;padding:8px 13px}
+.free-match-grid .match-box .mb-open{font-size:15px}
+.free-match-grid .match-box .mb-img .badge{font-size:11.5px;padding:6px 11px}
+@media(min-width:900px){.free-match-grid .match-box .mb-img{height:168px}}
 
 /* ---- section titles (ALL MODES / MAPS / ALL MATCHES) ---- */
 .home-sec{display:flex;align-items:center;gap:10px;margin:20px 0 12px}
@@ -2250,6 +2271,16 @@ body{top:0!important}
     <div class="page-hero tilt"><img src="arena.webp" alt="Bermuda live arena"><div class="shade"></div><img class="eagle-ov" src="eagle.jpg" alt=""><div class="cap"><b>LIVE ARENA</b><div>One arena, one Booyah — who survives till the end?</div></div></div>
     <p class="list-count" id="liveMatchCount"></p>
     <div class="match-grid" id="matchListLive"></div>
+  </section>
+
+  <!-- FREE MATCHES : gateway click -> saare scheduled free match bade box me -->
+  <section class="tabpage" id="page-freematches">
+    <div class="back-row">
+      <button class="btn btn-ghost btn-sm" type="button" data-action="goto-all">← Back</button>
+      <h2 class="page-title">FREE <span>MATCHES</span></h2>
+    </div>
+    <p class="list-count" id="freeMatchCount"></p>
+    <div class="free-match-grid" id="matchListFree"></div>
   </section>
 
   <!-- MATCH DETAIL : box click -> andar slots / ID / password / timer -->
@@ -4017,21 +4048,26 @@ function rulesHTML(m){
     '</ul>'+groupJoinNoteHTML(m)+'</div>';
 }
 /* chhota attractive match box — naam, date, time, mode, slots, timer */
-function matchCardHTML(m,i,featured){
+function matchCardHTML(m,i,featured,freeBig){
   var mi=modeInfo(m),total=mi.slots,taken=matchBookings(m).length,
       left=total-taken,mine=myBooking(m),st=matchStatus(m);
-  return '<button type="button" class="match-box'+(featured?" featured":"")+' is-'+st+(mine?" is-mine":"")+
+  var badge=freeBig?(st==="live"?'<span class="badge live">🔴 LIVE NOW</span>'
+    :st==="upcoming"?'<span class="badge">🗓️ UPCOMING</span>'
+    :st==="notset"?'<span class="badge cyan">⏳ TIME NOT SET</span>'
+    :'<span class="badge cyan">🏁 FINISHED</span>'):matchBadgeHTML(m);
+  return '<button type="button" class="match-box'+(featured?" featured":"")+(freeBig?" free-big":"")+' is-'+st+(mine?" is-mine":"")+
     '" style="animation-delay:'+Math.min((i||0)*60,420)+'ms" data-action="open-match" data-match="'+
     esc(m.id)+'" aria-label="Open match '+esc(m.name)+'">'+
     '<span class="mb-img" style="display:block"><img class="bg" src="arena.webp" alt="" loading="lazy" decoding="async">'+
-    '<span class="shade"></span>'+matchBadgeHTML(m)+
+    '<span class="shade"></span>'+badge+
     '<img class="mb-eagle" src="eagle.jpg" alt="">'+
     (mine?'<span class="mb-mine">✅ SLOT '+mine.slot+' BOOKED</span>':"")+'</span>'+
     '<span class="mb-body" style="display:block">'+
     '<span class="mb-name" style="display:block">'+esc(m.name)+'</span>'+
+    (freeBig?'<span class="mb-modebig">'+mi.icon+' '+mi.label+' · '+total+' slots × '+mi.per+(mi.per===1?" player":" players")+'</span>':"")+
     '<span class="mb-when" style="display:block">'+esc(matchScheduleText(m))+'</span>'+
-    '<span class="mb-meta" style="display:block">'+mi.icon+' <b>'+mi.label+'</b> '+
-      total+' slots × '+mi.per+' · 🏝️ '+esc(mapLabel(m))+'<br>Entry <b>'+
+    '<span class="mb-meta" style="display:block">'+(freeBig?"":mi.icon+' <b>'+mi.label+'</b> '+
+      total+' slots × '+mi.per+' · ')+'🏝️ '+esc(mapLabel(m))+'<br>Entry <b>'+
       (m.entryPrice>0?"₹"+m.entryPrice:"FREE")+'</b>'+
       (m.prizePool>0?' · 🏆 ₹'+m.prizePool:"")+' · '+taken+'/'+total+' booked'+
       (left>0&&st==="upcoming"?' · <b>'+left+' left</b>':"")+'</span>'+
@@ -4078,6 +4114,20 @@ function renderMatchLists(){
   el=$("#allMatchCount");
   if(el)el.innerHTML="<b>"+all.length+"</b> match total · <b>"+live.length+
     "</b> live · <b>"+up.length+"</b> upcoming — tap any box.";
+  /* FREE MATCHES page: sirf free type, bade box, live pehle phir upcoming schedule */
+  var free=sortedMatches(matches.filter(function(m){return m.type==="free"}));
+  var freeLive=free.filter(function(m){return matchStatus(m)==="live"}).length;
+  var freeUp=free.filter(function(m){var s2=matchStatus(m);
+    return s2==="upcoming"||s2==="notset"}).length;
+  el=$("#matchListFree");
+  if(el)el.innerHTML=free.length?free.map(function(m,i){
+      return matchCardHTML(m,i,false,true)}).join("")
+    :emptyMatchHTML("⭐ No FREE MATCH yet",
+      "Fresh <b style=\"color:var(--gold)\">FREE practice matches</b> are coming soon — Solo · Duo · Squad boxes will appear here with their schedule and timer.",
+      "goto-all","🏠 Back to Home");
+  el=$("#freeMatchCount");
+  if(el)el.innerHTML="<b>"+free.length+"</b> FREE MATCHES · <b>"+freeLive+
+    "</b> live · <b>"+freeUp+"</b> upcoming — tap a box, slots book karo andar.";
 }
 /* box click -> andar: hero, timer, Room ID/password, saare slots, rules */
 function matchDetailHTML(m){
@@ -4204,30 +4254,20 @@ function renderHomeProfile(){
     badge.textContent=n;badge.classList.toggle("hidden",n<=0);
   }
 }
-/* ---- HOME FREE MATCH featured box: sabse pehla asli match ---- */
+/* ---- HOME FREE MATCHES gateway: bahar sirf FREE MATCHES beech me,
+   LIVE NOW sirf tab jab koi free match live ho; date/entry/slot/timer
+   bahar nahi — click par andar saare scheduled free match bade box me ---- */
 function featuredMatch(){return sortedMatches(matches)[0]||null}
 function renderHomeFeatured(){
   var box=$("#homeFreeMatch");if(!box)return;
-  var m=featuredMatch();if(!m){box.innerHTML="";return}
-  var mi=modeInfo(m),total=mi.slots,taken=matchBookings(m).length,
-      mine=myBooking(m),st=matchStatus(m);
-  var badge=st==="live"?'<span class="hf-badge live">🔴 LIVE NOW</span>'
-    :st==="notset"?'<span class="hf-badge">⏳ TIME NOT SET</span>'
-    :st==="finished"?'<span class="hf-badge">🏁 FINISHED</span>'
-    :'<span class="hf-badge">'+esc(matchTypeLabel(m))+'</span>';
+  var anyLive=matches.some(function(m){
+    return m.type==="free"&&matchStatus(m)==="live"});
   box.innerHTML=
-    '<button type="button" class="home-free" data-action="open-match" data-match="'+esc(m.id)+
-    '" aria-label="Open '+esc(m.name)+' featured box"><span class="hf-body">'+
-    badge+
-    '<span class="hf-name">'+esc(m.name)+'</span>'+
-    '<span class="hf-meta">🗓️ '+esc(fmtTime(m.matchTime))+'<br>'+
-    '🛡️ <b>'+mi.label+'</b> '+total+' slots × '+mi.per+' · 🏝️ '+esc(mapLabel(m))+'<br>'+
-    'Entry <b>'+(m.entryPrice>0?"₹"+m.entryPrice:"FREE")+'</b>'+
-    (m.prizePool>0?' · 🏆 ₹'+m.prizePool:"")+' · '+taken+'/'+total+' booked</span>'+
-    (mine?'<span class="hf-mine">✅ SLOT '+mine.slot+' BOOKED</span>':"")+
-    '<span class="hf-foot"><span class="hf-timer" data-match-timer="'+esc(m.id)+'">'+
-      esc(matchTimerText(m))+'</span>'+
-    '<span class="hf-open">Open →</span></span>'+
+    '<button type="button" class="home-free gateway" data-action="goto-freematches"'+
+    ' aria-label="Open FREE MATCHES"><span class="hf-body">'+
+    (anyLive?'<span class="hf-badge live">🔴 LIVE NOW</span>':"")+
+    '<span class="hf-name">FREE MATCHES</span>'+
+    '<span class="hf-tap">👆 TAP TO OPEN →</span>'+
     '</span></button>';
 }
 /* ---- RANKINGS: zyada kills wala top, phir XP ---- */
@@ -4623,6 +4663,7 @@ document.addEventListener("click",function(e){
   if(a==="book")openBooking(el.dataset.match);
   if(a==="goto-bookings")switchTab("bookings");
   if(a==="goto-upcoming")switchTab("upcoming");
+  if(a==="goto-freematches"){renderMatchLists();switchTab("freematches");}
   if(a==="goto-live")switchTab("live");
   if(a==="goto-all")switchTab("all");
   if(a==="goto-account")switchTab("account");
