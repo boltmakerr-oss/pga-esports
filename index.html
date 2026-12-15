@@ -14600,5 +14600,207 @@ if(typeof origRender==='function'&&!origRender.__v20){
 }
 })();
 </script>
+<style id="admin-nested-v22">
+/* ADMIN NESTED BOXES v0.22: arrow accordion band. Box ke andar chhote
+   boxes (neeche chhota naam), ek tap = sirf wahi khule, upar Close =
+   peeche wale menu par, phir Close = main menu. */
+#adminModal .admin-box-chev,#adminModal .admin-section-chev{display:none!important}
+#adminModal summary{list-style:none}
+#adminModal summary::-webkit-details-marker{display:none}
+.nested-menu{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:2px 0 8px}
+@media(min-width:900px){.nested-menu{grid-template-columns:repeat(4,1fr);gap:12px}}
+.nested-tile{border:1.5px solid var(--line);border-radius:18px;cursor:pointer;
+ background:linear-gradient(165deg,rgba(22,38,90,.92),rgba(9,15,34,.96));
+ color:#fff;padding:14px 6px 11px;min-height:96px;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:7px;text-align:center}
+.nested-tile:active{transform:scale(.96)}
+.nested-tile .nt-ic{font-size:30px;line-height:1;filter:drop-shadow(0 0 9px rgba(255,197,49,.55))}
+.nested-tile .nt-name{font-family:Orbitron;font-size:11px;font-weight:900;letter-spacing:.5px;line-height:1.3}
+.nested-closebar{display:none;align-items:center;gap:10px;margin:0 0 12px}
+.nested-closebar .nc-title{font-family:Orbitron;font-weight:900;font-size:15px;letter-spacing:.6px;
+ background:linear-gradient(90deg,#fff3c4,var(--gold) 55%,var(--cyan));
+ -webkit-background-clip:text;background-clip:text;color:transparent;flex:1;min-width:0}
+.nested-close{flex:none;border:1.5px solid rgba(255,45,85,.65);border-radius:999px;cursor:pointer;
+ background:linear-gradient(180deg,rgba(255,45,85,.28),rgba(120,10,35,.55));color:#fff;
+ font-family:Orbitron;font-weight:900;font-size:13px;padding:10px 18px;min-height:44px}
+.admin-panel[data-nested-view="menu"]>.nested-item,
+.admin-panel[data-nested-view="menu"]>.nested-closebar{display:none!important}
+.admin-panel[data-nested-view="item"]>.nested-menu,
+.admin-panel[data-nested-view="item"]>.nested-extra{display:none!important}
+.admin-panel[data-nested-view="item"]>.nested-closebar{display:flex}
+.admin-panel[data-nested-view="item"]>.nested-item:not(.nested-open){display:none!important}
+.nested-item>.admin-box-head{display:none!important}
+.nested-item.nested-open>.admin-box-body{display:block!important}
+.nested-submenu{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 12px}
+.nested-item[data-sub-view="menu"] .nested-sub{display:none!important}
+.nested-item[data-sub-view="menu"] .nested-subclose{display:none!important}
+.nested-item[data-sub-view="sub"] .nested-submenu{display:none!important}
+.nested-item[data-sub-view="sub"]>.admin-box-body>*:not(.nested-sub-open):not(.nested-subclose){display:none!important}
+.nested-subclose{display:none;align-items:center;gap:10px;margin:0 0 12px}
+.nested-item[data-sub-view="sub"] .nested-subclose{display:flex}
+.nested-sub>.admin-subbox-head,.nested-sub>.admin-box-head{display:none!important}
+.nested-sub.nested-sub-open>.admin-subbox-body,
+.nested-sub.nested-sub-open>.admin-box-body{display:block!important}
+body.day .nested-tile{color:var(--text)}
+</style>
+<script id="admin-nested-v22-js">
+(function(){'use strict';
+var SHORT=[[/FREE MATCHES/,'Free Matches'],[/MATCHES — CREATE/,'Matches'],
+ [/EDIT MATCH/,'Edit Match'],[/ADD MATCH RECORD/,'Match Records'],
+ [/RANKING/,'Ranking'],[/WINNER BOOYAH/,'Winner BOOYAH'],
+ [/WINNER SCREENSHOT/,'Winner Screenshot'],[/SLOT BOOKED/,'Slot Booked'],
+ [/BOOKED SLOTS/,'Booked Slots'],[/ACCOUNT NOTIFICATIONS/,'Account Alerts'],
+ [/ACCOUNT SEARCH/,'Account Search'],[/ACCOUNT HISTORY/,'Account History'],
+ [/COMPLAINTS/,'Complaints'],[/PASSWORD RESET/,'Password Reset'],
+ [/PGA BADGE/,'PGA Badge'],[/NOTIFICATION/,'Notification'],
+ [/APP SETTINGS/,'App Settings'],[/SYSTEM HEALTH/,'System Health'],
+ [/DATA SAFETY/,'Data Safety'],[/ALL ADMINS/,'All Admins'],
+ [/PROFILE NAME/,'Profile + Password'],[/SECURITY/,'Security'],
+ [/AI ASSISTANT/,'AI Board'],[/ROOM KICK/,'Room Kick'],
+ [/CUSTOMER SUPPORT/,'Customer Support'],[/ADMIN AI BOT/,'AI Bot'],
+ [/CLIPS/,'Clips'],[/CREATE NEW MATCH/,'Create Match']];
+function titleOf(el){
+ if(el.id==='adFrontMatch')return '⭐ ABDULLAH — FREE MATCHES';
+ if(el.classList.contains('admin-profile-card'))return '👑 OWNER PROFILE';
+ var h=el.querySelector(':scope > .admin-box-head, :scope > .admin-subbox-head, :scope > h3');
+ var t=h?h.textContent.replace(/⌄/g,'').replace(/\s+/g,' ').trim():'';
+ return t||'📦 Box';
+}
+function tileFor(el,onTap){
+ var full=titleOf(el),icon='📦',name=full;
+ var m=full.match(/^(\S+)\s+(.*)$/);
+ if(m&&/[^\x00-\x7F]/.test(m[1])){icon=m[1];name=m[2];}
+ for(var i=0;i<SHORT.length;i++)if(SHORT[i][0].test(full)){name=SHORT[i][1];break;}
+ var b=document.createElement('button');b.type='button';b.className='nested-tile';
+ b.setAttribute('aria-label',full);
+ var ic=document.createElement('span');ic.className='nt-ic';ic.textContent=icon;
+ var nm=document.createElement('span');nm.className='nt-name';nm.textContent=name;
+ b.appendChild(ic);b.appendChild(nm);
+ b.addEventListener('click',function(){onTap(el,full);});
+ return b;
+}
+function sheetTop(){var s=document.querySelector('#adminModal .sheet');if(s)s.scrollTop=0;}
+function closeBar(cls){
+ var bar=document.createElement('div');bar.className=cls;
+ var btn=document.createElement('button');btn.type='button';btn.className='nested-close';
+ btn.textContent='✕ Close';
+ var ttl=document.createElement('span');ttl.className='nc-title';
+ bar.appendChild(btn);bar.appendChild(ttl);
+ return {bar:bar,btn:btn,ttl:ttl};
+}
+function buildSub(item){
+ var body=item.querySelector(':scope > .admin-box-body')||item;
+ var subs=[].slice.call(body.querySelectorAll('.admin-subbox,.admin-box-collapsible'))
+   .filter(function(s){return s!==item&&!s.parentElement.closest('.admin-subbox,.admin-box-collapsible.nested-sub');});
+ /* sirf seedha andar wale sub-box (gehre wale nahi) */
+ subs=subs.filter(function(s){
+   var p=s.parentElement;
+   while(p&&p!==body){if(p.classList&&(p.classList.contains('admin-subbox')||p.classList.contains('nested-sub')))return false;p=p.parentElement;}
+   return true;});
+ if(!subs.length)return;
+ item.dataset.subView='menu';
+ var menu=document.createElement('div');menu.className='nested-submenu';
+ var cb=closeBar('nested-subclose');
+ body.insertBefore(cb.bar,body.firstChild);
+ body.insertBefore(menu,body.firstChild);
+ subs.forEach(function(sub){
+   sub.classList.add('nested-sub');
+   menu.appendChild(tileFor(sub,function(el,full){
+     subs.forEach(function(s){s.classList.toggle('nested-sub-open',s===el);s.classList.toggle('open',s===el);});
+     item.dataset.subView='sub';cb.ttl.textContent=full;sheetTop();
+   }));
+ });
+ cb.btn.addEventListener('click',function(){
+   item.dataset.subView='menu';
+   subs.forEach(function(s){s.classList.remove('nested-sub-open');});
+   sheetTop();
+ });
+ item.__nestedSubs=subs;item.__subClose=cb;
+}
+function openItem(panel,item,full){
+ [].slice.call(panel.querySelectorAll(':scope > .nested-item')).forEach(function(x){
+   x.classList.toggle('nested-open',x===item);x.classList.toggle('open',x===item);});
+ if(item.dataset.subView)item.dataset.subView='menu';
+ panel.dataset.nestedView='item';
+ var ttl=panel.querySelector(':scope > .nested-closebar .nc-title');
+ if(ttl)ttl.textContent=full||titleOf(item);
+ sheetTop();
+}
+function backToMenu(panel){
+ panel.dataset.nestedView='menu';
+ [].slice.call(panel.querySelectorAll(':scope > .nested-item')).forEach(function(x){
+   x.classList.remove('nested-open');if(x.dataset.subView)x.dataset.subView='menu';});
+ sheetTop();
+}
+document.querySelectorAll('.admin-panel').forEach(function(panel){
+ var items=[].slice.call(panel.children).filter(function(c){
+   return c.classList&&(c.classList.contains('admin-box')||c.id==='adFrontMatch');});
+ /* logout wala akela box menu me hi dikhega */
+ items=items.filter(function(c){
+   if(c.querySelector('#adminLogoutBtn')&&!c.querySelector('h3,.admin-box-head')){
+     c.classList.add('nested-extra');return false;}
+   return true;});
+ if(!items.length)return;
+ var menu=document.createElement('div');menu.className='nested-menu';
+ var cb=closeBar('nested-closebar');
+ panel.insertBefore(cb.bar,panel.firstChild);
+ panel.insertBefore(menu,panel.firstChild);
+ items.forEach(function(item){
+   item.classList.add('nested-item');
+   menu.appendChild(tileFor(item,function(el,full){openItem(panel,el,full);}));
+   buildSub(item);
+ });
+ cb.btn.addEventListener('click',function(){backToMenu(panel);});
+ panel.dataset.nestedView='menu';
+ panel.__nestedItems=items;
+});
+/* arrow chevron DOM se bhi hatao */
+document.querySelectorAll('#adminModal .admin-box-chev,#adminModal .admin-section-chev')
+ .forEach(function(c){c.remove();});
+/* section khule to andar ka menu aaye; sync restore par reset nahi */
+var origShow=window.showAdminPanel;
+if(typeof origShow==='function'&&!origShow.__v22){
+ var wrapped=function(name,keepScroll){
+  var prev=window.__adminPanel;
+  origShow(name||'',keepScroll);
+  document.querySelectorAll('[data-admin-panel] .admin-tile-open').forEach(function(p){
+    p.textContent=(p.closest('[data-admin-panel]').dataset.adminPanel===name&&name)?'✕ Close':'Open';});
+  if(name&&name!==prev){
+    var panel=document.querySelector('.admin-panel[data-panel="'+name+'"]');
+    if(panel&&panel.dataset.nestedView)backToMenu(panel);
+  }
+ };
+ wrapped.__v22=true;window.showAdminPanel=wrapped;
+}
+/* programmatic open (Edit / search / support / kick) nested menu se jaye */
+window.openAdminBox=function(el){
+ if(!el||!el.closest)return;
+ var panel=el.closest('.admin-panel');if(!panel)return;
+ var item=el.closest('.nested-item');
+ if(!item){ /* el khud item ho sakta hai */
+   item=[].slice.call(panel.querySelectorAll(':scope > .nested-item'))
+     .filter(function(x){return x===el||x.contains(el);})[0];}
+ if(!item)return;
+ /* account search type karte time search + result dono dikhen, focus na toote */
+ if(el.id==='adPlayers'&&document.activeElement&&document.activeElement.id==='playerSearch'){
+   var searchItem=document.activeElement.closest('.nested-item');
+   if(searchItem&&searchItem!==item){
+     openItem(panel,searchItem,titleOf(searchItem));
+     item.classList.add('nested-open','open');
+     return;
+   }
+ }
+ openItem(panel,item,titleOf(item));
+ var sub=el.closest('.nested-sub');
+ if(sub&&item.__nestedSubs){
+   item.__nestedSubs.forEach(function(s){
+     s.classList.toggle('nested-sub-open',s===sub);s.classList.toggle('open',s===sub);});
+   item.dataset.subView='sub';
+   if(item.__subClose)item.__subClose.ttl.textContent=titleOf(sub);
+ }
+};
+window.__adminNested={openItem:openItem,backToMenu:backToMenu};
+})();
+</script>
 </body>
 </html>
