@@ -15899,5 +15899,50 @@ window.__pgaPrivacyShield={show:show,chatOpen:chatOpen};
  window.addEventListener('pagehide',function(){if(window.__pgaCallPrivacyMute)__pgaCallPrivacyMute(true)});
 })();
 </script>
+
+<script>
+/* v0.41 SCREENSHOT BLACK STRONG SHIELD (chat/call khula ho tabhi; back = normal)
+   - 2/3-ungli screenshot gesture, PrintScreen, blur/hide = turant pura BLACK
+   - Chat par halka diagonal watermark (PGA ESPORTS + time) — SS leak ho to pehchan
+   - Text select/copy/drag band chat me
+   Web sach: Power+Volume hardware SS website pakad hi nahi sakti (Android
+   FLAG_SECURE sirf app me) — ye sabse strong possible web shield hai. */
+(function(){
+ function open(){return window.__pgaPrivacyShield&&__pgaPrivacyShield.chatOpen()}
+ function black(ms){if(open()&&window.__pgaPrivacyShield)__pgaPrivacyShield.show(ms||3000)}
+ /* gesture screenshot: 2 ya zyada ungli ek saath */
+ document.addEventListener('touchstart',function(e){if(e.touches&&e.touches.length>=2)black(3000)},{passive:true});
+ var pointers={};
+ document.addEventListener('pointerdown',function(e){pointers[e.pointerId]=1;
+  if(Object.keys(pointers).length>=2)black(3000)});
+ ['pointerup','pointercancel'].forEach(function(ev){
+  document.addEventListener(ev,function(e){delete pointers[e.pointerId]})});
+ /* keyboard SS combos + volume-type keys jahan browser de */
+ document.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase();
+  if(k==='printscreen'||k==='snapshot'||((e.metaKey||e.ctrlKey)&&e.shiftKey))black(3000)});
+ /* chat me select/copy/drag band */
+ var st=document.createElement('style');
+ st.textContent='#pgaSlide,.wa-thread,.pga-chat-head{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}'+
+  '#pgaSlide img,#pgaSlide video{-webkit-user-drag:none}'+
+  '.pga-ss-watermark{position:fixed;inset:0;pointer-events:none;z-index:2147483646;overflow:hidden;opacity:.10}'+
+  '.pga-ss-watermark span{position:absolute;transform:rotate(-28deg);color:#fff;font-weight:900;font-size:15px;white-space:nowrap}';
+ document.head.appendChild(st);
+ document.addEventListener('copy',function(e){if(open()){e.preventDefault();
+  try{e.clipboardData.setData('text/plain','🔒 PGA ESPORTS private chat — copy allowed nahi')}catch(_){}}});
+ document.addEventListener('dragstart',function(e){if(open())e.preventDefault()});
+ /* watermark sirf chat khula ho tab */
+ var wm=null;
+ setInterval(function(){
+  if(open()){
+   if(!wm){wm=document.createElement('div');wm.className='pga-ss-watermark';
+    var t='PGA ESPORTS 🔒 PRIVATE CHAT · '+new Date().toLocaleString('en-IN');
+    var h='';for(var y=0;y<8;y++)for(var x=0;x<3;x++)
+     h+='<span style="left:'+(x*42-8)+'%;top:'+(y*14+2)+'%">'+t+'</span>';
+    wm.innerHTML=h;document.body.appendChild(wm)}
+  }else if(wm){wm.remove();wm=null}
+ },500);
+ window.__pgaSsBlack=black;
+})();
+</script>
 </body>
 </html>
