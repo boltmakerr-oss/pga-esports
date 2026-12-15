@@ -8997,7 +8997,7 @@ function announceNewNotifs(first){
   paintClientNotifBadge();
 }
 setTimeout(function(){announceNewNotifs(true);paintClientNotifBadge()},1600);
-setInterval(function(){announceNewNotifs(false);paintClientNotifBadge()},5000);
+setInterval(function(){announceNewNotifs(false);paintClientNotifBadge()},900);
 window.addEventListener("storage",function(){
   setTimeout(function(){announceNewNotifs(false);paintClientNotifBadge()},80);
 });
@@ -13059,7 +13059,7 @@ document.addEventListener("click",function(e){
 },true);
 setInterval(function(){if(!document.hidden)window.__pgaMePoll()},10000);
 setTimeout(function(){window.__pgaMePoll()},900);
-setInterval(function(){window.__pgaNotifSync()},8000);
+setInterval(function(){window.__pgaNotifSync()},900);
 setTimeout(function(){window.__pgaNotifSync()},1200);
 setTimeout(function(){window.__pgaSync()},300);
 setInterval(function(){if(!document.hidden)window.__pgaSync()},20000);
@@ -13956,8 +13956,8 @@ if(typeof pushAdminNotif==='function'&&!pushAdminNotif.__srv){
  __wrapped.__srv=1;
  window.pushAdminNotif=__wrapped;
 }
-poll();setInterval(poll,2000);
-setInterval(function(){if(!panelOpen)paintBadge()},3000);
+poll();setInterval(poll,700); /* notif <1s */
+setInterval(function(){if(!panelOpen)paintBadge()},700);
 })();
 </script>
 
@@ -15309,6 +15309,57 @@ window.openAdminBox=function(el){
  }
 };
 window.__adminNested={openItem:openItem,backToMenu:backToMenu};
+})();
+</script>
+
+<style id="pga-bigpage-v28">
+/* v0.28: chat/complaint/notification bada new page, Close ke saath */
+#pgaNotifSlide{width:min(100vw,calc(100dvh*9/16));max-width:560px;left:50%;right:auto;transform:translateX(-50%) translateY(105%);border-left:none;border-top:3px solid rgba(255,45,85,.8)}
+#pgaNotifWrap.open #pgaNotifSlide{transform:translateX(-50%)}
+#pgaNotifSlide .pga-ncard{font-size:17px;padding:16px;border-radius:18px;margin:10px 12px}
+#pgaNotifSlide .nt{font-size:19px}#pgaNotifSlide .nx{font-size:17px;line-height:1.5}
+#adSupport .pga-bubble,#adComplaints .pga-bubble{font-size:17.5px;max-width:88%;padding:12px 15px;border-radius:19px}
+#adSupport .pga-card,#adComplaints .pga-card{font-size:16.5px;padding:16px;border-radius:18px}
+.pga-dl-btn{display:inline-block;margin-top:8px;background:#ffd84d;color:#111;font-weight:900;padding:10px 16px;border-radius:12px;text-decoration:none;font-size:15px}
+.pga-bubble video,.pga-bubble img{-webkit-touch-callout:none}
+body.pga-blackout #pgaBlackout{display:flex}
+#pgaBlackout{display:none;position:fixed;inset:0;background:#000;z-index:2147483647;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:20px;text-align:center;padding:24px}
+</style>
+<div id="pgaBlackout">🔒 Screenshot / Recording blocked<br><small>PGA ESPORTS chat protected hai</small></div>
+<script id="pga-bigpage-v28-js">
+(function(){'use strict';
+/* Admin ko client video download; client ko admin video download nahi */
+function guardMedia(){
+ document.querySelectorAll('.pga-bubble video,.pga-bubble img').forEach(function(v){
+  if(v.__pgaGuard)return;v.__pgaGuard=1;
+  var inAdmin=!!v.closest('#adminModal,#adminBody,#adSupport,#adComplaints');
+  v.setAttribute('draggable','false');
+  v.addEventListener('contextmenu',function(e){e.preventDefault()});
+  if(v.tagName==='VIDEO'){
+   v.setAttribute('controlsList','nodownload noremoteplayback');
+   v.setAttribute('disablePictureInPicture','');
+   if(inAdmin&&v.src&&v.src.indexOf('data:')===0){
+    var a=document.createElement('a');a.className='pga-dl-btn';a.href=v.src;
+    a.download='pga-client-video.mp4';a.textContent='⬇️ Download Video';
+    v.insertAdjacentElement('afterend',a);
+   }
+  }
+ });
+}
+new MutationObserver(function(){guardMedia()}).observe(document.body,{childList:true,subtree:true});
+guardMedia();setInterval(guardMedia,1500);
+/* Screenshot/record koshish par black screen (web limit: pura block possible nahi,
+   lekin PrintScreen/visibility/focus-loss par turant black, wapas aate hi hat jayega) */
+var blackTimer=null;
+function blackout(ms){document.body.classList.add('pga-blackout');
+ clearTimeout(blackTimer);blackTimer=setTimeout(function(){document.body.classList.remove('pga-blackout')},ms||1600)}
+document.addEventListener('keyup',function(e){if(e.key==='PrintScreen')blackout(2000)});
+document.addEventListener('keydown',function(e){
+ if((e.metaKey||e.ctrlKey)&&e.shiftKey&&['3','4','5','s','S'].indexOf(e.key)>=0)blackout(2000)});
+document.addEventListener('visibilitychange',function(){
+ if(document.hidden)blackout(1200);else setTimeout(function(){document.body.classList.remove('pga-blackout')},350)});
+window.addEventListener('blur',function(){blackout(900)});
+window.addEventListener('focus',function(){setTimeout(function(){document.body.classList.remove('pga-blackout')},300)});
 })();
 </script>
 </body>
