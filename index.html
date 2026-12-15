@@ -6440,6 +6440,12 @@ var INTENTS=[
  ["motivation",["motivate","haar gaya","sad","demotivate","man nahi","give up"]],
  ["thanks",["thank","shukriya","dhanyavaad","धन्यवाद","शुक्रिया"]],
  ["bye",["bye","alvida","chalta hu","good night","शुभ रात्रि"]],
+ ["account_safe",["account safe","id safe","secure hai","account secure","hack ho jayega","data safe","password safe","mera account","account kitna safe"]],
+ ["leaderboard",["leaderboard","rank kitna","mera rank","top par","kitne kill aur","naam aayega","ranking me naam","rank badha"]],
+ ["gun_attr",["attribute","gun attribute","damage kitna","range kitni","fire rate","reload speed","mp40 attribute","m1887 attribute","awm attribute","scar attribute","ak attribute","woodpecker","groza","ump","vector","m1014"]],
+ ["ff_update",["new update","update kab","leak","new skin","skin aa raha","ob update","patch","new character aa","event kab"]],
+ ["delay",["delay kyun","late kyun","time delay","match delay","room late","id late","kyun late"]],
+ ["unbook",["unbook","booking hata","slot hata do","booking remove","cancel my booking","meri booking cancel"]],
  ["greeting",["hi","hello","hey","namaste","namaskar","bhai","नमस्ते","हैलो","हाय"]]
 ];
 function scoreIntents(q){
@@ -6471,6 +6477,12 @@ function detailFor(intent,lang){
 function answerIntent(intent,lang,q){
   var f=liveFacts(),u=me(),name=u?u.name.split(" ")[0]:"warrior";
   switch(intent){
+   case "account_safe":return ("🔐 Your PGA account is protected, "+name+".\n• Password is stored hashed on the server — never in plain text\n• Login works only with your PGAID/Gmail/UID + password\n• One UID + one Gmail + one device = one account, so nobody can clone your ID\n• Room ID/QR is shown only to booked players, never publicly\n• Forgot password? Gmail OTP code comes only to your registered Gmail — never share that code with anyone, not even in chat\n⚠️ Keep your password private and your account stays safe.");
+   case "leaderboard":var sorted=(typeof users!=="undefined"?users.slice():[]).sort(function(a,b){return (b.kills||0)-(a.kills||0)||(b.xp||0)-(a.xp||0)});var myIdx=u?sorted.findIndex(function(x){return String(x.uid)===String(u.uid)}):-1;var top=sorted[0];return ("🏆 Leaderboard grows ONLY from official PGA matches.\n"+(u?("You: "+(myIdx>=0?"Rank #"+(myIdx+1):"not ranked yet")+" · 🎯 "+(u.kills||0)+" kills · ⭐ "+(u.xp||0)+" XP · Level "+levelOf(u.xp)+"\n"+(top&&String(top.uid)!==String(u.uid)?("Top player has 🎯 "+(top.kills||0)+" kills — you need "+Math.max(0,(top.kills||0)-(u.kills||0)+1)+" more official kills to pass the top.\n"):"You are at the top — keep playing official matches to stay there 🔥\n")):"Login to see your exact rank.\n")+"1 official kill = +10 XP, official match = +100 XP, BOOYAH = +100 XP. More official kills = higher rank, live.");
+   case "gun_attr":return ("🔫 Gun attributes (base, no skin):\n• MP40 — Damage 48 · Fire Rate 83 · Range 22 · Reload 48 · Magazine 20 — close-range king\n• M1887 — Damage 100 · Fire Rate 42 · Range 21 · Reload 76 · Magazine 2 — one-tap shotgun\n• M1014 — Damage 94 · Fire Rate 38 · Range 10 · Reload 20 · Magazine 6\n• AWM — Damage 90 · Fire Rate 27 · Range 91 · Reload 62 · Magazine 5 — long-range sniper\n• Woodpecker — Damage 85 · Fire Rate 38 · Range 63 · Reload 41 — marksman, headshot beast\n• SCAR — Damage 53 · Fire Rate 61 · Range 60 · Reload 41 — stable mid-range AR\n• AK47 — Damage 61 · Fire Rate 56 · Range 72 · Reload 41 — high damage, more recoil\n• Groza — Damage 61 · Fire Rate 56 · Range 75 · Reload 48 — crate AR, very strong\n• UMP — Damage 48 · Fire Rate 75 · Range 31 · Reload 55 — balanced SMG\n• Vector — Damage 47 · Fire Rate 81 · Range 25 · Reload 40 — akimbo spray\n💡 Skin attributes (+damage/+range) change these numbers in-game. Ask any gun name for its role and best use.");
+   case "ff_update":return ("🆕 Free Fire updates & leaks — honest answer: I don't have live internet inside the app, so I won't invent leak dates.\n• Official update/skin/event news always comes first on Garena Free Fire's official pages and in-game\n• PGA match, room and winner updates reach you live here — bell 🔔 notification + Home slide\n• Any new PGA feature will be announced in the app first\nAsk me about booking, guns, leaderboard or your account — those I answer live and exact ✅");
+   case "delay":return ("⏳ Why can a match/Room ID feel delayed?\n• Room ID + Password + QR unlock exactly 10 minutes before match time — before that it stays locked for safety\n• If match time is not set yet, booking stays closed until admin sets it\n• Free server can take a few extra seconds on first load — refresh once, your login is saved\n"+(f.myMatches.length?("Your booking: "+f.myMatches.map(function(m){return m.name+" Slot "+myBooking(m).slot+" — "+fmtTime(m.matchTime)}).join(", ")+"\n"):"")+"Still stuck? Write Talk to Admin and admin will check live.");
+   case "unbook":if(!f.myMatches.length)return ("You have no active booking to cancel 🎟️ Book a slot from the Upcoming tab first.");chatCtx.pendingUnbook=f.myMatches[0].id;return ("⚠️ Cancel your booking for "+f.myMatches[0].name+" Slot "+myBooking(f.myMatches[0]).slot+"?\nType YES to confirm unbook, or NO to keep it.\nNote: booking XP (+50) will be removed.");
    case "greeting":return ("Hi "+name+"! 🦅 I'm PGA AI Support — ask me anything: account help, tournament timing, Free Fire tips, going pro, rules. I'll answer in detail. What do you want to know?");
    case "account_create":return detailFor("account_create",lang);
    case "login_help":return ("Login works in three ways 🔐\n• PGAID (e.g. PGAID #10001) + password\n• Gmail + password\n• Free Fire game UID + password\n• If the password is wrong, check caps/numbers — or reset it from 'Forgot password?' — Gmail par code aayega, code paste karke new password set karo, code chat me kabhi mat bhejo\n• Once logged in, you stay logged in until logout");
@@ -6529,6 +6541,14 @@ function answerIntent(intent,lang,q){
 function smartReply(qRaw){
   var q=String(qRaw||"").trim(),lang=chatLang(q),low=q.toLowerCase();
   chatCtx.turns++;
+  if(chatCtx.pendingUnbook){
+    var mid=chatCtx.pendingUnbook;chatCtx.pendingUnbook=null;
+    if(/^(yes|haan|ha|ok|confirm|cancel kar do|unbook kar do)$/i.test(q)){
+      if(typeof api==="function"){api("/api/cancel-booking","POST",{matchId:mid}).then(function(){if(window.__pgaSync)window.__pgaSync();if(typeof addMsg==="function")addMsg("✅ Booking cancelled. Your slot is open again.","bot")}).catch(function(e){if(typeof addMsg==="function")addMsg("⚠️ "+e.message,"bot")});return "Cancelling your booking… ⏳"}
+      return "Open the Bookings tab and tap Cancel Booking ❌";
+    }
+    return "Okay, your booking is kept ✅ Slot stays yours.";
+  }
   /* simple hisaab bhi chalega */
   var math=low.match(/(-?\d+(?:\.\d+)?)\s*([+\-*\/x×]|plus|minus|into|guna|divide|bhag|जोड़|घटाव|गुणा|भाग)\s*(-?\d+(?:\.\d+)?)/);
   if(math){
