@@ -592,7 +592,7 @@ const server=http.createServer(async(req,res)=>{
    const presKey=()=>adm?(adm.id+':'+crypto.createHash('sha256').update(String(req.headers.authorization||'')).digest('hex').slice(0,16)):''; /* har phone/session alag presence: ek phone band kare to dusra admin offline nahi hoga */
    for(const[id,c]of calls){if(nowMs-c.at>180000){if(c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
      if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
-     else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,'📞 MISSED CALL — '+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
+     else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,(c.fromBadge?'🦅 PGA BADGE SUPPORT CALL — MISSED CALL — ':'📞 MISSED CALL — ')+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
     }catch(e){}try{db.prepare("UPDATE call_history SET status='missed',ended_at=? WHERE call_id=? AND status='ringing'").run(now(),id)}catch(e){}}calls.delete(id)}}
    const adm=adminAuth(req), acc=adm?null:auth(req);
    if(!adm&&!acc)return send(res,401,{error:'Please log in first'});
@@ -602,12 +602,15 @@ const server=http.createServer(async(req,res)=>{
     if(b.active)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs});else global.__pgaAdminPresence.delete(presKey());
     return send(res,200,{ok:true,adminActive:adminActiveNow()});}
    const hist=(c,status)=>{try{db.prepare('UPDATE call_history SET status=?,ended_at=?,duration_sec=?,ended_by=? WHERE call_id=?').run(status,now(),c.answeredAt?Math.max(0,Math.round((Date.now()-c.answeredAt)/1000)):0,c.endedBy||'',c.id)}catch(e){}};
-   const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromUid:c.fromUid,fromName:c.fromName,fromPgaid:c.fromPgaid||'',toUid:c.toUid,toName:c.toName||'',toPgaid:c.toPgaid||'',at:c.at,offer:c.offer,answer:c.answer});
+   const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromBadge:!!c.fromBadge,fromUid:c.fromUid,fromName:c.fromName,fromPgaid:c.fromPgaid||'',toUid:c.toUid,toName:c.toName||'',toPgaid:c.toPgaid||'',at:c.at,offer:c.offer,answer:c.answer});
    if(p==='/api/call/offer'&&req.method==='POST'){
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call start nahi hua — dobara try karo'});
     for(const c of calls.values())if(c.callerKey===meKey&&c.state==='connected')return send(res,409,{error:'Ek call pehle se chal raha hai'});
     for(const c of calls.values())if(c.callerKey===meKey&&c.state==='ringing'){c.state='ended';c.endedBy=adm?'admin':'player';c.endAction='hangup';hist(c,'cancelled');setTimeout(()=>calls.delete(c.id),8000)} /* purani atki ringing nayi call ko block nahi karegi */
     if(acc&&acc.block_call)return send(res,403,{error:'🚫 Your calls to the admin are blocked '+blockUntilText(acc.block_call_until)+'. You can only chat with the admin.',blockCall:true,blockCallUntil:acc.block_call_until?new Date(acc.block_call_until).getTime():null});
+    /* v0.50 PGA BADGE CALL GATE: bina badge client call nahi kar sakta, sirf chat.
+       Admin callback (adm) par ye gate nahi — admin kisi ko bhi call kar sakta hai. */
+    if(acc&&!(acc.badge||acc.blue_tick))return send(res,403,{error:'📞 Call support is only for PGA Badge warriors. Without the PGA Badge you can only chat with the admin. Complete the PGA Badge criteria and get admin approval to unlock calling.',badgeRequired:true});
     /* v0.43: admin portal ACTIVE (khula+visible, heartbeat <5s) ho tabhi player call ring hogi.
        Admin active nahi = ringing show hi nahi, client ko English me saaf jawab + callback ticket. */
     /* v0.45: admin-active gate HATA — call hamesha ring hogi + history me aayegi.
@@ -620,7 +623,7 @@ const server=http.createServer(async(req,res)=>{
     const id='call-'+crypto.randomBytes(6).toString('hex');
     const histUid=adm?toUid:acc.uid,histName=adm?toName:(acc.name||'Player'),histPgaid=adm?toPgaid:(acc.pgaid||'');
     try{db.prepare('INSERT INTO call_history(call_id,direction,uid,name,pgaid,status,started_at) VALUES(?,?,?,?,?,?,?)').run(id,adm?'admin_to_player':'player_to_admin',histUid,histName,histPgaid,'ringing',now())}catch(e){}
-    calls.set(id,{id,state:'ringing',fromAdmin:!!adm,callerKey:meKey,calleeKey:adm?('uid:'+toUid):'admin:any',
+    calls.set(id,{id,state:'ringing',fromAdmin:!!adm,fromBadge:adm?false:!!(acc.badge||acc.blue_tick),callerKey:meKey,calleeKey:adm?('uid:'+toUid):'admin:any',
      fromUid:adm?'ADMIN':acc.uid,fromName:adm?'👑 Admin':(acc.name||'Player'),fromPgaid:adm?'':(acc.pgaid||''),toUid:adm?toUid:'ADMIN',toName,toPgaid,
      offer:sdp,answer:'',iceCaller:[],iceCallee:[],at:nowMs});
     return send(res,200,{ok:true,callId:id,toName});}
@@ -650,7 +653,7 @@ const server=http.createServer(async(req,res)=>{
     const act=String(b.action||'hangup');
     if(act==='missed'&&c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
      if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
-     else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,'📞 MISSED CALL — '+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
+     else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,(c.fromBadge?'🦅 PGA BADGE SUPPORT CALL — MISSED CALL — ':'📞 MISSED CALL — ')+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
     }catch(e){}}
     const wasConnected=c.state==='connected';
     c.state='ended';c.endedBy=adm?'admin':'player';c.endAction=act;
@@ -674,16 +677,16 @@ const server=http.createServer(async(req,res)=>{
     else db.prepare("UPDATE accounts SET status='active',ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_at=NULL WHERE id=?").run(a2.id);}
    else return send(res,400,{error:'Galat block type'});
    const dur=blockUntilText(until);
-   const msg=kind==='call'?(on?'🚫 Your calls to the admin are blocked '+dur+'. You can only chat with the admin.':'✅ Admin ne tumhari call block hata di hai. Ab tum admin ko call kar sakte ho.')
+   const msg=kind==='call'?(on?'🚫 Your calls to the admin are blocked '+dur+'. You can only chat with the admin.':'✅ Your call block has been removed by the admin. If you have the PGA Badge, the 📞 call symbol will show in PGA Chats; without the badge, support is chat only.')
     :kind==='chat'?(on?'🚫 Your chat is blocked by the admin '+dur+'. You cannot send messages to the admin.':'✅ Admin ne tumhari chat block hata di hai. Ab tum admin ko message bhej sakte ho.')
     :(on?'🚫 Your account has been blocked by the admin '+dur+'.':'✅ Your account has been unblocked by the admin.');
    try{playerNotif(a2.id,msg,'admin')}catch(e){}
    const a3=db.prepare('SELECT * FROM accounts WHERE id=?').get(a2.id);
    return send(res,200,{ok:true,uid:uid2,name:a3.name,days:days||null,permanent:on&&!days,until:until?new Date(until).getTime():null,blockCall:!!a3.block_call,blockChat:!!a3.block_chat,blockCallUntil:a3.block_call_until?new Date(a3.block_call_until).getTime():null,blockChatUntil:a3.block_chat_until?new Date(a3.block_chat_until).getTime():null,blockedAccount:a3.ban_type==='freeze'||(a3.ban_type==='temp'&&/^Blocked by admin/.test(a3.ban_reason||'')),accountUntil:a3.ban_until?new Date(a3.ban_until).getTime():null});}
   if(p==='/api/admin/call-history'){const adm2=adminAuth(req);if(!adm2)return send(res,401,{error:'Admin login required'});
-   const rows=db.prepare('SELECT * FROM call_history ORDER BY id DESC LIMIT 100').all();
+   const rows=db.prepare('SELECT ch.*,a.badge AS acc_badge,a.blue_tick AS acc_blue_tick FROM call_history ch LEFT JOIN accounts a ON a.uid=ch.uid ORDER BY ch.id DESC LIMIT 100').all();
    const live=new Set();try{for(const c of (global.__pgaCalls||new Map()).values())if(c.state==='ringing')live.add(c.id)}catch(e){}
-   return send(res,200,{calls:rows.map(r=>({id:r.id,callId:r.call_id,direction:r.direction,uid:r.uid,name:r.name,pgaid:r.pgaid||'',status:live.has(r.call_id)?'ringing':r.status,startedAt:r.started_at,endedAt:r.ended_at,durationSec:r.duration_sec||0,endedBy:r.ended_by||''}))});}
+   return send(res,200,{calls:rows.map(r=>({id:r.id,callId:r.call_id,direction:r.direction,uid:r.uid,name:r.name,pgaid:r.pgaid||'',badge:!!(r.acc_badge||r.acc_blue_tick),status:live.has(r.call_id)?'ringing':r.status,startedAt:r.started_at,endedAt:r.ended_at,durationSec:r.duration_sec||0,endedBy:r.ended_by||''}))});}
   if(p==='/api/admin/blocked-list'){const adm2=adminAuth(req);if(!adm2)return send(res,401,{error:'Admin login required'});
    db.prepare('SELECT * FROM accounts WHERE block_call=1 OR block_chat=1').all().forEach(r=>expireBan(r));
    const rows=db.prepare("SELECT uid,name,pgaid,block_call,block_chat,block_call_until,block_chat_until,ban_type,ban_until,ban_reason FROM accounts WHERE block_call=1 OR block_chat=1 OR ban_type='freeze' OR (ban_type='temp' AND ban_reason LIKE 'Blocked by admin%') ORDER BY id DESC LIMIT 200").all();
@@ -987,7 +990,7 @@ if(p==='/api/admin/ranking-official'&&req.method==='POST'){
        db.exec('COMMIT');
      }catch(e){db.exec('ROLLBACK');throw e}
      return send(res,200,{ok:true,duplicate:false,matchName,updated,ignored})}
-   if(p==='/api/admin/badge'&&req.method==='POST'){const a=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(!a)return send(res,404,{error:'Account not found'});const on=(b.approve!==undefined?!!b.approve:(b.give!==undefined?!!b.give:!!b.on));db.prepare('UPDATE accounts SET badge=?,blue_tick=?,badge_status=? WHERE id=?').run(on?1:0,on?1:0,on?'approved':(b.reject?'rejected':'removed'),a.id);playerNotif(a.id,on?('Congratulations '+(a.name||'Warrior')+'! The admin watched your gameplay and gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings. '+(a.pgaid||'')):('Warrior, the admin has removed your PGA Badge. '+(a.pgaid||'')),'bot');return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
+   if(p==='/api/admin/badge'&&req.method==='POST'){const a=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(!a)return send(res,404,{error:'Account not found'});const on=(b.approve!==undefined?!!b.approve:(b.give!==undefined?!!b.give:!!b.on));db.prepare('UPDATE accounts SET badge=?,blue_tick=?,badge_status=? WHERE id=?').run(on?1:0,on?1:0,on?'approved':(b.reject?'rejected':'removed'),a.id);playerNotif(a.id,on?('Congratulations '+(a.name||'Warrior')+'! The admin watched your gameplay and gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings, and 📞 call support is unlocked: the call symbol now shows in your PGA Chats. '+(a.pgaid||'')):('Warrior, the admin has removed your PGA Badge. Call support is now locked — support is chat only. '+(a.pgaid||'')),'bot');return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
    if(p==='/api/admin/booking/delete'&&req.method==='POST'){const bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND slot=?').get(b.matchId,parseInt(b.slot));const r=db.prepare('DELETE FROM bookings WHERE match_id=? AND slot=?').run(b.matchId,parseInt(b.slot));if(r.changes&&bk)db.prepare('UPDATE accounts SET xp=MAX(0,xp-50),matches=MAX(0,matches-1) WHERE id=?').run(bk.captain_id);return send(res,200,{ok:true,removed:r.changes})}
    if(p==='/api/admin/tickets/delete'&&req.method==='POST'){db.prepare('DELETE FROM tickets WHERE id=?').run(b.id);return send(res,200,{ok:true})}
    if(p==='/api/admin/tickets/delete-thread'&&req.method==='POST'){const uid=String(b.uid||'').replace(/\D/g,'');if(!uid)return send(res,400,{error:'UID chahiye'});const r=db.prepare('DELETE FROM tickets WHERE uid=?').run(uid);return send(res,200,{ok:true,uid,removed:r.changes})}

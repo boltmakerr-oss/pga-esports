@@ -2376,6 +2376,7 @@ body{top:0!important}
           <ul class="blue-benefits">
             <li><span class="bt">✓</span><span><b>Verified badge</b> — PGA Badge shows with your name on Home, Profile and Rankings.</span></li>
             <li><span class="bt">✓</span><span><b>Priority support</b> — your AI / admin support thread jumps to the top of the admin inbox, so help connects faster.</span></li>
+            <li><span class="bt">✓</span><span><b>📞 Call support</b> — PGA Badge warriors can call the admin directly from PGA Chats (call symbol shows automatically). <b>Without the PGA Badge, support is chat only.</b></span></li>
             <li><span class="bt">✓</span><span><b>Trusted identity</b> — your PGAID is marked verified, so slot, room and complaint checks are quicker.</span></li>
             <li><span class="bt">✓</span><span><b>First information</b> — verified warriors get match, room and update information first in notifications.</span></li>
           </ul>
@@ -4377,8 +4378,8 @@ function renderAccount(){
   var sk=$("#stKills");if(sk)sk.textContent=u.kills||0;
   var sw=$("#stWinsLine");if(sw)sw.innerHTML='🏆 <b style="color:var(--gold)">'+(u.wins||0)+' Booyah</b> wins.';
   var tn=$("#tickReqNote");
-  if(tn)tn.textContent=u.verified?"✅ PGA Badge ACTIVE on "+pgaIdText(u)+" — priority support is ON and your verified badge is live."
-    :"Complete the PGA Badge criteria above first. After that, the admin checks your gameplay and only then approves the badge for "+pgaIdText(u)+".";
+  if(tn)tn.textContent=u.verified?"✅ PGA Badge ACTIVE on "+pgaIdText(u)+" — priority support + 📞 call support is ON (call symbol shows in PGA Chats) and your verified badge is live."
+    :"💬 Without the PGA Badge, support is chat only. Complete the PGA Badge criteria above first — after admin approval, 📞 call support unlocks for "+pgaIdText(u)+".";
   $("#accIgn").textContent=u.ign;
   $("#accMeta").innerHTML=pgaIdChip(u)+'<div style="margin-top:7px">Game UID '+esc(u.uid)+'</div>';
   $("#editIgn").value=u.ign;$("#editUid").value=u.uid;$("#editHandle").value=u.handle;
@@ -5967,7 +5968,7 @@ window.renderAdminPlayers=function(){
         :'<div class="field"><label>⚠️ Admin Warning Note (English — 1 din chalegi, refresh par bhi dikhegi)</label>'+
           '<textarea data-warn-note="'+esc(u.uid)+'" rows="3">WARNING: Hack / panel gameplay is strictly prohibited in PGA ESPORTS. Your gameplay is under review for 1 day. If hack use is confirmed, your account will be permanently banned.</textarea></div>'+
           '<button class="btn btn-gold btn-sm" data-warn-send="'+esc(u.uid)+'" type="button" style="margin-bottom:12px">⚠️ Send 1-Day Warning</button>')+
-      '<div class="opt-note" style="margin:12px 0 0">🔵 <b>PGA Badge fayde:</b> verified badge (Home/Profile/Rankings) + priority AI/admin support (inbox me sabse upar) + trusted PGAID identity + match/room information pehle.</div>'+
+      '<div class="opt-note" style="margin:12px 0 0">🔵 <b>PGA Badge fayde:</b> verified badge (Home/Profile/Rankings) + priority AI/admin support (inbox me sabse upar) + 📞 call support (badge wala hi admin ko call kar sakta hai, bina badge sirf chat) + trusted PGAID identity + match/room information pehle.</div>'+
       '<button class="btn btn-cyan btn-sm" data-verify="'+esc(u.uid)+'" type="button" style="margin-top:9px">'+(u.pgaBadge?"🗑️ Remove PGA Badge — "+esc(pgaIdText(u)):"🦅 Give PGA Badge — "+esc(pgaIdText(u)))+'</button>'+
       (ban?'<button class="btn btn-cyan btn-sm" data-unban="'+esc(u.uid)+'" type="button" style="margin-top:8px">✅ Unban / Unfreeze</button>':"")+
       '</div></details></div>';
@@ -6551,7 +6552,7 @@ function answerIntent(intent,lang,q){
     return ("⭐ Booking gives +50 XP and playing a match +100 XP. Your level and matches show in My Profile.");
    case "clips":return ("The clip section is closed for now 🔒 Focus is on the tournament — book your FREE MATCH slot 🎟️");
    case "social":return ("The social section is closed for now 🔒 DMs, stories, reels and following are hidden. Focus is on the tournament — book your FREE MATCH slot 🎟️");
-   case "bluetick":return ("🦅 PGA Badge = Verified Warrior badge"+(u?"\nYour "+pgaIdText(u)+(u.verified?" — PGA Badge ACTIVE ✅":" — not verified yet"):"")+"\n\nBenefits 👇\n✅ Verified badge with your name on Home, Profile and Rankings\n⚡ Priority support — your AI/admin thread stays on top of the admin inbox, so help connects faster\n🛡️ Trusted PGAID identity — slot, room and complaint checks are quicker\n🔔 Match, room and update information reaches you first\n\nCriteria: Level 7+, 25 official PGA matches, 100 official kills, 3 BOOYAH wins and a clean record (no ban/warning). Even after completing the criteria, the badge is given only with admin approval after a gameplay check — no request goes to the admin before the criteria are complete.\n🦅 Every account PGAID starts from #10001 — login works with PGAID, Gmail or game UID, all three.");
+   case "bluetick":return ("🦅 PGA Badge = Verified Warrior badge"+(u?"\nYour "+pgaIdText(u)+(u.verified?" — PGA Badge ACTIVE ✅":" — not verified yet"):"")+"\n\nBenefits 👇\n✅ Verified badge with your name on Home, Profile and Rankings\n⚡ Priority support — your AI/admin thread stays on top of the admin inbox, so help connects faster\n📞 Call support — PGA Badge warriors can call the admin from PGA Chats; without the PGA Badge, support is chat only\n🛡️ Trusted PGAID identity — slot, room and complaint checks are quicker\n🔔 Match, room and update information reaches you first\n\nCriteria: Level 7+, 25 official PGA matches, 100 official kills, 3 BOOYAH wins and a clean record (no ban/warning). Even after completing the criteria, the badge is given only with admin approval after a gameplay check — no request goes to the admin before the criteria are complete.\n🦅 Every account PGAID starts from #10001 — login works with PGAID, Gmail or game UID, all three.");
    case "dm":return ("DMs are closed for now 🔒 The social section is hidden. Ask me about the tournament instead 🎟️");
    case "modes":return ("Right now "+f.liveN+" match LIVE and "+f.upN+" upcoming 🏝️\n"+f.listText+"\nSolo (48×1), Duo (24×2), Squad (12×4) — every match can have its own mode. Clash Squad and Lone Wolf will unlock soon.");
    case "winner":return ("🏆 The winner glowing BOOYAH slide runs at the top of Home — with all four players, kills and the point table. Ranking kills/XP/level also update from there (1 kill = +10 XP, BOOYAH = +100 XP). "+(f.set?"Match is at "+f.time+".":"Match time is not set yet.")+" Keep your recording as proof in case of disputes.");
@@ -12055,14 +12056,15 @@ window.renderBadgeBox=function(){
   else if(!eligible)status='<p style="font-weight:800;color:var(--muted);margin:10px 0 0">🔒 Complete the criteria above — ticks update live as you play. Very few warriors get this badge — keep working hard 🔥</p>';
   else status="";
   if(u.pgaBadge){box.innerHTML='<h3>🦅 PGA BADGE — ONLY FOR PRO WARRIORS</h3>'+status+
-    '<p style="font-weight:700;color:var(--muted);margin:8px 0 0">🎁 <b style="color:var(--gold)">Benefits:</b> eagle badge on profile/Home/Rankings · match + room information first · priority admin support · trusted pro identity.</p>';return}
+    '<p style="font-weight:700;color:var(--muted);margin:8px 0 0">🎁 <b style="color:var(--gold)">Benefits:</b> eagle badge on profile/Home/Rankings · match + room information first · priority admin support · 📞 <b>call support — call symbol is live in your PGA Chats</b> · trusted pro identity.</p>';return}
   box.innerHTML='<h3>🦅 PGA BADGE — ONLY FOR PRO WARRIORS</h3>'+
     '<p style="color:var(--muted);font-weight:700;margin:7px 0 0">This is the <b style="color:var(--gold)">PGA Badge</b> — a small <b style="color:var(--gold)">eagle badge</b> on your profile corner. Even after completing the criteria, the badge is given only with <b style="color:var(--gold)">admin approval after watching your gameplay</b>, otherwise not.</p>'+
     '<ul class="badge-crit">'+crit.map(function(c){
       return '<li class="'+(c.ok?"done":"")+'"><span class="ck">'+(c.ok?"✓":"•")+'</span>'+
         '<span>'+esc(c.label)+'</span><span class="prog">'+esc(c.prog)+'</span></li>';
     }).join("")+'</ul>'+
-    '<p style="font-weight:700;color:var(--muted);margin:0 0 11px">🎁 <b style="color:var(--gold)">Benefits:</b> eagle badge on profile/Home/Rankings · match + room information first · priority admin support · trusted pro identity — faster slot/room checks · badge with your name on the winner slide.</p>'+
+    '<p style="font-weight:700;color:var(--muted);margin:0 0 11px">🎁 <b style="color:var(--gold)">Benefits:</b> eagle badge on profile/Home/Rankings · match + room information first · priority admin support · 📞 <b>call support — call the admin from PGA Chats</b> · trusted pro identity — faster slot/room checks · badge with your name on the winner slide.</p>'+
+    '<p style="font-weight:800;color:#ffd84d;margin:0 0 11px">💬 Without the PGA Badge, support is chat only — the 📞 call symbol appears automatically in PGA Chats once you get the badge.</p>'+
     ""+
     status;
 };
@@ -12681,7 +12683,7 @@ window.__pgaMePoll=function(){
     if(window.checkWarningNow)checkWarningNow();
     /* badge/status badla to turant Home/Profile/Rankings par dikhao */
     if(__prev!==null&&__prev!==!!u.pgaBadge){
-      try{toast(u.pgaBadge?"🦅 PGA BADGE mil gaya — profile corner par eagle badge live hai!":"🦅 PGA Badge hata diya gaya")}catch(e){}
+      try{toast(u.pgaBadge?"🦅 PGA BADGE mil gaya — eagle badge live hai aur PGA Chats me 📞 call symbol aa gaya hai!":"🦅 PGA Badge hata diya gaya — ab support sirf chat se hoga")}catch(e){}
       try{renderHomeProfile()}catch(e){}
       try{renderAccount()}catch(e){}
       try{renderRankings()}catch(e){}
@@ -14329,7 +14331,7 @@ function paintRow(){
  if(!document.getElementById('pgaChatsInfo')){
   var info=document.createElement('div');info.id='pgaChatsInfo';
   info.style.cssText='font-size:12.5px;font-weight:800;color:#aebadd;padding:6px 2px 0;line-height:1.45';
-  info.innerHTML='ℹ️ Admin jab message karega to wo <b style="color:#ffd84d">🦅 PGA Chats</b> me show hoga — AI chat me nahi.';
+  info.innerHTML='ℹ️ Admin jab message karega to wo <b style="color:#ffd84d">🦅 PGA Chats</b> me show hoga — AI chat me nahi.<br>📞 Call support sirf <b style="color:#ffd84d">PGA Badge</b> warriors ke liye hai — bina badge sirf chat.';
   row.appendChild(info);
  }
  if(atok()){if(row.classList.contains('hidden'))row.classList.remove('hidden');
@@ -15607,7 +15609,17 @@ function api(p,body,tokenOverride){var h={'Content-Type':'application/json'};
  return fetch(p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
-var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={},localIceQueue=[],remoteIceQueue=[],privacyMuted=false,callConnected=false; /* v0.47 pickup ke baad ring ti-ti band */
+var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={},localIceQueue=[],remoteIceQueue=[],privacyMuted=false,callConnected=false,peerBadge=false; /* v0.47 pickup ke baad ring ti-ti band */
+/* v0.50 PGA BADGE CALL GATE: call symbol sirf badge wale client ko dikhega.
+   Bina badge = sirf chat. Badge milte hi symbol apne aap show (400ms check). */
+function hasBadge(){try{
+  if(typeof me==='function'){var m=me();if(m)return !!(m.pgaBadge||m.badge||m.verified||m.blueTick)}
+  var uid=String(localStorage.getItem('pga_session')||'').replace(/\D/g,'');
+  var users=JSON.parse(localStorage.getItem('pga_users')||'[]');
+  var u=users.filter(function(x){return String(x.uid)===uid})[0];
+  return !!(u&&(u.pgaBadge||u.badge||u.verified||u.blueTick));
+ }catch(e){return false}}
+window.__pgaHasBadge=hasBadge;
 /* v0.46 CALL MUSIC: call aate/uthate hi Bermuda background music MUTE, call cutte hi wapas low volume.
    Pehle music band tha (user ne OFF kiya / baja hi nahi) to call ke baad zabardasti nahi chalega. */
 var musicDucked=false,musicWasOnBeforeCall=false;
@@ -15649,6 +15661,7 @@ function overlay(state,showAccept){
  d.innerHTML='<img class="ava" src="eagle.jpg" alt="PGA"><h2>'+esc(peerName)+'</h2>'+
   '<div id="pgaCallState">'+esc(state)+'</div>'+
   '<div style="opacity:.85;margin-top:6px">📞 UID Voice Call — number share nahi hota</div>'+
+  (peerBadge?'<div style="margin-top:10px;background:linear-gradient(180deg,#713f12,#451a03);border:2px solid #f59e0b;color:#fde68a;font-weight:900;font-size:15px;padding:10px 16px;border-radius:14px;box-shadow:0 0 24px rgba(245,158,11,.55)">🦅 PGA BADGE SUPPORT CALL — verified warrior, priority call</div>':'')+
   '<div style="margin-top:10px;background:#450a0a;border:1px solid #ef4444;color:#fecaca;font-weight:900;font-size:13px;padding:8px 14px;border-radius:12px">🔒 Call recording BAN hai — screen recording par awaaz band ho jayegi</div>'+
   '<div class="pga-call-row">'+
   (showAccept?'<button class="pga-call-btn pga-call-ok" id="pgaCallAccept" title="Receive">📞</button>':'')+
@@ -15670,7 +15683,7 @@ function ensureRemoteAudio(){var a=document.getElementById('pgaCallAudio');
 function closeOverlay(){var d=document.getElementById('pgaCallWrap');if(d)d.remove()}
 function setState(t){var e=document.getElementById('pgaCallState');if(e)e.textContent=t}
 function cleanup(){ringStop();if(ringTimer)clearTimeout(ringTimer);if(callTimer)clearInterval(callTimer);
- ringTimer=callTimer=null;sec=0;muted=false;privacyMuted=false;callConnected=false;localIceQueue=[];remoteIceQueue=[];
+ ringTimer=callTimer=null;sec=0;muted=false;privacyMuted=false;callConnected=false;peerBadge=false;localIceQueue=[];remoteIceQueue=[];
  if(localStream)localStream.getTracks().forEach(function(t){t.stop()});localStream=null;
  if(remoteStream)remoteStream.getTracks().forEach(function(t){t.stop()});remoteStream=null;
  var ra=document.getElementById('pgaCallAudio');if(ra){try{ra.pause()}catch(e){}ra.srcObject=null}
@@ -15703,6 +15716,7 @@ function mic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellati
 function freshSdp(sdp){return String(sdp||'').replace(/a=fmtp:(\d+) ([^\r\n]*)/g,function(m,pt,params){
  return /opus/i.test(m)||/minptime/i.test(params)?'a=fmtp:'+pt+' '+params.replace(/;?maxaveragebitrate=\d+/g,'').replace(/;?useinbandfec=[01]/g,'').replace(/;?usedtx=[01]/g,'')+';maxaveragebitrate=64000;useinbandfec=1;usedtx=0':m})}
 window.__pgaStartCall=function(toUid,name){
+ if(!toUid&&!hasBadge())return toast('💬 Call support is only for PGA Badge warriors. Without the PGA Badge you can only chat with the admin — complete the badge criteria to unlock calling.');
  if(callId)return toast('📞 Ek call pehle se chal raha hai');
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('⚠️ Is browser me voice call nahi chalega — Chrome use karo');
  peerName=name||(toUid?'UID '+toUid:'👑 Admin');role='caller';callConnected=false;ringStop();callToken=toUid?atok():tok(); /* client call = player token hi, admin callback = admin token hi */
@@ -15751,9 +15765,9 @@ function pollOne(tkn){if(!tkn)return;
    if(callId||seenIncoming[c.id])return;
    if(!c.fromAdmin&&ownUid()&&String(c.fromUid)===ownUid()&&tkn===atok())return; /* apni hi call admin incoming me nahi */
    seenIncoming[c.id]=1;
-   pendingOffer=c;peerName=c.fromAdmin?'👑 Admin':(c.fromName+(c.fromPgaid?' · '+c.fromPgaid:'')+' · UID '+c.fromUid);role='callee';
+   pendingOffer=c;peerBadge=!!c.fromBadge;peerName=c.fromAdmin?'👑 Admin':((c.fromBadge?'🦅 ':'')+c.fromName+(c.fromPgaid?' · '+c.fromPgaid:'')+' · UID '+c.fromUid);role='callee';
    (c.ice||[]).forEach(function(cand){remoteIceQueue.push(cand)});
-   overlay('📞 Incoming call — Receive karo',true);ringStart();
+   overlay(c.fromBadge?'🦅 PGA Badge warrior is calling — Receive karo':'📞 Incoming call — Receive karo',true);ringStart();
    ringTimer=setTimeout(function(){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;cleanup();
     toast('📵 Missed call — callback ke liye PGA Chats dekho')}},35000)});
   (r.mine||[]).forEach(function(c){
@@ -15781,11 +15795,25 @@ function callSym(id,title,fn){var b=document.createElement('button');b.id=id;b.t
  b.textContent='📞';b.title=title;b.setAttribute('aria-label',title);
  b.onclick=function(e){e.stopPropagation();fn()};return b}
 setInterval(function(){
- /* CLIENT chat andar upar */
+ /* CLIENT chat andar upar — v0.50 sirf PGA Badge wale ko 📞 symbol,
+    bina badge symbol HIDE + chat-only note. Badge milte hi apne aap show. */
  var my=document.getElementById('pgaMyChats');
- if(my&&!document.getElementById('pgaCallBtn')&&tok()&&!adminModalOpen()){
-  var b=callSym('pgaCallBtn','Call Admin',function(){window.__pgaStartCall('','👑 Admin')});
-  my.appendChild(b); /* v0.40 red-circle jagah: Back ke neeche right fixed */
+ if(my&&tok()&&!adminModalOpen()){
+  var badge=hasBadge(),btn=document.getElementById('pgaCallBtn'),note=document.getElementById('pgaCallGateNote');
+  if(badge&&!btn){
+   var b=callSym('pgaCallBtn','Call Admin — PGA Badge Call Support',function(){window.__pgaStartCall('','👑 Admin')});
+   my.appendChild(b); /* v0.40 red-circle jagah: Back ke neeche right fixed */
+  }
+  if(!badge&&btn)btn.remove();
+  var noteHtml=badge
+   ?'🦅 <b>PGA Badge Call Support ACTIVE</b> — upar 📞 symbol dabakar admin ko direct call karo.'
+   :'💬 <b>Chat support only</b> — 📞 call support sirf <b>PGA Badge</b> warriors ke liye hai. Badge criteria pura karke admin approval lo, call symbol yahin apne aap aa jayega.';
+  if(!note){note=document.createElement('div');note.id='pgaCallGateNote';
+   note.style.cssText='font-size:13.5px;font-weight:800;line-height:1.5;border-radius:14px;padding:11px 13px;margin:10px 0';
+   var thread=document.getElementById('pgaMyThread');
+   if(thread&&thread.parentNode===my)my.insertBefore(note,thread);else my.appendChild(note)}
+  var noteStyle=badge?'background:#052e16;border:1.5px solid #22c55e;color:#bbf7d0':'background:#1e1b4b;border:1.5px solid #f59e0b;color:#fde68a';
+  if(note.__html!==noteHtml){note.__html=noteHtml;note.innerHTML=noteHtml;note.style.cssText='font-size:13.5px;font-weight:800;line-height:1.5;border-radius:14px;padding:11px 13px;margin:10px 0;'+noteStyle}
  }
  /* ADMIN support WhatsApp chat andar upar */
  var wa=document.getElementById('waThread');
@@ -16077,8 +16105,9 @@ function fmt(t){if(!t)return'';var d=new Date(t);if(isNaN(d))return String(t);
 var st={ringing:'🔴 CALL AA RAHA HAI',connected:'🟢 Baat ho rahi hai',missed:'📵 Missed call',declined:'📵 Decline kiya',cancelled:'📵 Caller ne cut kiya',ended:'✅ Baat hui'};
 var rows=[],view='uids',selUid=null,openBox=false;
 function groups(){var m={},order=[];
- rows.forEach(function(x){if(!m[x.uid]){m[x.uid]={uid:x.uid,name:x.name,pgaid:x.pgaid,calls:[],ringing:0};order.push(m[x.uid])}
+ rows.forEach(function(x){if(!m[x.uid]){m[x.uid]={uid:x.uid,name:x.name,pgaid:x.pgaid,badge:!!x.badge,calls:[],ringing:0};order.push(m[x.uid])}
   m[x.uid].calls.push(x);if(x.status==='ringing')m[x.uid].ringing++;
+  if(x.badge)m[x.uid].badge=true;
   if(x.name)m[x.uid].name=x.name;if(x.pgaid)m[x.uid].pgaid=x.pgaid});
  return order}
 function render(){var box=document.getElementById('pgaCallHistList');if(!box)return;
@@ -16091,7 +16120,8 @@ function render(){var box=document.getElementById('pgaCallHistList');if(!box)ret
   box.innerHTML='<button class="btn btn-ghost btn-sm" data-ch-back="1" style="margin-bottom:10px">← Back — saare UID box</button>'
    +'<div style="background:#111827;border:1.5px solid #f59e0b;border-radius:16px;padding:14px;margin-bottom:10px">'
    +'<b style="color:#fff;font-size:19px">'+esc(g.name||'Player')+'</b> '
-   +'<span style="color:#fbbf24;font-weight:900">'+esc(g.pgaid||'')+'</span><br>'
+   +'<span style="color:#fbbf24;font-weight:900">'+esc(g.pgaid||'')+'</span>'
+   +(g.badge?'<br><span style="color:#fde68a;font-weight:900">🦅 PGA BADGE WARRIOR — priority call support</span>':'')+'<br>'
    +'<span style="font-weight:900">FF UID '+esc(g.uid)+'</span> · '+g.calls.length+' call'
    +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
    +'<button class="btn btn-gold btn-sm" data-ch-chat="'+esc(g.uid)+'">💬 Chat kholo</button>'
@@ -16107,7 +16137,8 @@ function render(){var box=document.getElementById('pgaCallHistList');if(!box)ret
    return '<button type="button" data-ch-uid="'+esc(g.uid)+'" style="position:relative;text-align:center;cursor:pointer;background:'+(g.ringing?'#450a0a':'#111827')+';border:1.5px solid '+(g.ringing?'#ef4444':'#f59e0b')+';border-radius:18px;padding:16px 10px;color:#fff">'
    +(g.ringing?'<span style="position:absolute;top:6px;right:8px;background:#ef4444;border-radius:999px;min-width:22px;height:22px;line-height:22px;font-weight:900">'+g.ringing+'</span>':'')
    +'<span style="font-size:34px;display:block">📞</span>'
-   +'<b style="font-size:16px;display:block">'+esc(g.name||'Player')+'</b>'
+   +'<b style="font-size:16px;display:block">'+(g.badge?'🦅 ':'')+esc(g.name||'Player')+'</b>'
+   +(g.badge?'<span style="color:#fde68a;font-weight:900;font-size:12px;display:block">PGA BADGE</span>':'')
    +'<span style="color:#fbbf24;font-weight:900;display:block">'+esc(g.pgaid||'')+'</span>'
    +'<span style="font-weight:800;display:block">FF UID '+esc(g.uid)+'</span>'
    +'<span style="opacity:.85;font-size:12.5px;display:block">'+g.calls.length+' call · '+esc(fmt(last.startedAt))+'</span>'
