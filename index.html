@@ -3622,8 +3622,8 @@ function syncAuthHero(){
 
 /* ---------- MUSIC + SPLASH ---------- */
 var musicOn=true,musicStarted=false;
-function startMusic(){if(!musicOn||musicStarted||document.hidden)return;var m=$("#bgMusic");
-  m.volume=.12; /* Bermuda MP3 background me low volume */
+function startMusic(){if(!musicOn||musicStarted||document.hidden||(window.__pgaCallActive&&__pgaCallActive()))return;var m=$("#bgMusic");
+  m.volume=.06; /* v0.46 Bermuda MP3 background me aur low volume; call par mute, cut ke baad wapas */
   m.play().then(function(){musicStarted=true}).catch(function(){})}
 function paintMusicBtn(){
   var b=$("#musicBtn"),st=$("#musicState");
@@ -8839,6 +8839,7 @@ function pauseMusicInBackground(){
 }
 function resumeMusicInForeground(){
   if(document.hidden)return;
+  if(window.__pgaCallActive&&__pgaCallActive())return; /* v0.46 call chal raha hai to music band rahega */
   if(musicWasPlaying&&typeof musicOn!=="undefined"&&musicOn){
     musicWasPlaying=false;musicStarted=false;startMusic();
   }
@@ -15606,6 +15607,22 @@ function api(p,body,tokenOverride){var h={'Content-Type':'application/json'};
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
 var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={},localIceQueue=[],remoteIceQueue=[],privacyMuted=false;
+/* v0.46 CALL MUSIC: call aate/uthate hi Bermuda background music MUTE, call cutte hi wapas low volume.
+   Pehle music band tha (user ne OFF kiya / baja hi nahi) to call ke baad zabardasti nahi chalega. */
+var musicDucked=false,musicWasOnBeforeCall=false;
+function muteMusicForCall(){if(musicDucked)return;musicDucked=true;
+ var m=document.getElementById('bgMusic');
+ musicWasOnBeforeCall=!!((m&&!m.paused)||(typeof musicWasPlaying!=='undefined'&&musicWasPlaying));
+ if(typeof musicWasPlaying!=='undefined')musicWasPlaying=false;
+ if(m){try{m.pause()}catch(e){}}
+ var v=document.getElementById('welcomeAudio');if(v&&!v.paused){try{v.pause()}catch(e){}}
+ if(typeof musicStarted!=='undefined')musicStarted=false}
+function restoreMusicAfterCall(){if(!musicDucked)return;musicDucked=false;
+ if(!musicWasOnBeforeCall)return;musicWasOnBeforeCall=false;
+ if(typeof musicOn!=='undefined'&&!musicOn)return; /* user ne sound OFF rakha hai */
+ if(document.hidden){if(typeof musicWasPlaying!=='undefined')musicWasPlaying=true;return} /* wapas aane par chalega */
+ var m=document.getElementById('bgMusic');if(!m)return;m.volume=.06;
+ m.play().then(function(){if(typeof musicStarted!=='undefined')musicStarted=true}).catch(function(){})}
 var st=document.createElement('style');
 st.textContent='.pga-call-sym{float:none;width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,#22c55e,#15803d);color:#fff;border:2px solid #4ade80;font-size:26px;line-height:1;cursor:pointer;box-shadow:0 0 20px rgba(34,197,94,.65);display:inline-flex;align-items:center;justify-content:center;margin:0;flex:none}'+'.pga-call-fixed{position:absolute;top:68px;right:16px;z-index:30}'+'#waThread .pga-call-fixed{top:104px;right:16px}'+
 '#pgaCallWrap{position:fixed;inset:0;z-index:100005;background:radial-gradient(circle at 50% 30%,#14532d,#020617 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px}'+
@@ -15625,6 +15642,7 @@ function beep(){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAud
 function ringStart(){beep();ringInt=setInterval(beep,1400);try{navigator.vibrate&&navigator.vibrate([300,200,300])}catch(e){}}
 function ringStop(){if(ringInt)clearInterval(ringInt);ringInt=null}
 function overlay(state,showAccept){
+ muteMusicForCall(); /* v0.46 call screen aate hi background music band, sirf call awaaz */
  closeOverlay();
  var d=document.createElement('div');d.id='pgaCallWrap';
  d.innerHTML='<img class="ava" src="eagle.jpg" alt="PGA"><h2>'+esc(peerName)+'</h2>'+
@@ -15655,7 +15673,7 @@ function cleanup(){ringStop();if(ringTimer)clearTimeout(ringTimer);if(callTimer)
  if(localStream)localStream.getTracks().forEach(function(t){t.stop()});localStream=null;
  if(remoteStream)remoteStream.getTracks().forEach(function(t){t.stop()});remoteStream=null;
  var ra=document.getElementById('pgaCallAudio');if(ra){try{ra.pause()}catch(e){}ra.srcObject=null}
- if(pc){try{pc.close()}catch(e){}pc=null}callId=null;role=null;callToken='';closeOverlay()}
+ if(pc){try{pc.close()}catch(e){}pc=null}callId=null;role=null;callToken='';closeOverlay();restoreMusicAfterCall()}
 function flushLocalIce(){if(!callId||!localIceQueue.length)return;var q=localIceQueue.splice(0);
  q.forEach(function(cand){api('/api/call/ice',{callId:callId,candidate:cand}).catch(function(){})})}
 function flushRemoteIce(){if(!pc||!pc.remoteDescription||!remoteIceQueue.length)return;var q=remoteIceQueue.splice(0);
@@ -15703,7 +15721,7 @@ function acceptCall(){if(!pendingOffer)return;ringStop();role='callee';callId=pe
  .then(function(){pendingOffer=null;setState('🔗 Connect ho raha hai…')})
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));
   api('/api/call/end',{callId:callId,action:'reject'}).catch(function(){});cleanup()})}
-function endedShow(msg){ringStop();if(ringTimer)clearTimeout(ringTimer);setState(msg);toast(msg);
+function endedShow(msg){ringStop();if(ringTimer)clearTimeout(ringTimer);restoreMusicAfterCall();setState(msg);toast(msg);
  setTimeout(function(){cleanup()},1400)}
 function endCall(action,silent){var id=callId,tkn=callToken;cleanup();
  if(id)api('/api/call/end',{callId:id,action:action||'hangup'},tkn).catch(function(){});
@@ -15926,15 +15944,11 @@ document.addEventListener('keydown',function(e){
   show(3000);try{navigator.clipboard&&navigator.clipboard.writeText('🔒 Screenshot not allowed on this chat — PGA ESPORTS privacy')}catch(_){}}});
 document.addEventListener('keyup',function(e){
  if((e.key||'').toLowerCase()==='printscreen')show(3000)});
-/* chat ke andar privacy banner + long-press save block */
+/* v0.46 privacy text HIDE (Abdullah order): chat ke andar screenshot wala banner nahi dikhega.
+   Black shield screenshot/recording try par waisa hi kaam karega, sirf likha text hata.
+   Purana banner kahin bacha ho to use bhi hata do. */
 setInterval(function(){
- if(!chatOpen())return;
- document.querySelectorAll('.pga-chat-head').forEach(function(h){
-  if(h.parentNode&&!h.parentNode.querySelector('.pga-privacy-banner')){
-   var b=document.createElement('div');b.className='pga-privacy-banner';
-   b.style.cssText='background:#111827;border:1px solid #f59e0b;color:#fbbf24;font-weight:800;font-size:12.5px;text-align:center;padding:7px 10px;border-radius:10px;margin:6px 10px';
-   b.textContent='🔒 Privacy protected — screenshot / recording allowed nahi hai is chat par';
-   h.parentNode.insertBefore(b,h.nextSibling)}});
+ document.querySelectorAll('.pga-privacy-banner').forEach(function(b){b.remove()});
 },600);
 document.addEventListener('contextmenu',function(e){
  if(chatOpen()&&e.target.closest&&e.target.closest('.pga-chat-head,.wa-thread,#pgaSlide,#chatPanel'))e.preventDefault()});
