@@ -13852,7 +13852,7 @@ window.__pgaOtherDeviceLogout=function(msg){
   window.scrollTo(0,0)};
 };
 var lastMe='';
-function pollMe(){if(!tok())return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag,a.pfpFlag].join('|');if(!a.pfpFlag&&window.__pgaHealProfile)window.__pgaHealProfile({uid:a.uid,pfp:'',banner:a.bannerFlag?'x':''});if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
+function pollMe(){if(!tok())return;api('/api/me?lite=1').then(function(j){var a=j.account;if(!a)return;window.__pgaServerBadge=!!(a.pgaBadge||a.badge||a.verified||a.blueTick);/* v0.58 badge call symbol server se */var key=[a.status,a.badge,a.blueTick,a.pgaBadge,a.verified,a.pgaid,a.bannerFlag,a.pfpFlag].join('|');if(!a.pfpFlag&&window.__pgaHealProfile)window.__pgaHealProfile({uid:a.uid,pfp:'',banner:a.bannerFlag?'x':''});if(lastMe&&key!==lastMe){if(window.__pgaMePoll)window.__pgaMePoll();setTimeout(function(){try{if(window.renderHomeProfile)renderHomeProfile();if(window.renderAccount)renderAccount();if(window.renderRankings)renderRankings();if(window.renderBadgeBox)renderBadgeBox()}catch(e){}},250)}lastMe=key;
  if(a.status!=='active'||a.ban){var bk2=String(a.uid)+'|'+(a.ban?a.ban.type:'')+'|'+(a.ban?a.ban.until||a.ban.banUntil||'':'')+'|'+(a.ban?a.ban.reason||'':'');
   if(window.__banPopupKey!==bk2){window.__banPopupKey=bk2;
    var bu={uid:a.uid,pgaid:a.pgaid,ign:a.ign||a.name,name:a.name,
@@ -14463,6 +14463,15 @@ function paintRow(){
   row.appendChild(info);
  }
  if(atok()){if(row.classList.contains('hidden'))row.classList.remove('hidden');
+  /* v0.58: ek hi phone par admin + client dono login ho to upar wala button
+     admin list kholta hai — client apni PGA Chat / badge call symbol tak
+     pahunche hi nahi tha. Dusra button sirf tab, client chat ke liye. */
+  if(tok()&&!document.getElementById('pgaMyChatsBtn')){
+   var mb=document.createElement('button');mb.id='pgaMyChatsBtn';mb.type='button';mb.className='pga-btn';
+   mb.style.cssText='width:100%;min-height:48px;margin-top:8px;background:linear-gradient(180deg,#14532d,#052e16);border:1.5px solid #22c55e';
+   mb.textContent='🦅 Meri PGA Chat (Client) — 📞 Badge Call yahan';
+   mb.onclick=openMyChats;row.appendChild(mb);}
+  if(!tok()){var mb2=document.getElementById('pgaMyChatsBtn');if(mb2)mb2.remove()}
   return} /* admin: list wala rasta adminBtn sambhalta hai */
  if(b.dataset.mode==='player'&&!row.classList.contains('hidden'))return; /* FLICKER FIX: sahi hai to chhedo mat */
  row.classList.remove('hidden');
@@ -15741,7 +15750,11 @@ var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName=''
 /* v0.50 PGA BADGE CALL GATE: call symbol sirf badge wale client ko dikhega.
    Bina badge = sirf chat. Badge milte hi symbol apne aap show (400ms check). */
 function hasBadge(){try{
-  if(typeof me==='function'){var m=me();if(m)return !!(m.pgaBadge||m.badge||m.verified||m.blueTick)}
+  /* v0.58: SERVER hi sach hai. Badge server par hai (admin ne diya) lekin is
+     phone ke local users me stale false tha to symbol dikhta hi nahi tha.
+     /api/me lite poll (900ms) server flag yahan set karta hai — wahi final. */
+  if(typeof window.__pgaServerBadge==='boolean')return window.__pgaServerBadge;
+  if(typeof me==='function'){var m=me();if(m&&(m.pgaBadge||m.badge||m.verified||m.blueTick))return true}
   var uid=String(localStorage.getItem('pga_session')||'').replace(/\D/g,'');
   var users=JSON.parse(localStorage.getItem('pga_users')||'[]');
   var u=users.filter(function(x){return String(x.uid)===uid})[0];
@@ -15926,7 +15939,7 @@ setInterval(function(){
  /* CLIENT chat andar upar — v0.50 sirf PGA Badge wale ko 📞 symbol,
     bina badge symbol HIDE + chat-only note. Badge milte hi apne aap show. */
  var my=document.getElementById('pgaMyChats');
- if(my&&tok()&&!adminModalOpen()){
+ if(my&&tok()){ /* v0.58: admin modal peeche khula ho tab bhi client chat me badge call symbol pakka */
   var badge=hasBadge(),btn=document.getElementById('pgaCallBtn'),note=document.getElementById('pgaCallGateNote');
   if(badge&&!btn){
    var b=callSym('pgaCallBtn','Call Admin — PGA Badge Call Support',function(){window.__pgaStartCall('','👑 Admin')});
@@ -16096,6 +16109,7 @@ setInterval(function(){
  if(!tok()||document.hidden)return;
  fetch('/api/me?lite=1',{headers:{Authorization:'Bearer '+tok()}}).then(function(r){return r.json()})
  .then(function(j){var a=j.account;if(!a)return;
+  window.__pgaServerBadge=!!(a.pgaBadge||a.badge||a.verified||a.blueTick);/* v0.58 */
   var key=[a.blockChat,a.blockChatUntil,a.blockCall,a.blockCallUntil].join('|');
   applyClientBlock(a);
   if(lastBlockKey&&key!==lastBlockKey){
