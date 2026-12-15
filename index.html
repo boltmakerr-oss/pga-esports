@@ -4715,6 +4715,16 @@ $("#clipFile").addEventListener("change",function(){
 
 /* ---------- AI SUPPORT CHAT ---------- */
 var chatOpened=false;
+function scrollChatBottom(){
+  var box=$("#chatMsgs");if(!box)return;
+  var go=function(){box.scrollTop=box.scrollHeight;
+    var last=box.lastElementChild;
+    if(last&&last.scrollIntoView){try{last.scrollIntoView({block:"end"})}catch(e){}}
+    box.scrollTop=box.scrollHeight;};
+  go();
+  if(window.requestAnimationFrame)requestAnimationFrame(go);
+  setTimeout(go,60);setTimeout(go,200);
+}
 function addMsg(text,who){
   var d=document.createElement("div");d.className="msg "+who;d.textContent=text;
   if(who==="bot"){ /* har AI reply ke saath cheel wala eagle avatar */
@@ -4722,7 +4732,7 @@ function addMsg(text,who){
     var av=document.createElement("img");av.className="eagle-avatar";av.src="eagle.jpg";av.alt="PGA AI eagle";
     row.appendChild(av);row.appendChild(d);$("#chatMsgs").appendChild(row);
   }else $("#chatMsgs").appendChild(d);
-  $("#chatMsgs").scrollTop=1e9;
+  scrollChatBottom();
 }
 function botReply(qRaw){
   var q=String(qRaw||"").toLowerCase().trim();
@@ -4823,21 +4833,34 @@ $("#chatFab").addEventListener("click",function(){
   }
 });
 if(window.visualViewport){
-  var lastKb=-1;
+  /* KEYBOARD FIX: panel visualViewport ke andar pin — keyboard khula ho to
+     panel keyboard ke UPAR rahega, bheja message turant upar dikhega,
+     keyboard hatane ki zaroorat nahi. */
   var fitChat=function(){
-    var panel=$("#chatPanel");if(panel.classList.contains("hidden"))return;
-    var kb=Math.max(0,window.innerHeight-window.visualViewport.height-window.visualViewport.offsetTop);
-    if(Math.abs(kb-lastKb)<28)return; /* chhota resize = ignore, panel flicker nahi */
-    lastKb=kb;
-    panel.style.bottom=(kb>40?kb+8:96)+"px";
-    panel.style.height=kb>40?Math.min(window.visualViewport.height-16,560)+"px":"";
-    $("#chatMsgs").scrollTop=1e9;
+    var panel=$("#chatPanel");if(!panel||panel.classList.contains("hidden"))return;
+    var vv=window.visualViewport;
+    var kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+    var typing=document.activeElement===$("#chatText");
+    if(window.innerWidth<=820&&(typing||kb>40)){
+      panel.classList.add("kb-open");
+      panel.style.top=(vv.offsetTop+8)+"px";
+      panel.style.bottom="auto";
+      panel.style.height=Math.max(260,vv.height-16)+"px";
+    }else{
+      panel.classList.remove("kb-open");
+      panel.style.top="";panel.style.bottom="";panel.style.height="";
+    }
+    scrollChatBottom();
   };
+  window.__fitChat=fitChat;
   window.visualViewport.addEventListener("resize",fitChat);
-  $("#chatText").addEventListener("focus",function(){setTimeout(fitChat,250)});
+  window.visualViewport.addEventListener("scroll",fitChat);
+  $("#chatText").addEventListener("focus",function(){
+    fitChat();setTimeout(fitChat,120);setTimeout(fitChat,300);setTimeout(fitChat,600)});
   $("#chatText").addEventListener("blur",function(){
-    lastKb=-1;
-    var panel=$("#chatPanel");panel.style.bottom="";panel.style.height=""});
+    setTimeout(function(){
+      if(document.activeElement!==$("#chatText")){fitChat();scrollChatBottom()}
+    },150)});
 }
 $("#chatClose").addEventListener("click",function(){
   $("#chatPanel").classList.add("hidden");$("#chatFab").style.visibility="visible"});
@@ -4845,6 +4868,9 @@ function sendChat(){
   var v=$("#chatText").value.trim();if(!v)return;
   /* input clears instantly, so submit+click double fire still sends one message */
   $("#chatText").value="";addMsg(v,"me");
+  try{$("#chatText").focus({preventScroll:true})}catch(e){$("#chatText").focus()}
+  if(window.__fitChat){window.__fitChat();setTimeout(window.__fitChat,80)}
+  scrollChatBottom();
   setTimeout(function(){
     try{
       if(typeof window.handleChat==="function")window.handleChat(v);
@@ -13619,7 +13645,7 @@ header img,.logo img{filter:drop-shadow(0 0 14px #ff2d55) drop-shadow(0 4px 6px 
 .pga-toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100001;background:#16040a;border:1.5px solid #ffd84d;color:#fff;border-radius:14px;padding:12px 16px;font-weight:800;box-shadow:0 0 24px rgba(255,216,77,.6);max-width:92vw}
 .pga-typing{display:inline-flex;gap:4px}.pga-typing i{width:7px;height:7px;border-radius:50%;background:#ff2d55;animation:pgaB 1s infinite}.pga-typing i:nth-child(2){animation-delay:.15s}.pga-typing i:nth-child(3){animation-delay:.3s}
 @keyframes pgaB{50%{transform:translateY(-5px);opacity:.4}}
-#chatPanel{height:min(84dvh,680px)}
+#chatPanel{height:min(84dvh,680px)} #chatPanel.kb-open .chips,#chatPanel.kb-open .proof-bar,#chatPanel.kb-open #pgaChatsRow{display:none!important} #chatPanel.kb-open #chatMsgs{flex:1;min-height:0}
 #chatMsgs{min-height:0}
 #chatPanel .chips{flex:none;max-height:56px}
 #chatPanel .proof-bar{flex:none;max-height:32dvh;overflow-y:auto;padding:8px 12px 2px}
