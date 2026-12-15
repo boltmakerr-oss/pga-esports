@@ -15819,5 +15819,58 @@ setInterval(function(){if(!atok())return;
 })();
 </script>
 
+
+<script>
+/* ===== v0.38 CHAT PRIVACY SHIELD: screenshot / recording black =====
+   Chat khula ho to: app background / window blur / PrintScreen par
+   pura BLACK screen + privacy message. Wapas aane par hat jayega.
+   Note: website se phone screenshot 100% block nahi ho sakta
+   (Android app FLAG_SECURE me hota hai) — ye sabse strong web shield hai. */
+(function(){
+var ov=document.createElement('div');ov.id='pgaPrivacyShield';
+ov.style.cssText='position:fixed;inset:0;background:#000;z-index:2147483647;display:none;align-items:center;justify-content:center;text-align:center;padding:24px';
+ov.innerHTML='<div><div style="font-size:64px">🔒</div>'+
+ '<div style="color:#fff;font-weight:900;font-size:24px;margin:14px 0 8px">Screenshot / Recording Not Allowed</div>'+
+ '<div style="color:#fbbf24;font-weight:800;font-size:16px;line-height:1.5">This chat is private.<br>Screenshot allowed nahi hai is chat par — privacy protected hai.</div>'+
+ '<div style="color:#9ca3af;font-weight:700;font-size:13px;margin-top:12px">PGA ESPORTS · Privacy Shield ON</div></div>';
+document.body.appendChild(ov);
+var holdUntil=0;
+function chatOpen(){
+ var sels=['#pgaSlide .pga-chat-head','.pga-chat-head','#pgaWaThread','.wa-thread','#chatPanel.open','#aiPanel.open','.support-thread'];
+ for(var i=0;i<sels.length;i++){var els=document.querySelectorAll(sels[i]);
+  for(var j=0;j<els.length;j++){var e=els[j],r=e.getBoundingClientRect();
+   if(r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden')return true}}
+ return false}
+function show(ms){if(!chatOpen())return;ov.style.display='flex';
+ if(ms){holdUntil=Date.now()+ms;setTimeout(hide,ms+50)}}
+function hide(){if(Date.now()<holdUntil)return;
+ if(document.hidden||!document.hasFocus())return;ov.style.display='none'}
+document.addEventListener('visibilitychange',function(){
+ if(document.hidden)show(0);else setTimeout(hide,350)});
+window.addEventListener('blur',function(){show(0)});
+window.addEventListener('focus',function(){setTimeout(hide,350)});
+window.addEventListener('pagehide',function(){show(0)});
+document.addEventListener('keydown',function(e){
+ var k=(e.key||'').toLowerCase();
+ if(k==='printscreen'||((e.metaKey||e.ctrlKey)&&e.shiftKey&&(k==='s'||k==='3'||k==='4'||k==='5'))){
+  show(3000);try{navigator.clipboard&&navigator.clipboard.writeText('🔒 Screenshot not allowed on this chat — PGA ESPORTS privacy')}catch(_){}}});
+document.addEventListener('keyup',function(e){
+ if((e.key||'').toLowerCase()==='printscreen')show(3000)});
+/* chat ke andar privacy banner + long-press save block */
+setInterval(function(){
+ if(!chatOpen())return;
+ document.querySelectorAll('.pga-chat-head').forEach(function(h){
+  if(h.parentNode&&!h.parentNode.querySelector('.pga-privacy-banner')){
+   var b=document.createElement('div');b.className='pga-privacy-banner';
+   b.style.cssText='background:#111827;border:1px solid #f59e0b;color:#fbbf24;font-weight:800;font-size:12.5px;text-align:center;padding:7px 10px;border-radius:10px;margin:6px 10px';
+   b.textContent='🔒 Privacy protected — screenshot / recording allowed nahi hai is chat par';
+   h.parentNode.insertBefore(b,h.nextSibling)}});
+},600);
+document.addEventListener('contextmenu',function(e){
+ if(chatOpen()&&e.target.closest&&e.target.closest('.pga-chat-head,.wa-thread,#pgaSlide,#chatPanel'))e.preventDefault()});
+window.__pgaPrivacyShield={show:show,chatOpen:chatOpen};
+})();
+</script>
+
 </body>
 </html>
