@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid 
 CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT);
 CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);`);
 try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
-for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT','ALTER TABLE tickets ADD COLUMN reply_proof TEXT','ALTER TABLE accounts ADD COLUMN pgaid TEXT','ALTER TABLE accounts ADD COLUMN device_id TEXT','ALTER TABLE accounts ADD COLUMN pfp TEXT','ALTER TABLE accounts ADD COLUMN pfp_at TEXT','ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge_status TEXT','ALTER TABLE accounts ADD COLUMN banner TEXT','ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0','ALTER TABLE notifications ADD COLUMN account_id INTEGER','ALTER TABLE notifications ADD COLUMN kind TEXT','ALTER TABLE notifications ADD COLUMN title TEXT','ALTER TABLE tickets ADD COLUMN quote_text TEXT','ALTER TABLE tickets ADD COLUMN quote_who TEXT','ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0'])try{db.exec(q)}catch(e){}
+for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT','ALTER TABLE tickets ADD COLUMN reply_proof TEXT','ALTER TABLE accounts ADD COLUMN pgaid TEXT','ALTER TABLE accounts ADD COLUMN device_id TEXT','ALTER TABLE accounts ADD COLUMN pfp TEXT','ALTER TABLE accounts ADD COLUMN pfp_at TEXT','ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge_status TEXT','ALTER TABLE accounts ADD COLUMN banner TEXT','ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0','ALTER TABLE notifications ADD COLUMN account_id INTEGER','ALTER TABLE notifications ADD COLUMN kind TEXT','ALTER TABLE notifications ADD COLUMN title TEXT','ALTER TABLE tickets ADD COLUMN quote_text TEXT','ALTER TABLE tickets ADD COLUMN quote_who TEXT','ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_call INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_chat INTEGER DEFAULT 0'])try{db.exec(q)}catch(e){}
 try{db.exec('ALTER TABLE bookings ADD COLUMN match_id TEXT')}catch(e){}
 // migrate old single-match bookings: slot/captain were globally UNIQUE -> per-match unique
 try{const sql=(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='bookings'").get()||{}).sql||'';
@@ -276,7 +276,7 @@ function authLite(req){const t=(req.headers.authorization||'').replace('Bearer '
 const pub=a=>{if(!a)return null;let ban=null;
  if(a.ban_type){ban={type:a.ban_type,until:a.ban_until?new Date(a.ban_until).getTime():null,at:a.ban_at?new Date(a.ban_at).getTime():Date.now(),reason:a.ban_reason||''};Object.assign(ban,parseJ(a.ban_proof)||{})}
  const warning=(a.warning_text&&a.warning_until&&new Date(a.warning_until)>new Date())?{text:a.warning_text,at:a.warning_at?new Date(a.warning_at).getTime():Date.now(),until:new Date(a.warning_until).getTime()}:null;
- return{id:a.id,uid:a.uid,gmail:a.gmail,name:a.real_name||a.name,ign:a.name,realName:a.real_name,status:a.status,ban,warning,xp:a.xp,matches:a.matches,tag:a.pgaid||('#'+String(10000+a.id)),pgaid:a.pgaid||('#'+String(10000+a.id)),pfp:a.pfp||'',banner:a.banner||'',blueTick:!!(a.blue_tick||a.badge),verified:!!(a.blue_tick||a.badge),badge:!!(a.blue_tick||a.badge),pgaBadge:!!(a.blue_tick||a.badge),badgeStatus:a.badge_status||'',pgaSeq:parseInt(String(a.pgaid||'').replace(/\D/g,''),10)||(10000+a.id),kills:a.kills||0,wins:a.wins||0,level:Math.floor(Math.sqrt((a.xp||0)/100))+1,createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null,editedAt:a.edited_at||null,warningCount:a.warning_count||0,freezeCount:a.freeze_count||0,tempBanCount:a.temp_ban_count||0,permBanCount:a.perm_ban_count||0,discipline:{warningCount:a.warning_count||0,freezeCount:a.freeze_count||0,tempBanCount:a.temp_ban_count||0,permBanCount:a.perm_ban_count||0}}};
+ return{id:a.id,uid:a.uid,gmail:a.gmail,name:a.real_name||a.name,ign:a.name,realName:a.real_name,status:a.status,ban,warning,xp:a.xp,matches:a.matches,tag:a.pgaid||('#'+String(10000+a.id)),pgaid:a.pgaid||('#'+String(10000+a.id)),pfp:a.pfp||'',banner:a.banner||'',blueTick:!!(a.blue_tick||a.badge),verified:!!(a.blue_tick||a.badge),badge:!!(a.blue_tick||a.badge),pgaBadge:!!(a.blue_tick||a.badge),badgeStatus:a.badge_status||'',pgaSeq:parseInt(String(a.pgaid||'').replace(/\D/g,''),10)||(10000+a.id),kills:a.kills||0,wins:a.wins||0,level:Math.floor(Math.sqrt((a.xp||0)/100))+1,createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null,editedAt:a.edited_at||null,blockCall:!!a.block_call,blockChat:!!a.block_chat,warningCount:a.warning_count||0,freezeCount:a.freeze_count||0,tempBanCount:a.temp_ban_count||0,permBanCount:a.perm_ban_count||0,discipline:{warningCount:a.warning_count||0,freezeCount:a.freeze_count||0,tempBanCount:a.temp_ban_count||0,permBanCount:a.perm_ban_count||0}}};
 const pubLite=a=>{const r=pub(a);if(!r)return r;delete r.pfp;delete r.gmail;delete r.realName;
  r.bannerFlag=!!a.banner;delete r.banner;
  if(r.ban){delete r.ban.proofData;delete r.ban.proofClipId}return r};
@@ -458,6 +458,7 @@ const server=http.createServer(async(req,res)=>{
    if(!acc&&b.pgaid){const pg='#'+String(b.pgaid).replace(/\D/g,'');acc=db.prepare('SELECT * FROM accounts WHERE pgaid=?').get(pg)}
    if(acc)uid=String(acc.uid);
    if(!uid)return send(res,400,{error:'Write your PGAID, Free Fire UID or Gmail so admin can reply.'});
+   if(a&&acc&&acc.block_chat&&!isLoginSupport)return send(res,403,{error:'🚫 You are blocked from chatting with the admin. You cannot send messages to the admin.'});
    if(!acc)return send(res,404,{error:'This UID is not registered. Sign up first with this UID, then message admin.'});
    const r=db.prepare('INSERT INTO tickets(account_id,msg,proof,created,uid,ign,quote_text,quote_who) VALUES(?,?,?,?,?,?,?,?)')
      .run(acc?acc.id:null,msg,proofData,now(),uid,acc?acc.name:String(b.ign||'Guest'),String(b.quote||'').slice(0,300),String(b.quoteWho||'').slice(0,60));
@@ -544,7 +545,7 @@ const server=http.createServer(async(req,res)=>{
    if(global.__pubState&&global.__pubState.v===dataVersion&&Date.now()-global.__pubState.at<8000)
      return send(res,200,global.__pubState.obj);
    const winner=parseJ(getSet('winner','null'));
-   const rankings=db.prepare('SELECT * FROM accounts WHERE status=? ORDER BY kills DESC,xp DESC LIMIT 50').all('active').map(a=>{const r=pub(a);delete r.gmail;delete r.realName;delete r.ban;delete r.warning;delete r.badgeStatus;delete r.status;delete r.createdAt;delete r.lastLoginAt;delete r.editedAt;delete r.banner;delete r.warningCount;delete r.freezeCount;delete r.tempBanCount;delete r.permBanCount;delete r.discipline;if(r.pfp&&r.pfp.length>250000)r.pfp='';return r});
+   const rankings=db.prepare('SELECT * FROM accounts WHERE status=? ORDER BY kills DESC,xp DESC LIMIT 50').all('active').map(a=>{const r=pub(a);delete r.gmail;delete r.realName;delete r.ban;delete r.warning;delete r.badgeStatus;delete r.status;delete r.createdAt;delete r.lastLoginAt;delete r.editedAt;delete r.banner;delete r.warningCount;delete r.freezeCount;delete r.tempBanCount;delete r.permBanCount;delete r.discipline;delete r.blockCall;delete r.blockChat;if(r.pfp&&r.pfp.length>250000)r.pfp='';return r});
    const obj={winner,rankings};global.__pubState={v:dataVersion,at:Date.now(),obj};
    return send(res,200,obj)}
   if(p==='/api/notifications'){const a=authLite(req);if(!a)return send(res,401,{error:'Please log in'});
@@ -567,10 +568,11 @@ const server=http.createServer(async(req,res)=>{
    const adm=adminAuth(req), acc=adm?null:auth(req);
    if(!adm&&!acc)return send(res,401,{error:'Please log in first'});
    const meKey=adm?('admin:'+adm.id):('uid:'+acc.uid);
-   const pubCall=c=>({id:c.id,state:c.state,fromAdmin:c.fromAdmin,fromUid:c.fromUid,fromName:c.fromName,toUid:c.toUid,at:c.at,offer:c.offer,answer:c.answer});
+   const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromUid:c.fromUid,fromName:c.fromName,toUid:c.toUid,at:c.at,offer:c.offer,answer:c.answer});
    if(p==='/api/call/offer'&&req.method==='POST'){
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call start nahi hua — dobara try karo'});
     for(const c of calls.values())if(c.callerKey===meKey&&c.state!=='ended')return send(res,409,{error:'Ek call pehle se chal raha hai'});
+    if(acc&&acc.block_call)return send(res,403,{error:'🚫 Your calls to the admin are blocked. You can only chat with the admin.'});
     let toUid='',toName='Admin';
     if(adm){toUid=normUid(b.toUid);const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(toUid);
      if(!a)return send(res,404,{error:'Ye UID registered nahi hai'});
@@ -585,7 +587,9 @@ const server=http.createServer(async(req,res)=>{
     for(const c of calls.values()){
      if(c.callerKey===meKey)mine.push({...pubCall(c),ice:c.iceCallee.splice(0)});
      else if(c.state==='ringing'&&(adm?!c.fromAdmin:(c.fromAdmin&&c.toUid===acc.uid)))incoming.push(pubCall(c));
-     else if(c.state==='connected'&&c.calleeKey===meKey)mine.push({...pubCall(c),ice:c.iceCaller.splice(0)});}
+     else if((c.state==='connected'||c.state==='ended')&&c.calleeKey===meKey)mine.push({...pubCall(c),ice:c.iceCaller.splice(0)});
+     else if(c.state==='ended'&&c.calleeKey==='admin:any'&&adm)incoming.push(pubCall(c));
+     else if(c.state==='ended'&&c.fromAdmin&&acc&&c.toUid===acc.uid)incoming.push(pubCall(c));}
     return send(res,200,{mine,incoming});}
    const c=calls.get(String(b.callId||''));
    if(!c)return send(res,404,{error:'Call khatam ho gaya'});
@@ -605,12 +609,30 @@ const server=http.createServer(async(req,res)=>{
      if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
      else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,'📞 MISSED CALL — '+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
     }catch(e){}}
-    c.state='ended';setTimeout(()=>calls.delete(c.id),8000);
+    c.state='ended';c.endedBy=adm?'admin':'player';c.endAction=act;setTimeout(()=>calls.delete(c.id),8000);
     return send(res,200,{ok:true});}
    return send(res,404,{error:'Not found'});}
   if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
   if(p==='/api/profile/banner'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const d=String(b.banner||'');if(d&&(!d.startsWith('data:image/')||d.length>4000000))return send(res,400,{error:'Send a smaller 16:9 banner image'});db.prepare('UPDATE accounts SET banner=? WHERE id=?').run(d||null,a.id);return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
   if(p==='/api/badge/apply'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const lvl=Math.floor(Math.sqrt((a.xp||0)/100))+1;const clean=!a.ban_type&&!(a.warning_text&&a.warning_until&&new Date(a.warning_until)>new Date());const eligible=lvl>=7&&(a.matches||0)>=25&&(a.kills||0)>=100&&(a.wins||0)>=3&&clean;if(!eligible)return send(res,403,{error:'Complete the PGA Badge criteria first: Level 7+, 25 matches, 100 kills, 3 BOOYAH wins and a clean record. No request was sent to the admin.'});if(a.badge_status==='pending')return send(res,200,{ok:true,already:true});db.prepare("UPDATE accounts SET badge_status='pending' WHERE id=?").run(a.id);db.prepare('INSERT INTO notifications(text,created,kind) VALUES(?,?,?)').run('🦅 PGA Badge application — '+(a.pgaid||'')+' UID '+a.uid+' '+a.name,now(),'badge');return send(res,200,{ok:true})}
+  if(p==='/api/admin/block'&&req.method==='POST'){const adm2=adminAuth(req);if(!adm2)return send(res,401,{error:'Admin login required'});
+   const uid2=normUid(b.uid);const a2=db.prepare('SELECT * FROM accounts WHERE uid=?').get(uid2);
+   if(!a2)return send(res,404,{error:'Ye UID registered nahi hai'});
+   const kind=String(b.kind||'call'),on=b.on?1:0;
+   if(kind==='call')db.prepare('UPDATE accounts SET block_call=? WHERE id=?').run(on,a2.id);
+   else if(kind==='chat')db.prepare('UPDATE accounts SET block_chat=? WHERE id=?').run(on,a2.id);
+   else if(kind==='account'){if(on)db.prepare("UPDATE accounts SET status='frozen',ban_type='freeze',ban_reason='Blocked by admin',ban_at=? WHERE id=?").run(now(),a2.id);
+    else db.prepare("UPDATE accounts SET status='active',ban_type=NULL,ban_until=NULL,ban_reason=NULL,ban_at=NULL WHERE id=?").run(a2.id);}
+   else return send(res,400,{error:'Galat block type'});
+   const msg=kind==='call'?(on?'🚫 Admin ne tumhari calls block kar di hain. Tum admin ko call nahi kar sakte — sirf chat kar sakte ho.':'✅ Admin ne tumhari call block hata di hai. Ab tum admin ko call kar sakte ho.')
+    :kind==='chat'?(on?'🚫 Admin ne tumhari chat block kar di hai. Tum admin ko message nahi bhej sakte.':'✅ Admin ne tumhari chat block hata di hai. Ab tum admin ko message bhej sakte ho.')
+    :(on?'🚫 Your account has been blocked by the admin.':'✅ Your account has been unblocked by the admin.');
+   try{playerNotif(a2.id,msg,'admin')}catch(e){}
+   const a3=db.prepare('SELECT * FROM accounts WHERE id=?').get(a2.id);
+   return send(res,200,{ok:true,uid:uid2,name:a3.name,blockCall:!!a3.block_call,blockChat:!!a3.block_chat,blockedAccount:a3.ban_type==='freeze'});}
+  if(p==='/api/admin/blocked-list'){const adm2=adminAuth(req);if(!adm2)return send(res,401,{error:'Admin login required'});
+   const rows=db.prepare("SELECT uid,name,pgaid,block_call,block_chat,ban_type FROM accounts WHERE block_call=1 OR block_chat=1 OR ban_type='freeze' ORDER BY id DESC LIMIT 200").all();
+   return send(res,200,{blocked:rows.map(r=>({uid:r.uid,name:r.name,pgaid:r.pgaid,blockCall:!!r.block_call,blockChat:!!r.block_chat,blockedAccount:r.ban_type==='freeze'}))});}
   // ADMIN
   if(p==='/api/admin/status'){const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;return send(res,200,{configured:true,count:c,max:MAX_ADMINS,ownerId:OWNER_ADMIN_ID})}
   if(p==='/api/admin/setup'&&req.method==='POST'){

@@ -13722,7 +13722,7 @@ function bannerUI(){if(document.getElementById('pgaBannerBox'))return;var host=[
 setInterval(bannerUI,2000);
 /* admin Telegram-type PGA Chats */
 function adminBtn(){var row=document.getElementById('pgaChatsRow'),b=document.getElementById('pgaChatsBtn');if(!row||!b||!atok())return;/* FLICKER FIX: player row paintRow ka hai, yahan hide/show ladai band */if(b.dataset.mode!=='admin'){b.dataset.mode='admin';b.textContent='🦅 PGA Chats — tap to open all chats'}b.onclick=openChats;row.classList.remove('hidden')}
-adminBtn();setInterval(adminBtn,800);
+adminBtn();setInterval(adminBtn,1500);
 function openChats(){presenceOff();var d=slide('🦅 PGA Chats','<input class="pga-in" id="pgaChatSearch" placeholder="Search PGAID / UID / Name — chat wapas lane ke liye"><div class="pga-card" style="font-size:13px">💬 Jo player chat karega wo yahan rahega. Chat band (disconnect) karne ke <b>2 minute baad</b> wo list se khud hat jayega, ya <b>✕</b> dabakar turant hatao. Galti se hat jaye to upar <b>PGAID / UID / naam search</b> karke chat wapas kholo.</div><div id="pgaChatList">Loading…</div>');
  if(window.__pgaChatPoll)clearInterval(window.__pgaChatPoll);
  d.classList.add('pga-chat-full');window.__pgaChatPoll=setInterval(function(){var list=document.getElementById('pgaChatList');if(!list||!atok()){clearInterval(window.__pgaChatPoll);window.__pgaChatPoll=null;return}
@@ -14317,7 +14317,7 @@ function paintRow(){
  }
  b.onclick=openMyChats;
 }
-paintRow();setInterval(paintRow,600);
+paintRow();setInterval(paintRow,1500);
 })();
 </script>
 
@@ -15669,14 +15669,20 @@ function endCall(action,silent){var id=callId;cleanup();
  if(!silent)toast('📵 Call band')}
 function poll(){if(document.hidden&&!callId)return;if(!tok()&&!atok())return;
  api('/api/call/poll').then(function(r){
-  (r.incoming||[]).forEach(function(c){if(callId||seenIncoming[c.id])return;seenIncoming[c.id]=1;
+  (r.incoming||[]).forEach(function(c){
+   if(c.state==='ended'){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;cleanup();
+     toast(atok()?'📵 Player ne call cut kar diya':'📵 Admin declined the call')}return}
+   if(callId||seenIncoming[c.id])return;seenIncoming[c.id]=1;
    pendingOffer=c;peerName=c.fromAdmin?'👑 Admin':(c.fromName+' · UID '+c.fromUid);role='callee';
    overlay('📞 Incoming call — Receive karo',true);ringStart();
    ringTimer=setTimeout(function(){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;cleanup();
     toast('📵 Missed call — callback ke liye PGA Chats dekho')}},35000)});
   (r.mine||[]).forEach(function(c){
    if(c.id!==callId)return;
-   if(c.state==='ended'){toast('📵 Dusri taraf se call band / reject ho gaya');cleanup();return}
+   if(c.state==='ended'){var byAdmin=c.endedBy==='admin';
+     toast(atok()?(byAdmin?'📵 Call band ho gaya':'📵 Player ne call cut / decline kar diya')
+      :(byAdmin?(c.endAction==='reject'?'📵 Admin declined the call':'📵 Admin ended the call'):'📵 Call ended'));
+     cleanup();return}
    if(role==='caller'&&c.answer&&pc&&!pc.remoteDescription)
     pc.setRemoteDescription({type:'answer',sdp:c.answer}).then(function(){flushRemoteIce();ensureRemoteAudio()}).catch(function(){});
    (c.ice||[]).forEach(function(cand){if(!pc)return;
@@ -15684,7 +15690,7 @@ function poll(){if(document.hidden&&!callId)return;if(!tok()&&!atok())return;
     else remoteIceQueue.push(cand)});
   });
  }).catch(function(){})}
-setInterval(poll,1200);poll();
+setInterval(poll,350);poll(); /* v0.37 call cut 1 sec ke andar dono side */
 /* Call symbol SIRF chat ke andar upar — alag box NAHI (Abdullah order).
    Client: PGA Chats khulte hi Back ke right side gol 📞 symbol.
    Admin: Deadly/koi bhi ID chat khole to header me wahi gol 📞 symbol. */
@@ -15718,6 +15724,98 @@ setInterval(function(){if(window.__pgaOpenThread&&!window.__pgaOpenThread.__call
   var b=callSym('pgaAdminCallBtn','Call '+(window.__pgaThreadName||('UID '+uid)),function(){window.__pgaStartCall(String(uid),window.__pgaThreadName||('UID '+uid))});
   head.insertBefore(b,head.firstChild)},60)};
  window.__pgaOpenThread.__callWrapped=true}},400);
+})();
+</script>
+
+
+<script id="pga-block-v037">
+/* v0.37 BLOCK system — sirf admin block/unblock karega, client kuch block nahi kar sakta.
+   Chat header me 🚫 symbol: Block Call Only / Block Chat / Block Account / Unblock.
+   Settings me Blocked list + Unblock. Client ko turant English me show hoga. */
+(function(){'use strict';
+function atok(){return localStorage.getItem('pga_admin_token')||''}
+function tok(){return localStorage.getItem('pga_api_token')||''}
+function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
+function api(p,body){var h={'Content-Type':'application/json'};var t=atok()||tok();if(t)h.Authorization='Bearer '+t;
+ return fetch(p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})
+ .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
+var st=document.createElement('style');
+st.textContent='.pga-block-sym{float:right;width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,#7f1d1d,#450a0a);color:#fff;border:2px solid #ef4444;font-size:24px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;margin:2px 4px 6px 4px;flex:none}'+
+'#pgaBlockMenu{position:fixed;inset:0;z-index:100006;background:rgba(2,6,23,.82);display:flex;align-items:center;justify-content:center;padding:20px}'+
+'#pgaBlockMenu .card{background:#0f172a;border:2px solid #ef4444;border-radius:20px;padding:22px;width:min(420px,94vw);color:#fff;text-align:center}'+
+'#pgaBlockMenu button{display:block;width:100%;margin:9px 0;padding:15px;border-radius:14px;border:0;font-weight:900;font-size:16px;cursor:pointer}';
+document.head.appendChild(st);
+function doBlock(uid,kind,on){api('/api/admin/block',{uid:uid,kind:kind,on:on}).then(function(r){
+ toast((on?'🚫 Block ho gaya: ':'✅ Unblock ho gaya: ')+r.name+' · UID '+r.uid);loadBlocked();
+ }).catch(function(e){toast('⚠️ '+e.message)})}
+window.__pgaBlockMenu=function(uid,name){
+ var old=document.getElementById('pgaBlockMenu');if(old)old.remove();
+ var d=document.createElement('div');d.id='pgaBlockMenu';
+ d.innerHTML='<div class="card"><h2 style="margin:0 0 4px">🚫 Block — '+esc(name)+'</h2>'+
+ '<div style="opacity:.85;margin-bottom:12px">UID '+esc(uid)+'</div>'+
+ '<button data-b="call:1" style="background:#dc2626;color:#fff">📵 Block Call Only</button>'+
+ '<button data-b="chat:1" style="background:#b91c1c;color:#fff">💬 Block Chat</button>'+
+ '<button data-b="account:1" style="background:#7f1d1d;color:#fff">🚫 Block This Account</button>'+
+ '<button data-b="call:0" style="background:#14532d;color:#fff">✅ Unblock Call</button>'+
+ '<button data-b="chat:0" style="background:#166534;color:#fff">✅ Unblock Chat</button>'+
+ '<button data-b="account:0" style="background:#15803d;color:#fff">✅ Unblock Account</button>'+
+ '<button data-b="close" style="background:#1e293b;color:#fff">✕ Close</button></div>';
+ document.body.appendChild(d);
+ d.onclick=function(e){var b=e.target.closest('[data-b]');if(!b){if(e.target===d)d.remove();return}
+  var v=b.dataset.b;d.remove();if(v==='close')return;
+  var p=v.split(':');doBlock(uid,p[0],p[1]==='1')};
+};
+function blockSym(uid,name){var b=document.createElement('button');b.type='button';b.className='pga-block-sym';
+ b.textContent='🚫';b.title='Block / Unblock '+name;b.setAttribute('aria-label','Block '+name);
+ b.onclick=function(e){e.stopPropagation();window.__pgaBlockMenu(String(uid),name)};return b}
+setInterval(function(){if(!atok())return;
+ var wa=document.getElementById('waThread');
+ if(wa&&!document.getElementById('pgaWaBlockBtn')){
+  var head=wa.querySelector('.pga-chat-head');
+  if(head){var m=(head.textContent||'').match(/UID\s*(\d+)/);
+   var nm=(head.querySelector('b')||{}).textContent||'Player';
+   if(m){var b=blockSym(m[1],nm);b.id='pgaWaBlockBtn';
+    var cb=document.getElementById('pgaWaCallBtn');
+    if(cb&&cb.parentNode===head)head.insertBefore(b,cb.nextSibling);else head.appendChild(b);}}}
+},500);
+var origOpen=window.__pgaOpenThread;
+setInterval(function(){if(window.__pgaOpenThread&&!window.__pgaOpenThread.__blockWrapped){
+ var orig=window.__pgaOpenThread;
+ window.__pgaOpenThread=function(uid){orig(uid);setTimeout(function(){
+  var head=document.querySelector('#pgaSlide .pga-chat-head')||document.querySelector('.pga-chat-head');
+  if(!head||document.getElementById('pgaAdminBlockBtn'))return;
+  var b=blockSym(uid,window.__pgaThreadName||('UID '+uid));b.id='pgaAdminBlockBtn';
+  var cb=document.getElementById('pgaAdminCallBtn');
+  if(cb&&cb.parentNode===head)head.insertBefore(b,cb.nextSibling);else head.appendChild(b)},80)};
+ window.__pgaOpenThread.__blockWrapped=true}},500);
+/* Settings: Blocked list */
+function loadBlocked(){var box=document.getElementById('pgaBlockedList');if(!box||!atok())return;
+ api('/api/admin/blocked-list').then(function(r){
+  if(!r.blocked.length){box.innerHTML='<p style="opacity:.8;font-weight:700">Koi blocked account nahi hai ✅</p>';return}
+  box.innerHTML=r.blocked.map(function(x){
+   return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#111827;border:1px solid #374151;border-radius:14px;padding:12px;margin:8px 0">'+
+   '<b style="color:#fff">'+esc(x.name)+'</b><span style="opacity:.85">'+esc(x.pgaid||'')+' · UID '+esc(x.uid)+'</span>'+
+   (x.blockCall?'<span>📵 Call blocked</span>':'')+(x.blockChat?'<span>💬 Chat blocked</span>':'')+(x.blockedAccount?'<span>🚫 Account blocked</span>':'')+
+   '<span style="flex:1"></span>'+
+   (x.blockCall?'<button class="btn btn-ghost btn-sm" data-un="call:'+esc(x.uid)+'">Unblock Call</button>':'')+
+   (x.blockChat?'<button class="btn btn-ghost btn-sm" data-un="chat:'+esc(x.uid)+'">Unblock Chat</button>':'')+
+   (x.blockedAccount?'<button class="btn btn-ghost btn-sm" data-un="account:'+esc(x.uid)+'">Unblock Account</button>':'')+
+   '</div>'}).join('');
+ }).catch(function(){})}
+window.__pgaLoadBlocked=loadBlocked;
+setInterval(function(){if(!atok())return;
+ var panel=document.querySelector('[data-panel="settings"]');
+ if(panel&&!document.getElementById('pgaBlockedBox')){
+  var d=document.createElement('div');d.className='admin-box';d.id='pgaBlockedBox';
+  d.innerHTML='<h3>🚫 BLOCKED CALLS / CHATS / ACCOUNTS</h3>'+
+   '<p style="opacity:.85;font-weight:700">Chat khol kar 🚫 symbol se block karo. Yahan se unblock karo — client ko turant show hoga.</p>'+
+   '<div id="pgaBlockedList"></div>';
+  panel.appendChild(d);
+  d.addEventListener('click',function(e){var b=e.target.closest('[data-un]');if(!b)return;
+   var p=b.dataset.un.split(':');doBlock(p[1],p[0],false)});
+  loadBlocked();}
+},700);
 })();
 </script>
 
