@@ -15581,7 +15581,8 @@ document.addEventListener('click',function(e){if(!e.target.closest)return;
 </script>
 
 <script id="pga-uid-call">
-/* ===== UID VOICE CALL v0.43 — admin ACTIVE tabhi ring, decline turant English, pickup fresh voice
+/* ===== UID VOICE CALL v0.44 — admin dusre phone login (modal band bhi) incoming show pakka
+   v0.43 — admin ACTIVE tabhi ring, decline turant English, pickup fresh voice
    v0.40 — call logo red-circle jagah: Back ke neeche right FIXED, dono side =====
    v0.36 — dono side voice pakka (ICE queue + remote audio unlock)
    v0.34 — bina number, free WebRTC =====
@@ -15591,8 +15592,16 @@ document.addEventListener('click',function(e){if(!e.target.closest)return;
 function tok(){return localStorage.getItem('pga_api_token')||''}
 function atok(){return localStorage.getItem('pga_admin_token')||''}
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function adminActive(){var m=document.getElementById('adminModal');return !!(atok()&&m&&!m.classList.contains('hidden')&&!document.hidden)}
-function api(p,body){var h={'Content-Type':'application/json'};var t=adminActive()?atok():(tok()||atok());if(t)h.Authorization='Bearer '+t;
+function adminModalOpen(){var m=document.getElementById('adminModal');return !!(atok()&&m&&!m.classList.contains('hidden')&&!document.hidden)}
+/* v0.44 FIX: admin dusre phone par login hai (modal band / home par hai) to bhi
+   incoming call show hoga. Pehle adminActive=modal khula shart thi, isliye dusre
+   phone par ring show hi nahi hoti thi. Admin mode = modal khula, YA sirf admin
+   login hai (player login nahi) — ek hi phone par client interface me ho to
+   player mode rahega, jhootha 'Admin calling' nahi aayega. */
+function adminActive(){return adminModalOpen()||!!(atok()&&!tok()&&!document.hidden)}
+var callToken='';
+function api(p,body,tokenOverride){var h={'Content-Type':'application/json'};
+ var t=tokenOverride||callToken||(adminActive()?atok():(tok()||atok()));if(t)h.Authorization='Bearer '+t;
  return fetch(p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
@@ -15646,7 +15655,7 @@ function cleanup(){ringStop();if(ringTimer)clearTimeout(ringTimer);if(callTimer)
  if(localStream)localStream.getTracks().forEach(function(t){t.stop()});localStream=null;
  if(remoteStream)remoteStream.getTracks().forEach(function(t){t.stop()});remoteStream=null;
  var ra=document.getElementById('pgaCallAudio');if(ra){try{ra.pause()}catch(e){}ra.srcObject=null}
- if(pc){try{pc.close()}catch(e){}pc=null}callId=null;role=null;closeOverlay()}
+ if(pc){try{pc.close()}catch(e){}pc=null}callId=null;role=null;callToken='';closeOverlay()}
 function flushLocalIce(){if(!callId||!localIceQueue.length)return;var q=localIceQueue.splice(0);
  q.forEach(function(cand){api('/api/call/ice',{callId:callId,candidate:cand}).catch(function(){})})}
 function flushRemoteIce(){if(!pc||!pc.remoteDescription||!remoteIceQueue.length)return;var q=remoteIceQueue.splice(0);
@@ -15677,7 +15686,7 @@ function freshSdp(sdp){return String(sdp||'').replace(/a=fmtp:(\d+) ([^\r\n]*)/g
 window.__pgaStartCall=function(toUid,name){
  if(callId)return toast('📞 Ek call pehle se chal raha hai');
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('⚠️ Is browser me voice call nahi chalega — Chrome use karo');
- peerName=name||(toUid?'UID '+toUid:'👑 Admin');role='caller';
+ peerName=name||(toUid?'UID '+toUid:'👑 Admin');role='caller';callToken=toUid?atok():tok(); /* client call = player token hi, admin callback = admin token hi */
  overlay('📞 Calling Admin…',false);newPc();
  mic().then(function(){return pc.createOffer()}).then(function(o){return pc.setLocalDescription(o)})
  .then(function(){return api('/api/call/offer',{sdp:freshSdp(pc.localDescription.sdp),toUid:toUid||''})})
@@ -15686,7 +15695,7 @@ window.__pgaStartCall=function(toUid,name){
    api('/api/call/end',{callId:callId,action:'missed'}).catch(function(){});cleanup()},35000)})
  .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));cleanup()})};
 var pendingOffer=null;
-function acceptCall(){if(!pendingOffer)return;ringStop();role='callee';callId=pendingOffer.id;
+function acceptCall(){if(!pendingOffer)return;ringStop();role='callee';callId=pendingOffer.id;callToken=pendingOffer.fromAdmin?tok():atok();
  overlay('🔗 Connecting…',false);newPc();
  Promise.all([mic(),pc.setRemoteDescription({type:'offer',sdp:pendingOffer.offer})]).then(function(){flushRemoteIce()})
  .then(function(){return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)})
@@ -15696,8 +15705,8 @@ function acceptCall(){if(!pendingOffer)return;ringStop();role='callee';callId=pe
   api('/api/call/end',{callId:callId,action:'reject'}).catch(function(){});cleanup()})}
 function endedShow(msg){ringStop();if(ringTimer)clearTimeout(ringTimer);setState(msg);toast(msg);
  setTimeout(function(){cleanup()},1400)}
-function endCall(action,silent){var id=callId;cleanup();
- if(id)api('/api/call/end',{callId:id,action:action||'hangup'}).catch(function(){});
+function endCall(action,silent){var id=callId,tkn=callToken;cleanup();
+ if(id)api('/api/call/end',{callId:id,action:action||'hangup'},tkn).catch(function(){});
  if(!silent)toast('📵 Call band')}
 /* v0.39 CALL RECORDING BAN: screen-record/background/blur par dono awaaz band.
    Mic track + remote audio dono band, wapas aane par khud chalu (user mute rakha to band rahega). */
@@ -15709,7 +15718,7 @@ window.__pgaCallPrivacyMute=function(on){privacyMuted=!!on;
  return privacyMuted};
 window.__pgaCallActive=function(){return !!(callId||document.getElementById('pgaCallWrap'))};
 var lastPresence=null,lastPresenceAt=0;
-function presence(){if(!atok())return;var on=adminActive();
+function presence(){if(!atok())return;var on=!document.hidden; /* v0.44 admin login + page visible = active, modal band ho tab bhi dusre phone par ring jayegi */
  var nowP=Date.now();if(on===lastPresence&&nowP-lastPresenceAt<1000)return;lastPresence=on;lastPresenceAt=nowP;
  fetch('/api/call/presence',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+atok()},body:JSON.stringify({active:on})}).catch(function(){})}
 setInterval(presence,1000);presence();
@@ -15747,7 +15756,7 @@ function callSym(id,title,fn){var b=document.createElement('button');b.id=id;b.t
 setInterval(function(){
  /* CLIENT chat andar upar */
  var my=document.getElementById('pgaMyChats');
- if(my&&!document.getElementById('pgaCallBtn')&&tok()&&!atok()){
+ if(my&&!document.getElementById('pgaCallBtn')&&tok()&&!adminModalOpen()){
   var b=callSym('pgaCallBtn','Call Admin',function(){window.__pgaStartCall('','👑 Admin')});
   my.appendChild(b); /* v0.40 red-circle jagah: Back ke neeche right fixed */
  }
@@ -15766,7 +15775,7 @@ setInterval(function(){if(window.__pgaOpenThread&&!window.__pgaOpenThread.__call
  var orig=window.__pgaOpenThread;
  window.__pgaOpenThread=function(uid){orig(uid);setTimeout(function(){
   var slideEl=document.getElementById('pgaSlide');
-  if(!slideEl||document.getElementById('pgaAdminCallBtn'))return;
+  if(!slideEl||document.getElementById('pgaAdminCallBtn')||!adminModalOpen())return;
   var b=callSym('pgaAdminCallBtn','Call '+(window.__pgaThreadName||('UID '+uid)),function(){window.__pgaStartCall(String(uid),window.__pgaThreadName||('UID '+uid))});
   slideEl.appendChild(b)},60)}; /* v0.40 Back ke neeche right fixed, Admin heading ke upar nahi */
  window.__pgaOpenThread.__callWrapped=true}},400);
@@ -15775,7 +15784,9 @@ setInterval(function(){if(window.__pgaOpenThread&&!window.__pgaOpenThread.__call
 
 
 <script id="pga-block-v037">
-/* v0.37 BLOCK system — sirf admin block/unblock karega, client kuch block nahi kar sakta.
+/* v0.44 BLOCK — client PGA Chats me block symbol/menu KABHI nahi, sirf admin
+   modal khula ho tabhi. Client admin ko block nahi kar sakta (server bhi 401).
+   v0.37 BLOCK system — sirf admin block/unblock karega, client kuch block nahi kar sakta.
    Chat header me 🚫 symbol: Block Call Only / Block Chat / Block Account / Unblock.
    Settings me Blocked list + Unblock. Client ko turant English me show hoga. */
 (function(){'use strict';
@@ -15784,7 +15795,7 @@ function tok(){return localStorage.getItem('pga_api_token')||''}
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
 function adminActive(){var m=document.getElementById('adminModal');return !!(atok()&&m&&!m.classList.contains('hidden')&&!document.hidden)}
-function api(p,body){var h={'Content-Type':'application/json'};var t=adminActive()?atok():(tok()||atok());if(t)h.Authorization='Bearer '+t;
+function api(p,body){var h={'Content-Type':'application/json'};var t=atok();if(t)h.Authorization='Bearer '+t; /* block API sirf admin token se */
  return fetch(p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})})}
 var st=document.createElement('style');
@@ -15796,7 +15807,7 @@ document.head.appendChild(st);
 function doBlock(uid,kind,on){api('/api/admin/block',{uid:uid,kind:kind,on:on}).then(function(r){
  toast((on?'🚫 Block ho gaya: ':'✅ Unblock ho gaya: ')+r.name+' · UID '+r.uid);loadBlocked();
  }).catch(function(e){toast('⚠️ '+e.message)})}
-window.__pgaBlockMenu=function(uid,name){
+window.__pgaBlockMenu=function(uid,name){if(!adminActive())return; /* client side block menu kabhi nahi khulega */
  var old=document.getElementById('pgaBlockMenu');if(old)old.remove();
  var d=document.createElement('div');d.id='pgaBlockMenu';
  d.innerHTML='<div class="card"><h2 style="margin:0 0 4px">🚫 Block — '+esc(name)+'</h2>'+
@@ -15816,7 +15827,7 @@ window.__pgaBlockMenu=function(uid,name){
 function blockSym(uid,name){var b=document.createElement('button');b.type='button';b.className='pga-block-sym';
  b.textContent='🚫';b.title='Block / Unblock '+name;b.setAttribute('aria-label','Block '+name);
  b.onclick=function(e){e.stopPropagation();window.__pgaBlockMenu(String(uid),name)};return b}
-setInterval(function(){if(!atok())return;
+setInterval(function(){if(!adminActive()){var bb=document.getElementById('pgaWaBlockBtn');if(bb)bb.remove();var ab=document.getElementById('pgaAdminBlockBtn');if(ab)ab.remove();var bm=document.getElementById('pgaBlockMenu');if(bm)bm.remove();return}
  var wa=document.getElementById('waThread');
  if(wa&&!document.getElementById('pgaWaBlockBtn')){
   var head=wa.querySelector('.pga-chat-head');
@@ -15830,7 +15841,8 @@ var origOpen=window.__pgaOpenThread;
 setInterval(function(){if(window.__pgaOpenThread&&!window.__pgaOpenThread.__blockWrapped){
  var orig=window.__pgaOpenThread;
  window.__pgaOpenThread=function(uid){orig(uid);setTimeout(function(){
-  var head=document.querySelector('#pgaSlide .pga-chat-head')||document.querySelector('.pga-chat-head');
+  if(!adminActive())return; /* client chat me block symbol nahi */
+  var head=document.querySelector('#pgaSlide .pga-chat-head');
   if(!head||document.getElementById('pgaAdminBlockBtn'))return;
   var b=blockSym(uid,window.__pgaThreadName||('UID '+uid));b.id='pgaAdminBlockBtn';
   var cb=document.getElementById('pgaAdminCallBtn');
@@ -15851,7 +15863,7 @@ function loadBlocked(){var box=document.getElementById('pgaBlockedList');if(!box
    '</div>'}).join('');
  }).catch(function(){})}
 window.__pgaLoadBlocked=loadBlocked;
-setInterval(function(){if(!atok())return;
+setInterval(function(){if(!adminActive())return;
  var panel=document.querySelector('[data-panel="settings"]');
  if(panel&&!document.getElementById('pgaBlockedBox')){
   var d=document.createElement('div');d.className='admin-box';d.id='pgaBlockedBox';

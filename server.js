@@ -581,7 +581,8 @@ const server=http.createServer(async(req,res)=>{
    global.__pgaCalls=global.__pgaCalls||new Map();
    global.__pgaAdminPresence=global.__pgaAdminPresence||new Map();
    const calls=global.__pgaCalls, nowMs=Date.now();
-   const adminActiveNow=()=>{for(const ts of global.__pgaAdminPresence.values())if(nowMs-ts<5000)return true;return false};
+   const adminActiveNow=()=>{for(const v of global.__pgaAdminPresence.values()){const ts=typeof v==='number'?v:v.ts;if(nowMs-ts<12000)return true}return false}; /* v0.44 window 12s: dusre phone heartbeat late ho to bhi ring */
+   const presKey=()=>adm?(adm.id+':'+crypto.createHash('sha256').update(String(req.headers.authorization||'')).digest('hex').slice(0,16)):''; /* har phone/session alag presence: ek phone band kare to dusra admin offline nahi hoga */
    for(const[id,c]of calls){if(nowMs-c.at>180000){if(c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
      if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
      else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,'📞 MISSED CALL — '+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
@@ -591,7 +592,7 @@ const server=http.createServer(async(req,res)=>{
    const meKey=adm?('admin:'+adm.id):('uid:'+acc.uid);
    if(p==='/api/call/presence'&&req.method==='POST'){
     if(!adm)return send(res,401,{error:'Admin login required'});
-    if(b.active)global.__pgaAdminPresence.set(adm.id,nowMs);else global.__pgaAdminPresence.delete(adm.id);
+    if(b.active)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs});else global.__pgaAdminPresence.delete(presKey());
     return send(res,200,{ok:true,adminActive:adminActiveNow()});}
    const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromUid:c.fromUid,fromName:c.fromName,toUid:c.toUid,at:c.at,offer:c.offer,answer:c.answer});
    if(p==='/api/call/offer'&&req.method==='POST'){
@@ -613,10 +614,11 @@ const server=http.createServer(async(req,res)=>{
      offer:sdp,answer:'',iceCaller:[],iceCallee:[],at:nowMs});
     return send(res,200,{ok:true,callId:id,toName});}
    if(p==='/api/call/poll'){
+    if(adm)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs}); /* v0.44 admin poll = heartbeat: dusre phone par admin login+page khula hai to incoming pakka show */
     const mine=[],incoming=[];
     for(const c of calls.values()){
      if(c.callerKey===meKey)mine.push({...pubCall(c),ice:c.iceCallee.splice(0)});
-     else if(c.state==='ringing'&&(adm?(!c.fromAdmin&&(nowMs-(global.__pgaAdminPresence.get(adm.id)||0)<5000)):(c.fromAdmin&&c.toUid===acc.uid)))incoming.push(pubCall(c));
+     else if(c.state==='ringing'&&(adm?!c.fromAdmin:(c.fromAdmin&&c.toUid===acc.uid)))incoming.push(pubCall(c)); /* v0.44 presence gate hata: admin poll kar raha hai matlab active hai, ring show karo */
      else if((c.state==='connected'||c.state==='ended')&&c.calleeKey===meKey)mine.push({...pubCall(c),ice:c.iceCaller.splice(0)});
      else if(c.state==='ended'&&c.calleeKey==='admin:any'&&adm)incoming.push(pubCall(c));
      else if(c.state==='ended'&&c.fromAdmin&&acc&&c.toUid===acc.uid)incoming.push(pubCall(c));}
