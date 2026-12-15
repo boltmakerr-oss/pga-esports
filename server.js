@@ -636,6 +636,19 @@ const server=http.createServer(async(req,res)=>{
      playerNotif(acc.id,'⚠️ ADMIN WARNING (1 day): '+text,'admin');
      return send(res,200,{ok:true,warning:{text,at:new Date(at).getTime(),until:new Date(until).getTime()}});
    }
+   if(p==='/api/admin/stats-adjust'&&req.method==='POST'){
+     /* ADMIN AI: kill/XP ghata-badha — database me pakka, 0 se neeche nahi */
+     const acc=b.accountId?db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId):(b.uid?db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(b.uid).replace(/\D/g,'')):null);
+     if(!acc)return send(res,404,{error:'Account not found'});
+     const kd=Math.max(-10000,Math.min(10000,parseInt(b.killsDelta)||0));
+     const xd=Math.max(-100000,Math.min(100000,parseInt(b.xpDelta)||0));
+     if(!kd&&!xd)return send(res,400,{error:'killsDelta ya xpDelta do'});
+     db.prepare('UPDATE accounts SET kills=MAX(0,COALESCE(kills,0)+?),xp=MAX(0,COALESCE(xp,0)+?) WHERE id=?').run(kd,xd,acc.id);
+     const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(acc.id);
+     db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('Admin AI stats adjust: '+acc.name+' (UID '+acc.uid+') kills '+(kd>=0?'+':'')+kd+' xp '+(xd>=0?'+':'')+xd+' -> kills '+(after.kills||0)+' xp '+(after.xp||0),now());
+     playerNotif(acc.id,'📊 Ranking update by admin: 🎯 '+(after.kills||0)+' kills · ⚡ '+(after.xp||0)+' XP · Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'. Leaderboard live hai!','bot');
+     return send(res,200,{ok:true,account:pub(after)});
+   }
    if(p==='/api/admin/proofs'&&req.method==='GET'){
      const rows=db.prepare('SELECT * FROM proofs ORDER BY id DESC LIMIT 60').all();
      return send(res,200,{proofs:rows.map(r=>({id:r.id,uid:r.uid,ign:r.ign,name:r.name,proofType:r.proof_type,proofData:r.proof_data,proofName:r.proof_name,status:r.status,at:r.created?new Date(r.created).getTime():Date.now()}))});

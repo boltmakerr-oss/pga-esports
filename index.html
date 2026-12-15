@@ -2978,10 +2978,13 @@ body{top:0!important}
           <button class="chip" type="button" data-bot-q="full report">📊 Full Report</button>
           <button class="chip" type="button" data-bot-q="support pending">👑 Support Pending</button>
           <button class="chip" type="button" data-bot-q="auto notification status">🔔 Auto Notification</button>
+          <button class="chip" type="button" data-bot-q="kitne registered hain sab naam batao">👥 Registered List</button>
+          <button class="chip" type="button" data-bot-q="top killer kaun hai">🎯 Top Killer</button>
+          <button class="chip" type="button" data-bot-q="aaj kitne register hue">🆕 Aaj Register</button>
         </div>
         <div class="bot-log" id="aiAnswer"></div>
         <div class="bot-inputrow">
-          <div class="field"><input id="aiQuestion" placeholder="Command type karo… e.g. suspend #10001 3 din" autocomplete="off" enterkeyhint="send"></div>
+          <div class="field"><input id="aiQuestion" placeholder="Naam / UID / Gmail / #10001 likh kar kuch bhi pucho… e.g. Deadly ke kitne kill hain" autocomplete="off" enterkeyhint="send"></div>
           <button class="btn btn-gold btn-sm" id="aiAskBtn" type="button">🤖 Bhejo ➤</button>
         </div>
       </div>
@@ -10625,6 +10628,8 @@ function renderBotLog(){
       '• #10001 — hashtag se ban check\n'+
       '• suspend #10001 1 din / 2 din / 3 din\n'+
       '• freeze #10001 · permanent ban #10001 · unban #10001\n'+
+      '• Deadly ke kitne kill hain · UID/Gmail se bhi pucho\n'+
+      '• kitne registered hain sab naam batao · top killer\n'+
       '• kick list — room kick record\n'+
       '• notification sab ko: message\n'+
       '• auto notification on / off\n'+
@@ -10743,7 +10748,12 @@ function botHelpText(){
   "• unban #10001 · warning #10001\n\n"+
   "🚪 KICK\n"+
   "• kick list · kick search naam · kitne kick\n\n"+
-  "👤 ACCOUNT\n"+
+  "👤 ACCOUNT / STATS (Hindi · English · Urdu sab chalega)\n"+
+  "• Deadly ke kitne kill hain · 8777611118 ka XP · Gmail se level\n"+
+  "• kitne registered hain · sab naam batao · aaj kitne register hue\n"+
+  "• top killer · total kills · is bande ka level (pichhle bande par)\n"+
+  "• Deadly ke 5 kill ghata do · kill badha do 10 #10001 · XP ghata 100\n"+
+  "• detail ke baad bolo: freeze kar do / kill ghata do / 1 / 2 / 3\n"+
   "• detail #10001 · PGA Badge do #10001 · PGA Badge hatao #10001\n"+
   "• pfp reset #10001 — PFP change lock hatao\n\n"+
   "🎟️ BOOKING / MATCH\n"+
@@ -10776,12 +10786,114 @@ function extractTarget(raw,verbs){
     .replace(/\s+/g," ").trim();
   return clean;
 }
+
+/* ===== ADMIN AI TRAINING v0.23: naam/UID/Gmail se kill/XP/level/register,
+   Hindi (Roman+Devanagari) / English / Urdu (Roman+script), context follow-up,
+   freeze/kill-ghata offer. Data live users[] se — admin sync poll fresh rakhta hai. */
+var __botLastUid=null,__botOffer=false;
+function botNorm(t){
+  var map={"कितने":"kitne","कितना":"kitna","कितनी":"kitni","रजिस्टर":"registered","रजिस्टर्ड":"registered",
+  "किल":"kill","नाम":"naam","बंदा":"banda","बंदे":"bande","बताओ":"batao","बता":"bata","फ्रीज":"freeze",
+  "घटा":"ghata","घटाओ":"ghata","बढ़ा":"badha","बढ़ाओ":"badha","कम":"kam","लेवल":"level","स्तर":"level",
+  "मैच":"match","जीत":"wins","बैन":"ban","करो":"karo","कर":"kar","दो":"do","है":"hai","हैं":"hain",
+  "इस":"is","उसका":"uska","इसका":"iska","कौन":"kaun","सब":"sab","आज":"aaj","टॉप":"top","वार्निंग":"warning",
+  "کتنے":"kitne","کتنا":"kitna","رجسٹر":"registered","کل":"kill","نام":"naam","بندہ":"banda","بندے":"bande",
+  "بتاؤ":"batao","بتا":"bata","فریز":"freeze","کم":"kam","بڑھا":"badha","لیول":"level","میچ":"match",
+  "بین":"ban","کرو":"karo","کر":"kar","دو":"do","ہے":"hai","ہیں":"hain","اس":"is","اس کا":"iska",
+  "کون":"kaun","سب":"sab","آج":"aaj","ٹاپ":"top",
+  "kitnay":"kitne","kitnaa":"kitna","btado":"batao","btao":"batao","kardo":"kar do","ghatao":"ghata do",
+  "ghatado":"ghata do","badhao":"badha do","barha":"badha","barhao":"badha do","kamkaro":"kam kar do"};
+  return String(t||"").split(/(\s+)/).map(function(w){
+    var clean=w.replace(/[?؟।!.,]+$/,""),tail=w.slice(clean.length);
+    return (map[clean]||map[clean.toLowerCase()]||clean)+tail}).join("");
+}
+function botRankPos(u){
+  var sorted=users.slice().sort(function(a,b){
+    return ((b.kills||0)-(a.kills||0))||((b.xp||0)-(a.xp||0))});
+  for(var i=0;i<sorted.length;i++)if(String(sorted[i].uid)===String(u.uid))return i+1;
+  return 0;
+}
+function botOfferText(u){
+  __botLastUid=String(u.uid);__botOffer=true;
+  return "\n\n🤖 Bolo to main abhi kar du:\n"+
+    "1️⃣ freeze kar do — account band\n"+
+    "2️⃣ kill ghata do — number bolo, jaise: kill ghata do 5\n"+
+    "3️⃣ warning bhej do\n"+
+    "4️⃣ PGA Badge do / hatao\n"+
+    "Bas number ya command type karo, Owner.";
+}
+function botPlayerCard(u){
+  __botLastUid=String(u.uid);
+  var pos=botRankPos(u);
+  return "👤 "+u.ign+" ("+(u.name||"—")+")\n"+
+    "🦅 "+pgaIdText(u)+" · 🆔 UID "+u.uid+(u.gmail?"\n📧 "+u.gmail:"")+
+    (u.verified?"\n🦅 PGA Badge Verified":"")+"\n"+
+    "🎯 Kills: "+(u.kills||0)+" · ⭐ Points: "+((u.kills||0)*2)+
+    " · 🏆 Leaderboard Rank: "+(pos?"#"+pos:"—")+"\n"+
+    "⚡ XP: "+(u.xp||0)+" · 📈 Level: "+levelOf(u.xp)+
+    " · 🎮 Official Matches: "+(u.matches||0)+" · 👑 BOOYAH Wins: "+(u.wins||0)+"\n"+
+    banStatusLine(u)+
+    ((u.warning&&u.warning.until>Date.now())?"\n⚠️ Warning chal rahi hai — "+
+      new Date(u.warning.until).toLocaleString("en-IN")+" tak":"")+
+    "\n🗓️ Register: "+fmtTime(u.createdAt)+
+    (u.lastLoginAt?" · 🕐 Last login: "+fmtTime(u.lastLoginAt):"")+
+    botOfferText(u);
+}
+function botFindTarget(raw,q){
+  var mail=raw.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i);
+  var seq=raw.match(/#\s*\d{5,}/)||raw.match(/pga\s*id\s*#?\s*\d{5,}/i);
+  var uidM=raw.match(/\b\d{6,15}\b/);
+  var direct=mail?mail[0]:(seq?seq[0]:(uidM?uidM[0]:""));
+  if(direct){var r=resolveTargetUser(direct);if(r)return r}
+  var best=null;
+  users.forEach(function(u){
+    [u.ign,u.name].forEach(function(n){
+      n=String(n||"").trim();if(n.length<3)return;
+      if(q.indexOf(n.toLowerCase())>=0&&(!best||n.length>best.len))
+        best={user:u,len:n.length};
+    })});
+  if(best)return best.user;
+  var stripped=q.replace(/\b(kitne|kitna|kitni|kill|kills|xp|level|match|matches|wins|win|booyah|rank|ranking|points|detail|status|check|info|profile|batao|bata|hai|hain|ka|ke|ki|ne|karo|kar|do|ghata|badha|kam|freeze|unban|ban|warning|badge|registered|register|account|banda|bande|player|uska|iska|is|us|ye|wala|wali|please|bhai|owner|how|many|much|what|is|the|of|show|tell|me|give|reduce|decrease|increase|add|remove)\b/g," ")
+    .replace(/[?؟।!.,:]/g," ").replace(/\s+/g," ").trim();
+  if(stripped&&stripped.length>=3){
+    var r2=resolveTargetUser(stripped);if(r2)return r2;
+  }
+  if(__botLastUid){
+    var bare=stripped.replace(/\d+/g," ").replace(/\s+/g," ").trim();
+    if(/\b(is bande|iska|uska|ye wala|usko|isko|him|her|this player|same)\b/.test(q)||bare.length<3){
+      var last=userByUid(__botLastUid);if(last)return last;
+    }
+  }
+  return null;
+}
+function botStatsAdjust(u,killsDelta,xpDelta){
+  u.kills=Math.max(0,(u.kills||0)+killsDelta);
+  u.xp=Math.max(0,(u.xp||0)+xpDelta);
+  saveUsersAll();
+  try{
+    var at=localStorage.getItem("pga_admin_token")||"";
+    if(at)fetch("/api/admin/stats-adjust",{method:"POST",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+at},
+      body:JSON.stringify({uid:String(u.uid),killsDelta:killsDelta,xpDelta:xpDelta})})
+      .then(function(r){if(!r.ok)throw new Error("server "+r.status);
+        if(window.__pgaAdminSync)__pgaAdminSync()})
+      .catch(function(e){try{toast("⚠️ Kill/XP server par save nahi hua: "+e.message)}catch(_){}});
+  }catch(_){}
+  if(window.renderAdminPlayers)renderAdminPlayers();
+  if(window.renderRankings)renderRankings();
+}
 function botAnswer(rawInput){
-  var raw=String(rawInput||"").trim();
+  var raw=botNorm(String(rawInput||"").trim());
   var q=raw.toLowerCase();
   if(!raw)return "🤖 Command type karo, Owner.\nExample: ban list · #10001 · suspend #10001 2 din · help";
   if(/^(help|commands|command|menu|madad|kya kya kar sakte)/.test(q))
     return botHelpText();
+  if(/^(hi|hello|hey|namaste|salam|assalam|kaun ho|tum kaun)/.test(q))
+    return "🤖 Assalamualaikum Owner! Main PGA ADMIN AI hu — panel ki har cheez live bata sakta hu.\n"+
+      "👥 Registered: "+users.length+" · 🚫 Banned: "+bannedUsers().length+
+      " · 🏆 Matches: "+matches.length+"\n"+
+      "Naam / UID / Gmail / #10001 likh kar pucho, jaise: Deadly ke kitne kill hain\n"+
+      "Saare command: help";
   /* ---- AUTO NOTIFICATION ---- */
   if(/auto\s*(notification|notif)/.test(q)){
     var st=autoNotifState();
@@ -10842,6 +10954,99 @@ function botAnswer(rawInput){
     sendBotNotification(allUids,"📣 PGA ESPORTS Notification",msg);
     return "✅ Done — notification SAB registered ID par bhej diya.\n🔢 Total: "+
       allUids.length+" ID\n💬 Message: "+msg+"\n🕐 "+nowText();
+  }
+
+  /* ---- CONTEXT FOLLOW-UP: detail ke baad 1/2/3/4 ya haan ---- */
+  if(__botOffer&&__botLastUid&&/^[1-4]$/.test(q.trim())){
+    var ctxU=userByUid(__botLastUid);
+    if(ctxU){
+      if(q.trim()==="1"){__botOffer=false;
+        applyAccountBan(ctxU,{type:"freeze",source:"admin-bot",
+          reason:"Admin ne account freeze kiya hai. Unban ke liye login page Admin Support se baat karo."});
+        return "✅ Done — FREEZE kar diya.\n"+userLine(ctxU)+
+          "\n🧊 Unban command: unban "+pgaIdText(ctxU).replace("PGAID ","")+"\n🕐 "+nowText();}
+      if(q.trim()==="2")return "🎯 "+ctxU.ign+" ke abhi "+(ctxU.kills||0)+
+        " kills hain. Kitne ghataun? Number ke saath likho, jaise: kill ghata do 5";
+      if(q.trim()==="3"){__botOffer=false;
+        return botAnswer("warning "+pgaIdText(ctxU).replace("PGAID ",""));}
+      if(q.trim()==="4"){__botOffer=false;
+        return botAnswer("pga badge "+(ctxU.verified?"hatao ":"do ")+
+          pgaIdText(ctxU).replace("PGAID ",""));}
+    }
+  }
+  /* ---- KILL / XP GHATA-BADHA (naam/UID/Gmail/context) ---- */
+  if(/(kill|kills|xp)/.test(q)&&/(ghata|kam|reduce|decrease|minus|badha|increase|add|plus|set)/.test(q)&&
+     !/(kitne|kitna|how many|how much)/.test(q)){
+    var adjU=botFindTarget(raw,q);
+    if(!adjU||adjU.ambiguous)return targetErrorText(raw,adjU);
+    var numM=q.replace(/#\s*\d{5,}/g,"").replace(/\b\d{6,15}\b/g,"")
+      .match(/(\d+)\s*(kill|kills|xp)?/);
+    var amt=numM?Math.max(1,Math.min(100000,parseInt(numM[1],10)||1)):1;
+    var isXp=/\bxp\b/.test(q)&&!/kill/.test(q);
+    var down=/(ghata|kam|reduce|decrease|minus)/.test(q);
+    var isSet=/\bset\b/.test(q);
+    var kd=0,xd=0;
+    if(isSet){if(isXp)xd=amt-(adjU.xp||0);else kd=amt-(adjU.kills||0)}
+    else if(isXp)xd=down?-amt:amt;else kd=down?-amt:amt;
+    botStatsAdjust(adjU,kd,xd);
+    __botLastUid=String(adjU.uid);
+    return "✅ Done — "+(isXp?"XP":"KILLS")+" "+(isSet?"SET kar diya":down?"GHATA diya":"BADHA diya")+".\n"+
+      userLine(adjU)+"\n🎯 Kills ab: "+(adjU.kills||0)+" · ⭐ Points: "+((adjU.kills||0)*2)+
+      " · ⚡ XP: "+(adjU.xp||0)+" · 📈 Level: "+levelOf(adjU.xp)+
+      " · 🏆 Rank #"+botRankPos(adjU)+"\n🕐 "+nowText()+
+      "\nGalti hui to bolo: "+(isXp?"XP":"kill")+" "+(down?"badha":"ghata")+" do "+amt;
+  }
+  /* ---- PLAYER STATS SAWAL: naam/UID/Gmail se kill/XP/level ---- */
+  if(/(kill|kills|xp|level|points|booyah|wins|rank)/.test(q)&&
+     /(kitne|kitna|kitni|how|batao|bata|show|detail|status|check|hai|hain|\?)/.test(q)&&
+     !/(top|ranking list|leaderboard)/.test(q)){
+    var stU=botFindTarget(raw,q);
+    if(stU&&!stU.ambiguous)return botPlayerCard(stU);
+    if(stU&&stU.ambiguous)return targetErrorText(raw,stU);
+    if(!/(sab|total|registered|register)/.test(q))
+      return "🤖 Kaun se bande ka bataun, Owner? Naam, UID, Gmail ya PGAID likho:\n"+
+        "• Deadly ke kitne kill hain\n• 8777611118 ka XP kitna hai\n"+
+        "• kisi@gmail.com ka level batao\n• #10001 detail";
+  }
+  /* ---- REGISTERED LIST / AAJ / TOP KILLER / TOTAL ---- */
+  if(/(top killer|sabse zyada kill|most kills)/.test(q)){
+    var tk=users.slice().sort(function(a,b){
+      return ((b.kills||0)-(a.kills||0))||((b.xp||0)-(a.xp||0))}).slice(0,10);
+    if(!tk.length)return "🎯 Abhi koi registered player nahi hai.";
+    __botLastUid=String(tk[0].uid);
+    return "🎯 TOP KILLERS (official matches)\n"+tk.map(function(u,i){
+      return (i+1)+". "+u.ign+" · "+pgaIdText(u)+" · 🎯 "+(u.kills||0)+
+        " kills · ⚡ "+(u.xp||0)+" XP · Level "+levelOf(u.xp)}).join("\n")+
+      "\n\nKisi ka naam likho, poori detail + freeze/kill-ghata offer dunga.";
+  }
+  if(/(total kills|total xp|sabke kill|kul kill)/.test(q)){
+    return "📊 TOTAL STATS\n👥 Registered: "+users.length+
+      "\n🎯 Kul kills: "+users.reduce(function(a,u){return a+(u.kills||0)},0)+
+      "\n⚡ Kul XP: "+users.reduce(function(a,u){return a+(u.xp||0)},0)+
+      "\n🎮 Kul official matches: "+users.reduce(function(a,u){return a+(u.matches||0)},0)+
+      "\n👑 Kul BOOYAH wins: "+users.reduce(function(a,u){return a+(u.wins||0)},0);
+  }
+  if(/(aaj|today).*(register|registered|account|id bane|signup)|register.*(aaj|today)/.test(q)){
+    var dayStart=new Date();dayStart.setHours(0,0,0,0);
+    var todayU=users.filter(function(u){return (u.createdAt||0)>=dayStart.getTime()});
+    return "🆕 AAJ REGISTER: "+todayU.length+" account\n"+
+      (todayU.length?todayU.slice(0,20).map(function(u,i){
+        return (i+1)+". "+u.ign+" · "+pgaIdText(u)+" · UID "+u.uid}).join("\n")
+        :"Aaj abhi koi naya account nahi bana.")+
+      "\n👥 Kul registered: "+users.length;
+  }
+  if(/(sab naam|saare naam|registered list|register list|account list|players list|sab registered|kaun kaun registered)/.test(q)){
+    var sortedU=users.slice().sort(function(a,b){
+      return (b.createdAt||0)-(a.createdAt||0)});
+    return "👥 REGISTERED PLAYERS: "+users.length+" account\n"+
+      "🚫 Banned: "+bannedUsers().length+" · ✅ Active: "+
+      (users.length-bannedUsers().length)+"\n\n"+
+      sortedU.slice(0,30).map(function(u,i){
+        return (i+1)+". "+u.ign+" · "+pgaIdText(u)+" · UID "+u.uid+
+          " · 🎯 "+(u.kills||0)+" kills · Level "+levelOf(u.xp)+
+          (banInfo(u)?" · 🚫 BAN":"")}).join("\n")+
+      (users.length>30?"\n… aur "+(users.length-30)+" account (naam likh kar detail pucho)":"")+
+      "\n\nKisi ek ka naam/UID/Gmail likho — kill, XP, level sab bataunga.";
   }
   /* ---- KICK LIST ---- */
   if(/kick/.test(q)&&/(list|search|kitne|count|kaun|record)/.test(q)){
@@ -10976,7 +11181,15 @@ function botAnswer(rawInput){
   var reason=reasonMatch?reasonMatch[1].trim():"";
   function actionTarget(verbs){
     var rawTarget=extractTarget(raw,verbs);
-    var res=resolveTargetUser(rawTarget);
+    var res=botFindTarget(raw,q)||resolveTargetUser(rawTarget);
+    if((!res||res.ambiguous)&&__botLastUid&&
+       !/[a-z0-9._%+-]+@|#\s*\d|\b\d{6,15}\b/.test(raw)){
+      var lastU=userByUid(__botLastUid);
+      var stripped2=q.replace(/\b(freeze|unban|unfreeze|ban|permanent|suspend|warning|warn|kar|karo|do|de|hatao|bhejo|account|banda|please|bhai|din|day|days|pga|badge|pfp|reset|lock|change)\b/g," ")
+        .replace(/\d+/g," ").replace(/\s+/g," ").trim();
+      if(lastU&&stripped2.length<3)res=lastU;
+    }
+    if(res&&!res.ambiguous)__botLastUid=String(res.uid);
     return {raw:rawTarget,res:res,
       user:(res&&!res.ambiguous)?res:null};
   }
@@ -11106,7 +11319,9 @@ function botAnswer(rawInput){
       ((u.warning&&u.warning.until>Date.now())
         ?"\n⚠️ Warning chal rahi hai — "+
           new Date(u.warning.until).toLocaleString("en-IN")+" tak":"")+
-      "\n🏆 Level "+levelOf(u.xp)+" · "+(u.xp||0)+" XP · "+(u.matches||0)+" matches"+
+      "\n🎯 Kills "+(u.kills||0)+" · ⭐ Points "+((u.kills||0)*2)+
+      " · 🏆 Rank #"+botRankPos(u)+
+      "\n🏆 Level "+levelOf(u.xp)+" · "+(u.xp||0)+" XP · "+(u.matches||0)+" matches · 👑 Wins "+(u.wins||0)+
       "\n🖼️ PFP: "+(u.pfp?"laga hai ✅":"nahi laga")+
       (pfpLockLeft(u)>0?" · agla change "+
         new Date(u.lastPfpEdit+7*86400000).toLocaleDateString("en-IN"):"")+
@@ -11114,16 +11329,13 @@ function botAnswer(rawInput){
       "\n🚪 Captain kick record: "+kicks.length+
       "\n🗓️ Signup: "+fmtTime(u.createdAt)+
       (u.lastLoginAt?"\n🕐 Last login: "+fmtTime(u.lastLoginAt):"")+
-      "\n\nCommand: suspend "+pgaIdText(u).replace("PGAID ","")+
-      " 2 din · freeze "+pgaIdText(u).replace("PGAID ","")+
-      " · unban "+pgaIdText(u).replace("PGAID ","");
+      botOfferText(u)+
+      "\nYa command: suspend "+pgaIdText(u).replace("PGAID ","")+
+      " 2 din · unban "+pgaIdText(u).replace("PGAID ","");
   }
   /* naam se dhundo */
   var byName=resolveTargetUser(raw);
-  if(byName&&!byName.ambiguous)
-    return "👤 "+byName.ign+" mila — "+pgaIdText(byName)+" · UID "+byName.uid+
-      "\n"+banStatusLine(byName)+
-      "\nPoori detail ke liye likho: "+pgaIdText(byName).replace("PGAID ","");
+  if(byName&&!byName.ambiguous)return botPlayerCard(byName);
   if(byName&&byName.ambiguous)return targetErrorText(raw,byName);
   return "🤖 Ye command samajh nahi aaya, Owner. Professional command aise do:\n"+
     "• ban list · kitne ban hain · ban search naam\n"+
@@ -11155,7 +11367,7 @@ function runBotCommand(raw){
     try{answer=botAnswer(raw)}
     catch(err){answer="⚠️ Command me glitch aaya — dobara try karo. ("+err.message+")"}
     botPush("bot",answer);
-  },650);
+  },150);
 }
 window.runBotCommand=runBotCommand;
 document.addEventListener("click",function(e){
@@ -11169,14 +11381,14 @@ document.addEventListener("click",function(e){
   if(e.target.id==="aiAskBtn"){
     e.stopPropagation();e.preventDefault();
     var input=$("#aiQuestion"),val=input?input.value:"";
-    if(input)input.value="";
+    if(input){input.value="";input.focus()}
     runBotCommand(val);
   }
 },true);
 document.addEventListener("keydown",function(e){
   if(e.target&&e.target.id==="aiQuestion"&&e.key==="Enter"&&adminUnlocked){
     e.preventDefault();e.stopPropagation();
-    var val=e.target.value;e.target.value="";
+    var val=e.target.value;e.target.value="";e.target.focus();
     runBotCommand(val);
   }
 },true);
