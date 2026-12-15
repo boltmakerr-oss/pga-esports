@@ -392,11 +392,15 @@ const server=http.createServer(async(req,res)=>{
    if(dupUid)return send(res,409,{error:dupUid.status!=='active'?banMessage(dupUid):'This UID is already registered. One UID can have only one account. Please log in instead.',banned:dupUid.status!=='active',account:dupUid.status!=='active'?pub(dupUid):undefined});
    const dupGmail=expireBan(db.prepare('SELECT * FROM accounts WHERE gmail=?').get(gmail));
    if(dupGmail)return send(res,409,{error:dupGmail.status!=='active'?banMessage(dupGmail):'This Gmail is already registered. One Gmail can have only one account. Please log in instead.',banned:dupGmail.status!=='active',account:dupGmail.status!=='active'?pub(dupGmail):undefined});
-   const recovery='PGA-'+crypto.randomBytes(4).toString('hex').toUpperCase();
+   /* SIGNUP FAST v0.55: 1 lakh (100,000) account limit database me;
+      recovery code band ho chuka tha phir bhi uska dusra scrypt hash signup
+      ko dugna slow karta tha — ab sirf password ka EK hash, ek tap me create. */
+   if(db.prepare('SELECT COUNT(*) c FROM accounts').get().c>=100000)
+     return send(res,403,{error:'PGA ESPORTS has reached its 100,000 account limit. New signups are closed right now — please log in with your existing account.'});
    let r;
-   try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id) VALUES(?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',await hashAsync(password),await hashAsync(recovery),now(),deviceId||null);db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
+   try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id) VALUES(?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',await hashAsync(password),'',now(),deviceId||null);db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
    catch(e){if(/UNIQUE/i.test(e.message))return send(res,409,{error:'This UID or Gmail is already registered. One UID and one Gmail can have only one account. Please log in instead.'});throw e}
-   const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('New player registered: '+name+' (UID '+uid+')',now());
+   const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM notifications WHERE text=?)').run('New player registered: '+name+' (UID '+uid+')',now(),'New player registered: '+name+' (UID '+uid+')');
    return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid))}); /* recovery code hata — Gmail OTP */
   }
   if(p==='/api/login'&&req.method==='POST'){
@@ -961,7 +965,7 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/clips'&&req.method==='GET')return send(res,200,{clips:db.prepare('SELECT * FROM clips ORDER BY id DESC').all()});
    if(p==='/api/admin/clips'&&req.method==='POST'){if(!['edit','drop'].includes(b.folder)||!b.title)return send(res,400,{error:'Choose folder and title'});db.prepare('INSERT INTO clips(folder,title,url,note,created) VALUES(?,?,?,?,?)').run(b.folder,b.title,b.url||'',b.note||'',now());return send(res,200,{ok:true})}
    if(p==='/api/admin/clips/delete'&&req.method==='POST'){db.prepare('DELETE FROM clips WHERE id=?').run(b.id);return send(res,200,{ok:true})}
-   if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id').all(since)})}
+   if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id DESC LIMIT 50').all(since).reverse()})}
 
    if(p==='/api/admin/broadcast'&&req.method==='POST'){const text=String(b.text||b.message||'').trim().slice(0,500);if(!text)return send(res,400,{error:'Write a notification first'});
      const kind=b.kind==='bot'?'bot':'broadcast';

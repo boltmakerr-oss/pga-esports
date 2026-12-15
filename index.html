@@ -12825,34 +12825,53 @@ window.__pgaAdminSync=function(){
 var __lastNotif=parseInt(localStorage.getItem("pga_last_notif")||"0",10)||0;
 window.__pgaNotifSync=function(){
   if(!atok())return;
+  /* NOTIF EK BAAR v0.55: poll har 900ms chalta hai; slow net par pehli
+     request khatam hone se pehle dusri-teesri nikal jati thi aur wahi
+     "New player registered" 50 baar toast ho jata tha. Ab ek time par
+     EK request + id dedupe — har notification sirf ek baar. */
+  if(window.__pgaNotifBusy)return;
+  window.__pgaNotifBusy=true;
   api("/api/admin/notifications?since="+__lastNotif,"GET",null,true).then(function(r){
-    (r.notifications||[]).forEach(function(n){
+    var fresh=(r.notifications||[]).filter(function(n){return n.id>__lastNotif});
+    fresh.forEach(function(n){
       __lastNotif=Math.max(__lastNotif,n.id);
+      localStorage.setItem("pga_last_notif",String(__lastNotif));
       if(typeof pushAdminNotif==="function")pushAdminNotif(n.text,n.slot||"",n.team||"");
       toast("🔔 "+n.text);
     });
-    localStorage.setItem("pga_last_notif",String(__lastNotif));
-    if((r.notifications||[]).length){window.__pgaAdminSync();
+    if(fresh.length){window.__pgaAdminSync();
       try{renderAdminNotifs()}catch(e){}}
-  }).catch(function(){});
+  }).catch(function(){}).then(function(){window.__pgaNotifBusy=false});
 };
 function cap(id,fn){
   document.addEventListener("submit",function(e){
     if(!e.target||e.target.id!==id)return;
     e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();fn(e);
   },true)}
+var __suBusy=false;
 cap("signupForm",function(){
+  /* SIGNUP EK TAP v0.55: ek baar Create dabao = account banta hai.
+     Request chalte time dobara tap ignore + button par Creating… —
+     50 baar tap karne ki zaroorat nahi, duplicate request bhi nahi. */
+  if(__suBusy)return;
   var err=$("#suErr");err.textContent="";
   var uid=$("#suUid").value.replace(/\D/g,""),gmail=$("#suGmail").value.trim().toLowerCase();
   if(!$("#suName").value.trim()||!$("#suIgn").value.trim()){err.textContent="⚠️ Name and IGN are required.";return}
   if(!/^\d{4,20}$/.test(uid)){err.textContent="⚠️ Enter a valid numeric Free Fire UID.";return}
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(gmail)){err.textContent="⚠️ Enter a valid Gmail address.";return}
   if(!$("#suPass").value){err.textContent="⚠️ Enter a password.";return}
+  __suBusy=true;
+  var __suBtn=document.querySelector('#signupForm button[type="submit"]');
+  if(__suBtn){__suBtn.disabled=true;__suBtn.textContent="⏳ Creating account…"}
+  function __suDone(){__suBusy=false;
+    if(__suBtn){__suBtn.disabled=false;__suBtn.textContent="🦅 Create Account"}}
   api("/api/signup","POST",{name:$("#suIgn").value.trim(),realName:$("#suName").value.trim(),
     uid:uid,gmail:gmail,password:$("#suPass").value}).then(function(r){
+    __suDone();
     localStorage.setItem("pga_api_token",r.token);window.__pgaKickedDone=false;var _km=document.getElementById("pgaKickedMsg");if(_km)_km.remove();var u=setMe(r.account);
     toast("🦅 Welcome to PGA Esports, "+u.ign+"!");enterApp();window.__pgaSync();
   }).catch(function(e){
+    __suDone();
     err.textContent="🚫 "+e.message;
     if(e.data&&e.data.banned&&e.data.account){
       var bu=mapUser(e.data.account);
