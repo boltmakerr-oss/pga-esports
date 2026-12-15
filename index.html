@@ -15559,7 +15559,7 @@ document.addEventListener('click',function(e){if(!e.target.closest)return;
 
 <script id="pga-uid-call">
 /* ===== UID VOICE CALL v0.34 — bina number, free WebRTC =====
-   Player: PGA Chats row me 📞 Call Admin. Admin: chat thread me 📞 Callback.
+   Call alag box NAHI — chat andar upar sirf gol 📞 symbol, dono side same.
    Incoming call par ringing overlay + Receive/Reject. Missed = ticket/notification. */
 (function(){'use strict';
 function tok(){return localStorage.getItem('pga_api_token')||''}
@@ -15571,7 +15571,7 @@ function api(p,body){var h={'Content-Type':'application/json'};var t=atok()||tok
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
 var pc=null,localStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={};
 var st=document.createElement('style');
-st.textContent='#pgaCallBtn{width:100%;min-height:48px;margin-top:8px;background:linear-gradient(90deg,#052e16,#14532d);color:#4ade80;border:2px solid #22c55e;border-radius:14px;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 0 18px rgba(34,197,94,.45)}'+
+st.textContent='.pga-call-sym{float:right;width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,#22c55e,#15803d);color:#fff;border:2px solid #4ade80;font-size:26px;line-height:1;cursor:pointer;box-shadow:0 0 20px rgba(34,197,94,.65);display:inline-flex;align-items:center;justify-content:center;margin:2px 4px 6px 10px;flex:none}'+
 '#pgaCallWrap{position:fixed;inset:0;z-index:100005;background:radial-gradient(circle at 50% 30%,#14532d,#020617 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px}'+
 '#pgaCallWrap .ava{width:120px;height:120px;border-radius:50%;border:4px solid #22c55e;box-shadow:0 0 44px rgba(34,197,94,.8);object-fit:cover;animation:pgaCallPulse 1.2s infinite}'+
 '@keyframes pgaCallPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}'+
@@ -15662,25 +15662,39 @@ function poll(){if(document.hidden&&!callId)return;if(!tok()&&!atok())return;
    (c.ice||[]).forEach(function(cand){if(pc)pc.addIceCandidate(cand).catch(function(){})})});
  }).catch(function(){})}
 setInterval(poll,1200);poll();
-/* Player: PGA Chats row me Call Admin button */
-setInterval(function(){var row=document.getElementById('pgaChatsRow');
- if(!row||document.getElementById('pgaCallBtn')||atok()||!tok())return;
- var b=document.createElement('button');b.id='pgaCallBtn';b.type='button';
- b.textContent='📞 Call Admin — UID se, number nahi lagega';
- b.onclick=function(){window.__pgaStartCall('','👑 Admin')};
- row.appendChild(b)},800);
-/* Admin: thread khulte hi header me 📞 Callback button */
+/* Call symbol SIRF chat ke andar upar — alag box NAHI (Abdullah order).
+   Client: PGA Chats khulte hi Back ke right side gol 📞 symbol.
+   Admin: Deadly/koi bhi ID chat khole to header me wahi gol 📞 symbol. */
+function callSym(id,title,fn){var b=document.createElement('button');b.id=id;b.type='button';b.className='pga-call-sym';
+ b.textContent='📞';b.title=title;b.setAttribute('aria-label',title);
+ b.onclick=function(e){e.stopPropagation();fn()};return b}
+setInterval(function(){
+ /* CLIENT chat andar upar */
+ var my=document.getElementById('pgaMyChats');
+ if(my&&!document.getElementById('pgaCallBtn')&&tok()&&!atok()){
+  var back=document.getElementById('pgaMyChatsBack');
+  var b=callSym('pgaCallBtn','Call Admin',function(){window.__pgaStartCall('','👑 Admin')});
+  if(back&&back.parentNode)back.parentNode.insertBefore(b,back.nextSibling);else my.insertBefore(b,my.firstChild);
+ }
+ /* ADMIN support WhatsApp chat andar upar */
+ var wa=document.getElementById('waThread');
+ if(wa&&atok()&&!document.getElementById('pgaWaCallBtn')){
+  var head=wa.querySelector('.pga-chat-head');
+  if(head){var m=(head.textContent||'').match(/UID\s*(\d+)/);var nm=(head.querySelector('b')||{}).textContent||'Player';
+   if(m){var wb=callSym('pgaWaCallBtn','Call '+nm,(function(uid,name){return function(){window.__pgaStartCall(uid,name)}})(m[1],nm));
+    var x=head.querySelector('[data-wa-del]');if(x)head.insertBefore(wb,x);else head.appendChild(wb);}}
+ }
+},400);
+/* Admin PGA Chats thread: header me sirf gol 📞 symbol */
 var origOpen=window.__pgaOpenThread;
 setInterval(function(){if(window.__pgaOpenThread&&!window.__pgaOpenThread.__callWrapped){
  var orig=window.__pgaOpenThread;
  window.__pgaOpenThread=function(uid){orig(uid);setTimeout(function(){
-  var head=document.querySelector('.pga-chat-head');if(!head||document.getElementById('pgaAdminCallBtn'))return;
-  var b=document.createElement('button');b.id='pgaAdminCallBtn';b.type='button';
-  b.textContent='📞 Call / Callback';
-  b.style.cssText='float:right;background:linear-gradient(90deg,#052e16,#14532d);color:#4ade80;border:2px solid #22c55e;border-radius:10px;padding:8px 14px;font-weight:900;cursor:pointer;margin-right:8px';
-  b.onclick=function(){window.__pgaStartCall(String(uid),window.__pgaThreadName||('UID '+uid))};
-  head.appendChild(b)},60)};
- window.__pgaOpenThread.__callWrapped=true}},800);
+  var head=document.querySelector('#pgaSlide .pga-chat-head')||document.querySelector('.pga-chat-head');
+  if(!head||document.getElementById('pgaAdminCallBtn'))return;
+  var b=callSym('pgaAdminCallBtn','Call '+(window.__pgaThreadName||('UID '+uid)),function(){window.__pgaStartCall(String(uid),window.__pgaThreadName||('UID '+uid))});
+  head.insertBefore(b,head.firstChild)},60)};
+ window.__pgaOpenThread.__callWrapped=true}},400);
 })();
 </script>
 
