@@ -15402,5 +15402,68 @@ window.addEventListener('blur',function(){blackout(900)});
 window.addEventListener('focus',function(){setTimeout(function(){document.body.classList.remove('pga-blackout')},300)});
 })();
 </script>
+
+<style id="admin-stats-tap-v31">
+.ah-stat{position:relative;cursor:pointer}
+.ah-stat:active{transform:scale(.97)}
+.ah-dot{position:absolute;top:6px;right:6px;min-width:20px;height:20px;border-radius:50%;background:#ff2d55;color:#fff;font-size:11px;font-weight:900;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 0 10px rgba(255,45,85,.9);z-index:2}
+.ah-dot.on{display:flex}
+#ahMarkAll{display:block;margin:0 0 8px auto;background:none;border:0;color:var(--muted);font-size:11px;font-weight:800;cursor:pointer;opacity:.85}
+</style>
+<script id="admin-stats-tap-v31-js">
+(function(){'use strict';
+var GO={ahAccounts:'accounts',ahMatches:'matches',ahBookings:'bookings',ahSupport:'ai'};
+function seen(){try{return JSON.parse(localStorage.getItem('pga_stat_seen')||'{}')}catch(e){return{}}}
+function setSeen(o){try{localStorage.setItem('pga_stat_seen',JSON.stringify(o))}catch(e){}}
+function num(id){var e=document.getElementById(id);return e?parseInt(e.textContent,10)||0:0}
+function supportIds(){return (window.__serverTickets||[]).filter(function(t){return !t.adminReply}).map(function(t){return String(t.id)})}
+function paint(){
+ Object.keys(GO).forEach(function(id){
+  var b=document.getElementById(id);if(!b)return;var box=b.closest('.ah-stat');if(!box)return;
+  box.dataset.go=GO[id];box.title='Tap karo — seedha khulega';
+  var d=box.querySelector('.ah-dot');if(!d){d=document.createElement('span');d.className='ah-dot';box.appendChild(d)}
+  var sn=seen(),n=0;
+  if(id==='ahSupport'){var ids=supportIds(),old=sn.supportIds||[];n=ids.filter(function(x){return old.indexOf(x)<0}).length}
+  else n=Math.max(0,num(id)-(sn[id]||0));
+  d.textContent=n>9?'9+':n;d.classList.toggle('on',n>0);
+ });
+ var hero=document.getElementById('adminHero');
+ if(hero&&!document.getElementById('ahMarkAll')){
+  var btn=document.createElement('button');btn.id='ahMarkAll';btn.type='button';
+  btn.textContent='✓ Mark all read — sab zero karo';
+  var stats=hero.querySelector('.ah-stats');if(stats)hero.insertBefore(btn,stats);
+ }
+}
+function mark(id){
+ var sn=seen();
+ if(id==='ahSupport')sn.supportIds=supportIds();else if(id)sn[id]=num(id);
+ setSeen(sn);paint();
+}
+function markAll(){
+ var sn={supportIds:supportIds()};
+ ['ahAccounts','ahMatches','ahBookings'].forEach(function(id){sn[id]=num(id)});
+ setSeen(sn);
+ try{if(typeof adminNotifs!=='undefined'){adminNotifs.forEach(function(n){n.seen=true});save('pga_admin_notifs',adminNotifs)}}catch(e){}
+ if(window.updateAdminBadges)try{updateAdminBadges()}catch(e){}
+ paint();if(window.toast)toast('✅ Sab mark read — zero ho gaya');
+}
+document.addEventListener('click',function(e){
+ if(e.target.closest&&e.target.closest('#ahMarkAll')){markAll();return}
+ var box=e.target.closest?e.target.closest('.ah-stat[data-go]'):null;
+ if(!box)return;
+ var b=box.querySelector('b');if(b)mark(b.id);
+ if(window.showAdminPanel)showAdminPanel(box.dataset.go);
+ /* support chat seedha dikhe */
+ if(box.dataset.go==='ai'){try{if(window.renderSupportBoard)renderSupportBoard()}catch(_){}}
+});
+/* reply/back par support dot hat jaye */
+var origShow=window.showAdminPanel;
+if(typeof origShow==='function'&&!origShow.__v31){
+ var w=function(name){if(!name)mark('ahSupport');return origShow.apply(this,arguments)};
+ w.__v31=true;window.showAdminPanel=w;
+}
+setInterval(paint,700);paint();
+})();
+</script>
 </body>
 </html>
