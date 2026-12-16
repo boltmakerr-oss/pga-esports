@@ -2171,6 +2171,14 @@ body{top:0!important}
 .auth-bg .hud.bl{bottom:18px!important;left:18px!important}
 .auth-bg .hud.br{bottom:18px!important;right:18px!important}}
 </style>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0a0a1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PGA ESPORTS">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 </head>
 <body>
 <!-- SPLASH : 5 second animation + deep male voice -->
@@ -16973,6 +16981,36 @@ setInterval(function(){
    if(!media.length){msg('⚠️ Photo/video link do ya file choose karo.');return}
    pushAd(media)}};
 },1500);
+})();
+</script>
+<script id="pga-pwa">
+/* PGA ESPORTS app: service worker + Install App button (sirf client, admin
+   panel khula ho to button hide). Pehle se app me khula ho to button nahi. */
+(function(){'use strict';
+if('serviceWorker' in navigator){window.addEventListener('load',function(){
+ navigator.serviceWorker.register('/sw.js').catch(function(){});});}
+var deferred=null;
+var standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
+if(standalone)return;
+var btn=document.createElement('button');
+btn.id='pgaInstallBtn';btn.type='button';
+btn.textContent='📲 Install App';
+btn.style.cssText='position:fixed;left:14px;bottom:86px;z-index:9990;display:none;'+
+ 'background:linear-gradient(135deg,#ffb300,#ff7a00);color:#1a1200;font-weight:900;'+
+ 'border:none;border-radius:999px;padding:10px 16px;font-size:14px;'+
+ 'box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer';
+function adminOpen(){var m=document.getElementById('adminModal');
+ return m&&!m.classList.contains('hidden')}
+function paint(){btn.style.display=(deferred&&!adminOpen())?'block':'none'}
+window.addEventListener('beforeinstallprompt',function(e){
+ e.preventDefault();deferred=e;paint();});
+window.addEventListener('appinstalled',function(){deferred=null;paint()});
+btn.onclick=function(){if(!deferred)return;deferred.prompt();
+ deferred.userChoice.then(function(){deferred=null;paint()})};
+setInterval(paint,1500);
+function add(){if(document.body&&!document.getElementById('pgaInstallBtn'))
+ document.body.appendChild(btn)}
+if(document.body)add();else document.addEventListener('DOMContentLoaded',add);
 })();
 </script>
 </body>

@@ -29,3 +29,13 @@ for (const name of ['eagle.jpg', 'arena.webp', 'bermuda.mp3', 'welcome.mp3']) {
 const b64 = readFileSync(join(cloudflareDir, 'scripts', 'welcome-voice.mp3.b64'), 'utf8');
 writeFileSync(join(publicDir, 'welcome-voice.mp3'), Buffer.from(b64.replace(/\s+/g, ''), 'base64'));
 console.log('decoded welcome-voice.mp3');
+
+// PWA icons (binary GitHub push nahi hote, base64 text se decode)
+for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) {
+  const p = join(cloudflareDir, 'scripts', name + '.b64');
+  if (existsSync(p)) {
+    writeFileSync(join(publicDir, name),
+      Buffer.from(readFileSync(p, 'utf8').replace(/\s+/g, ''), 'base64'));
+    console.log('decoded', name);
+  }
+}
