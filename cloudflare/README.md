@@ -14,9 +14,13 @@ Card/billing kabhi nahi. Render purana wala backup hai, use chhuna nahi.
 - Worker CORS sirf `https://pgaesports.web.app` aur
   `https://pgaesports.firebaseapp.com` origin ko allow karta hai
   (OPTIONS preflight + Authorization header; WebSocket Origin bhi check hota hai).
-- `pages/` = Cloudflare Pages backup project `pgaesports` (static site,
-  unlimited bandwidth free). `pages/functions/api/[[path]].js` har `/api/*`
-  request peeche wale Worker ko bhejta hai.
+- Cloudflare Pages project `pgaesports` = public link
+  **https://pgaesports.pages.dev** (static site, unlimited bandwidth free).
+  Pages root directory `cloudflare/` hai, isliye Function
+  `functions/api/[[path]].js` (cloudflare/functions/) me hai aur har `/api/*`
+  request peeche wale Worker ko proxy karta hai — Durable Object binding ki
+  zaroorat nahi. `pages/functions/` wali copy sirf purane root=cloudflare/pages
+  setup ke liye hai.
 - Peeche wala Worker `pgaesports-api` (internal, player ko iska link nahi milta):
   ek Durable Object (SQLite-backed, free plan) pura original v0.69 `server.js`
   logic chalata hai — koi feature/box/button nahi hata.
@@ -46,16 +50,16 @@ Deploy ke baad Worker → Settings → Variables and Secrets me ye secrets lagao
 dashboard se nayi banao — chat/file me kabhi mat likho):
 `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `PGA_BREVO_API_KEY`, `PGA_OTP_FROM`
 
-**2) Backup Pages project `pgaesports`** (= https://pgaesports.pages.dev, backup link):
+**2) Pages project `pgaesports`** (= https://pgaesports.pages.dev, public link):
 Workers & Pages → Create → Pages → Connect to Git → repo `pga-esports` →
 - Project name: `pgaesports` (available na ho to ruk kar Abdullah se puchho)
 - Production branch: `main`
-- Root directory: `cloudflare/pages`
-- Build command: `node ../scripts/copy-assets.mjs`
-- Build output directory: `../public`
-- Functions `cloudflare/pages/functions/` se apne aap uthte hain;
-  Durable Object binding `pages/wrangler.toml` me hai (script_name
-  `pgaesports-api`), isliye Worker pehle deploy hona chahiye.
+- Root directory: `cloudflare`
+- Build command: `node scripts/copy-assets.mjs`
+- Build output directory: `public`
+- Functions `cloudflare/functions/` se apne aap uthte hain aur `/api/*`
+  peeche wale Worker ko proxy karte hain; koi Durable Object binding
+  dashboard me lagani nahi hai. Worker pehle deploy hona chahiye.
 
 **3) Public page Firebase Hosting par** (= https://pgaesports.web.app):
 Pehle Worker deploy + secrets ho jayein (upar step 1), phir:
