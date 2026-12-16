@@ -486,6 +486,8 @@ const __pgaHandler=async(req,res)=>{
    const uid=normUid(b.uid),gmail=normGmail(b.gmail);
    if(!uid||!gmail||!name||!password)return send(res,400,{error:'UID, Gmail, name and password are required'});
    if(age16===false)return send(res,400,{error:'Please confirm you are 16+'});
+   if(!/^[A-Z0-9 ]+$/.test(String(name).trim())||!/[A-Z]/.test(String(name).trim())||(realName&&(!/^[A-Z0-9 ]+$/.test(String(realName).trim())||!/[A-Z]/.test(String(realName).trim()))))
+     return send(res,400,{error:'Name and game name can use CAPITAL letters, space and numbers only. No symbols or special font.'});
    if(!/^\d{4,20}$/.test(uid))return send(res,400,{error:'Enter a valid numeric Free Fire UID'});
    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(gmail))return send(res,400,{error:'Enter a valid Gmail address'});
    const deviceId=String(b.deviceId||'').slice(0,80);
@@ -700,6 +702,8 @@ const __pgaHandler=async(req,res)=>{
     if(!att.changes)return send(res,429,{error:'Too many wrong codes. Send a new code to Gmail.'});
     if(!await verifyAsync(String(b.code||'').trim(),row.code_hash)){
       return send(res,400,{error:'Wrong Gmail code. Copy the 6-digit code from Gmail exactly.'});}
+    if(await verifyAsync(String(b.newPassword).trim(),a.pass))
+      return send(res,400,{error:'This is your old password. Please set a new password.'});
     db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);
     db.prepare('UPDATE accounts SET pass=? WHERE id=?').run(await hashAsync(String(b.newPassword).trim()),a.id);
    db.prepare('DELETE FROM sessions WHERE account_id=?').run(a.id);
@@ -763,10 +767,25 @@ const __pgaHandler=async(req,res)=>{
    const rankings=db.prepare('SELECT * FROM accounts WHERE status=? ORDER BY kills DESC,xp DESC LIMIT 50').all('active').map(a=>{const r=pub(a);delete r.gmail;delete r.realName;delete r.ban;delete r.warning;delete r.badgeStatus;delete r.status;delete r.createdAt;delete r.lastLoginAt;delete r.editedAt;delete r.banner;delete r.warningCount;delete r.freezeCount;delete r.tempBanCount;delete r.permBanCount;delete r.discipline;delete r.blockCall;delete r.blockChat;delete r.blueTick;delete r.verified;delete r.blockCallUntil;delete r.blockChatUntil;delete r.blockCallPermanent;delete r.blockChatPermanent;if(r.pfp&&r.pfp.length>120000)r.pfp='';return r});
    const obj={winner,rankings};global.__pubState={v:dataVersion,at:Date.now(),obj};
    return send(res,200,obj)}
+  if(p==='/api/notifications/delete'&&req.method==='POST'){const a=authLite(req);if(!a)return send(res,401,{error:'Please log in'});
+   /* Client apni notification delete kare: apni row delete, sab-ko wali
+      shared row sirf is account ke liye hide (dusro ki nahi kategi) */
+   const ids=(Array.isArray(b.ids)?b.ids:[]).map(x=>parseInt(x)).filter(x=>x>0).slice(0,100);
+   let hidden=[];try{hidden=JSON.parse(getSet('notif_hidden_'+a.id,'[]'))}catch(e){}
+   if(!Array.isArray(hidden))hidden=[];
+   if(b.all){const rows=db.prepare("SELECT id,account_id FROM notifications WHERE account_id=? OR (account_id IS NULL AND kind IN ('admin','winner','client','broadcast','bot'))").all(a.id);
+     for(const r of rows){if(r.account_id===a.id)db.prepare('DELETE FROM notifications WHERE id=?').run(r.id);else if(!hidden.includes(r.id))hidden.push(r.id)}}
+   else for(const id of ids){const r=db.prepare('SELECT id,account_id FROM notifications WHERE id=?').get(id);if(!r)continue;
+     if(r.account_id===a.id)db.prepare('DELETE FROM notifications WHERE id=?').run(id);
+     else if(r.account_id===null&&!hidden.includes(id))hidden.push(id)}
+   setSet('notif_hidden_'+a.id,JSON.stringify(hidden.slice(-300)));
+   return send(res,200,{ok:true})}
   if(p==='/api/notifications'){const a=authLite(req);if(!a)return send(res,401,{error:'Please log in'});
-   /* LOAD FIX: purana DELETE har poll par write+journal karta tha — ab ghante me ek baar (neeche timer) */
-   const cutoff=new Date(Date.now()-7*86400000).toISOString();
-   const rows=db.prepare('SELECT id,text,slot,team,created,account_id,kind,title FROM notifications WHERE created>=? AND (account_id=? OR (account_id IS NULL AND kind IN (?,?,?,?,?) AND created>=?)) ORDER BY id DESC LIMIT 50').all(cutoff,a.id,'admin','winner','client','broadcast','bot',a.created||cutoff);
+   /* Abdullah 2026-12-17: client notification 24 ghante me auto hat jaye */
+   const cutoff=new Date(Date.now()-86400000).toISOString();
+   let hidden=[];try{hidden=JSON.parse(getSet('notif_hidden_'+a.id,'[]'))}catch(e){}
+   const rows=db.prepare('SELECT id,text,slot,team,created,account_id,kind,title FROM notifications WHERE created>=? AND (account_id=? OR (account_id IS NULL AND kind IN (?,?,?,?,?) AND created>=?)) ORDER BY id DESC LIMIT 50').all(cutoff,a.id,'admin','winner','client','broadcast','bot',a.created||cutoff)
+     .filter(r=>!hidden.includes(r.id));
    return send(res,200,{notifications:rows})}
 
   /* ===== UID VOICE CALL (WebRTC, free, number nahi) v0.34 =====
@@ -1419,6 +1438,8 @@ server.on('upgrade',(req,socket)=>{
 server.keepAliveTimeout=65000;server.headersTimeout=66000;server.requestTimeout=120000;
 /* ghante me ek baar: 7 din purani notification + rate-limit map saaf (poll par nahi) */
 setInterval(()=>{try{const cut7=new Date(Date.now()-7*86400000).toISOString();
+  const cut24=new Date(Date.now()-86400000).toISOString();
+  db.prepare("DELETE FROM notifications WHERE created<? AND (account_id IS NOT NULL OR kind IN ('admin','winner','client','broadcast','bot'))").run(cut24);
   db.prepare("DELETE FROM notifications WHERE created<?").run(cut7);
   db.prepare("DELETE FROM tickets WHERE COALESCE(replied_at,created)<?").run(cut7);
   db.prepare("DELETE FROM reset_requests WHERE created<?").run(cut7);}catch(e){}
