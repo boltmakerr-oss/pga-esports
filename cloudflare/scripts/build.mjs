@@ -239,6 +239,18 @@ must("for(const rid of squadRegIds(norm,a.id))db.prepare('UPDATE accounts SET xp
      "for(const rid of squadRegIds(norm,a.id)){db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(rid);playerNotif(rid,'🎟️ '+m.name+' slot '+slot+' booked — +50 XP! Squad ke registered player ko XP mil gaya.','winner')} /* +50 XP squad ke registered sab ko ek baar, unregistered ko nahi */",
      'booking XP notification registered squad');
 
+
+// 2f) TEST ADMIN seed (Abdullah order 2026-12-16): Strider ka apna real admin
+// test account, daily check/changes ke liye. Password sirf scrypt hash me hai,
+// plain password code me nahi. Sirf tab banta hai jab pehle se na ho aur
+// max-4 admin rule na toote. Owner admin bilkul nahi chhedta.
+must("const MAX_ADMINS=4;",
+     "const MAX_ADMINS=4;\nconst TEST_ADMIN_ID='PGA-TEST-ADMIN';\nconst TEST_ADMIN_HASH='9b2e7f51ca79d4ecce5fcd69f9874d6d:e29443375c91544008c6469e3c3f28cc57421886648fe1189d8b3126e7e91587df2c4a494c99b92f0d87dc17217ed4fbdb9f08f9e896dbe4033c26095e23d1a0';\nfunction seedTestAdmin(){try{const ex=db.prepare('SELECT * FROM admins WHERE admin_id=?').get(TEST_ADMIN_ID);if(ex)return;const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;if(c>=MAX_ADMINS)return;db.prepare('INSERT INTO admins(admin_id,pass,main,created,name) VALUES(?,?,0,?,?)').run(TEST_ADMIN_ID,TEST_ADMIN_HASH,now(),'PGA TEST ADMIN');console.log('Test admin seeded:',TEST_ADMIN_ID)}catch(e){console.error('seedTestAdmin',e)}}",
+     'test admin seed define');
+must(" seedOwnerAdmin();\n factoryReset(false);",
+     " seedOwnerAdmin();seedTestAdmin();\n factoryReset(false);",
+     'test admin seed call');
+
 // 3) har DB write par push hook (chat/notification/call turant dusri side)
 must("st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);return r};",
      "st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);try{if(globalThis.__pgaOnWrite)globalThis.__pgaOnWrite(sql)}catch(e){}return r};",

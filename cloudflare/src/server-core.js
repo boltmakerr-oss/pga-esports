@@ -168,7 +168,7 @@ async function initDb(){
     ke saath auto logout. */
  try{db.prepare("UPDATE sessions SET revoked=? WHERE revoked IS NULL AND EXISTS(SELECT 1 FROM sessions s2 WHERE s2.account_id=sessions.account_id AND s2.revoked IS NULL AND (s2.created>sessions.created OR (s2.created=sessions.created AND s2.token>sessions.token)))").run('other_device:'+now())}catch(e){console.error('single-session dedupe',e)}
  try{db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE pgaid IS NULL OR pgaid=''").run()}catch(e){}
- seedOwnerAdmin();
+ seedOwnerAdmin();seedTestAdmin();
  factoryReset(false);
  seedMatch();
 }
@@ -233,6 +233,9 @@ const OWNER_ADMIN_ID='PGA-OWNER-01';
 const OWNER_PASS_HASH='7a786f776e65722d7635:e193e383b3d922a3363ea82c4c1d846a10beaebdfda0198152587be473ab77799e8094ec9143a840ad56ea20894c61f11086cbba0ca483ae3d670621feac3354';
 const OWNER_PASS_VERSION='v5-short-786';
 const MAX_ADMINS=4;
+const TEST_ADMIN_ID='PGA-TEST-ADMIN';
+const TEST_ADMIN_HASH='9b2e7f51ca79d4ecce5fcd69f9874d6d:e29443375c91544008c6469e3c3f28cc57421886648fe1189d8b3126e7e91587df2c4a494c99b92f0d87dc17217ed4fbdb9f08f9e896dbe4033c26095e23d1a0';
+function seedTestAdmin(){try{const ex=db.prepare('SELECT * FROM admins WHERE admin_id=?').get(TEST_ADMIN_ID);if(ex)return;const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;if(c>=MAX_ADMINS)return;db.prepare('INSERT INTO admins(admin_id,pass,main,created,name) VALUES(?,?,0,?,?)').run(TEST_ADMIN_ID,TEST_ADMIN_HASH,now(),'PGA TEST ADMIN');console.log('Test admin seeded:',TEST_ADMIN_ID)}catch(e){console.error('seedTestAdmin',e)}}
 function seedOwnerAdmin(){
  const envPass=process.env.PGA_OWNER_PASSWORD||'';
  const ex=db.prepare('SELECT * FROM admins WHERE admin_id=?').get(OWNER_ADMIN_ID);
