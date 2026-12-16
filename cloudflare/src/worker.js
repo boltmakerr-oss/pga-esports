@@ -1,0 +1,236 @@
+// PGA ESPORTS — Cloudflare Workers Free + ek Durable Object (SQLite-backed).
+// Original v0.69 server.js ka pura logic server-core.js me waisa hi chalta hai;
+// yahan sirf Node shims + WebSocket push/audio relay + static assets routing hai.
+import { createPgaServer } from './server-core.js';
+import nodeCrypto from 'node:crypto';
+import nodeZlib from 'node:zlib';
+import { Buffer } from 'node:buffer';
+
+globalThis.Buffer = globalThis.Buffer || Buffer;
+
+// ---------- Durable Object SQLite ko node:sqlite jaisa dikhao ----------
+function makeDatabaseSync(sql) {
+  const bind = (args) => args.map((a) =>
+    a === undefined ? null : typeof a === 'boolean' ? (a ? 1 : 0)
+    : typeof a === 'bigint' ? Number(a) : a);
+  function execOne(q, args) { return sql.exec(q, ...bind(args)); }
+  class DatabaseSync {
+    constructor() {}
+    exec(q) {
+      const t = String(q).trim();
+      // DO me explicit transaction statements nahi chalte; DO single-threaded hai,
+      // isliye BEGIN/COMMIT/ROLLBACK no-op (atomicity request-level par rehti hai).
+      if (/^(BEGIN|COMMIT|ROLLBACK|END)\b/i.test(t)) return;
+      if (/^PRAGMA\s+(journal_mode|synchronous|cache_size|temp_store|busy_timeout)/i.test(t)) return;
+      // multi-statement schema: semicolon par todo (string literal me ; nahi hai schema me)
+      const parts = t.split(/;\s*(?=(?:CREATE|ALTER|INSERT|UPDATE|DELETE|PRAGMA|DROP)\b)/i)
+        .map((x) => x.trim()).filter(Boolean);
+      for (const p of parts) { try { execOne(p, []); } catch (e) { if (parts.length === 1) throw e; } }
+    }
+    prepare(q) {
+      return {
+        get: (...args) => { const rows = execOne(q, args).toArray(); return rows[0]; },
+        all: (...args) => execOne(q, args).toArray(),
+        run: (...args) => {
+          const cur = execOne(q, args);
+          let lastId = 0;
+          try { const r = sql.exec('SELECT last_insert_rowid() AS id').one(); lastId = r ? r.id : 0; } catch (e) {}
+          return { changes: cur.rowsWritten || 0, lastInsertRowid: lastId };
+        },
+      };
+    }
+  }
+  return DatabaseSync;
+}
+
+// ---------- baaki Node shims ----------
+const fsShim = {
+  mkdirSync() {}, existsSync: () => false,
+  statSync: () => ({ isDirectory: () => false, size: 0, mtimeMs: 0 }),
+  readFileSync: () => Buffer.alloc(0),
+};
+const pathShim = {
+  join: (...a) => a.join('/').replace(/\/+/g, '/'),
+  dirname: (p) => String(p).replace(/\/[^/]*$/, '') || '/',
+  basename: (p) => String(p).split('/').pop(),
+  extname: (p) => { const m = String(p).match(/\.[^.]*$/); return m ? m[0] : ''; },
+};
+function makeHttpShim() {
+  return {
+    createServer(handler) {
+      return { on() {}, listen(port, cb) { if (cb) cb(); } };
+    },
+  };
+}
+
+// Node req/res jaisa adapter: original handler (req,res) leta hai.
+function adaptRequest(request, bodyBuf) {
+  const headers = {};
+  request.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
+  // Cloudflare khud gzip karta hai; server ka apna gzip double-encode kar deta hai
+  delete headers['accept-encoding'];
+  const u = new URL(request.url);
+  const req = {
+    url: u.pathname + u.search, method: request.method, headers,
+    socket: { remoteAddress: headers['cf-connecting-ip'] || '' },
+    _handlers: {},
+    on(ev, fn) { this._handlers[ev] = fn; return this; },
+  };
+  req._emit = () => {
+    if (bodyBuf && bodyBuf.length && req._handlers.data) req._handlers.data(bodyBuf);
+    if (req._handlers.end) req._handlers.end();
+  };
+  return req;
+}
+function adaptResponse() {
+  let resolve; const done = new Promise((r) => { resolve = r; });
+  const res = {
+    statusCode: 200, _headers: {},
+    writeHead(code, headers) { this.statusCode = code; Object.assign(this._headers, headers || {}); return this; },
+    setHeader(k, v) { this._headers[k] = v; },
+    end(buf) { resolve({ status: this.statusCode, headers: this._headers, body: buf || null }); },
+  };
+  return { res, done };
+}
+
+export class PgaServer {
+  constructor(ctx, env) {
+    this.ctx = ctx; this.env = env;
+    this.core = null; this.ready = null;
+    globalThis.__pgaOnWrite = () => this.broadcastChange();
+    this.ctx.blockConcurrencyWhile(async () => { await this.init(); });
+  }
+  async init() {
+    if (this.core) return;
+    const env = {};
+    for (const k of ['TURSO_DATABASE_URL','TURSO_AUTH_TOKEN','DATABASE_URL','DATABASE_AUTH_TOKEN',
+      'PGA_BREVO_API_KEY','BREVO_API_KEY','PGA_RESEND_API_KEY','RESEND_API_KEY',
+      'PGA_OTP_FROM','OTP_FROM','PGA_TURN_URLS','PGA_TURN_USERNAME','PGA_TURN_CREDENTIAL',
+      'PGA_OWNER_PASSWORD']) if (this.env[k]) env[k] = this.env[k];
+    this.core = createPgaServer({
+      http: makeHttpShim(), fs: fsShim, path: pathShim,
+      crypto: nodeCrypto, zlib: nodeZlib,
+      DatabaseSync: makeDatabaseSync(this.ctx.storage.sql), env,
+    });
+    // Turso restore pura hone tak ruko — aadha data par request nahi chalega
+    await this.core.initPromise;
+    try { await this.ctx.storage.setAlarm(Date.now() + 60000); } catch (e) {}
+  }
+  broadcastChange() {
+    const msg = JSON.stringify({ type: 'change', at: Date.now() });
+    for (const ws of this.ctx.getWebSockets('push')) {
+      try { ws.send(msg); } catch (e) {}
+    }
+  }
+  async fetch(request) {
+    await this.init();
+    const url = new URL(request.url);
+    if (url.pathname === '/api/push') return this.pushSocket(request, url);
+    if (url.pathname === '/api/call/audio') return this.audioSocket(request, url);
+    const bodyBuf = request.method === 'POST'
+      ? Buffer.from(await request.arrayBuffer()) : null;
+    const req = adaptRequest(request, bodyBuf);
+    const { res, done } = adaptResponse();
+    const p = this.core.handler(req, res);
+    req._emit();
+    await p;
+    const out = await done;
+    // POST ke baad sab push clients ko fresh data ka signal (call signaling bhi)
+    if (request.method === 'POST') {
+      this.broadcastChange();
+      // Turso journal pakka flush ho, DO so jaye tab bhi (waitUntil)
+      this.ctx.waitUntil(this.core.flushJournal().catch(() => {}));
+    }
+    const headers = new Headers(out.headers);
+    // public-state ETag/304: bandwidth bache, data wahi
+    if (url.pathname === '/api/public-state' && out.body) {
+      const hash = nodeCrypto.createHash('sha1').update(out.body).digest('hex').slice(0, 16);
+      const etag = '"' + hash + '"';
+      if ((request.headers.get('if-none-match') || '') === etag)
+        return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': 'no-cache' } });
+      headers.set('ETag', etag); headers.set('Cache-Control', 'no-cache');
+    }
+    return new Response(out.body, { status: out.status, headers });
+  }
+  pushSocket(request, url) {
+    if (request.headers.get('Upgrade') !== 'websocket')
+      return new Response('websocket chahiye', { status: 426 });
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], ['push']);
+    pair[1].serializeAttachment({ kind: 'push' });
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  audioSocket(request, url) {
+    if (request.headers.get('Upgrade') !== 'websocket')
+      return new Response('websocket chahiye', { status: 426 });
+    // Original v0.69 relay wala hi auth/side check
+    const token = url.searchParams.get('token') || '';
+    const callId = url.searchParams.get('callId') || '';
+    const fake = { headers: { authorization: 'Bearer ' + token } };
+    const adm = this.core.adminAuth(fake);
+    const acc = adm ? null : this.core.auth(fake);
+    const calls = globalThis.__pgaCalls || new Map();
+    const c = calls.get(callId);
+    if ((!adm && !acc) || !c || (c.state !== 'connected' && c.state !== 'ringing'))
+      return new Response('call nahi mila', { status: 403 });
+    const meKey = adm ? ('admin:' + adm.id) : ('uid:' + acc.uid);
+    const side = c.callerKey === meKey ? 'caller'
+      : ((c.calleeKey === meKey || (adm && !c.fromAdmin) || (acc && c.fromAdmin && c.toUid === acc.uid)) ? 'callee' : null);
+    if (!side) return new Response('side nahi', { status: 403 });
+    // purana socket usi side ka band karo (reconnect case)
+    for (const ws of this.ctx.getWebSockets('audio:' + callId)) {
+      const att = ws.deserializeAttachment() || {};
+      if (att.side === side) { try { ws.close(4000, 'replaced'); } catch (e) {} }
+    }
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], ['audio:' + callId]);
+    pair[1].serializeAttachment({ kind: 'audio', callId, side });
+    const peers = this.ctx.getWebSockets('audio:' + callId);
+    const sides = new Set(peers.map((w) => (w.deserializeAttachment() || {}).side));
+    if (sides.has('caller') && sides.has('callee'))
+      for (const ws of peers) { try { ws.send(JSON.stringify({ type: 'peer' })); } catch (e) {} }
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  webSocketMessage(ws, message) {
+    const att = ws.deserializeAttachment() || {};
+    if (att.kind === 'push') {
+      if (typeof message === 'string' && message.includes('ping'))
+        try { ws.send(JSON.stringify({ type: 'pong' })); } catch (e) {}
+      return;
+    }
+    if (att.kind !== 'audio') return;
+    if (typeof message === 'string') return; // client ping text, jawab nahi chahiye
+    if (message.byteLength > 65536) return;
+    for (const peer of this.ctx.getWebSockets('audio:' + att.callId)) {
+      const pa = peer.deserializeAttachment() || {};
+      if (pa.side && pa.side !== att.side) { try { peer.send(message); } catch (e) {} }
+    }
+  }
+  webSocketClose(ws) {
+    const att = ws.deserializeAttachment() || {};
+    if (att.kind !== 'audio') return;
+    for (const peer of this.ctx.getWebSockets('audio:' + att.callId)) {
+      const pa = peer.deserializeAttachment() || {};
+      if (pa.side && pa.side !== att.side)
+        try { peer.send(JSON.stringify({ type: 'peer-left' })); } catch (e) {}
+    }
+  }
+  webSocketError(ws) { this.webSocketClose(ws); }
+  async alarm() {
+    // har minute: Turso journal flush (hibernation me setInterval nahi chalta)
+    try { await this.init(); await this.core.flushJournal(); } catch (e) {}
+    try { await this.ctx.storage.setAlarm(Date.now() + 60000); } catch (e) {}
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) {
+      const id = env.PGA_SERVER.idFromName('pga-esports-main');
+      return env.PGA_SERVER.get(id).fetch(request);
+    }
+    // static: Workers Static Assets (unlimited bandwidth free)
+    return env.ASSETS.fetch(request);
+  },
+};

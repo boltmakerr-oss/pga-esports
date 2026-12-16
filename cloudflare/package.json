@@ -1,0 +1,15 @@
+{
+  "name": "pgaesports",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs && node scripts/copy-assets.mjs",
+    "build:assets": "node scripts/copy-assets.mjs",
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "wrangler": "^4.174.0"
+  }
+}

@@ -1,0 +1,31 @@
+// Git deploy build step: binary assets (eagle.jpg, arena.webp, mp3) GitHub
+// repo root me pehle se hain, wahan se cloudflare/public me copy karo.
+// welcome-voice.mp3 repo root me nahi hai, isliye wo base64 text
+// (scripts/welcome-voice.mp3.b64) se decode hota hai.
+// Chalao: node scripts/copy-assets.mjs   (cloudflare/ folder se, ya
+// cloudflare/pages se --pages flag ke saath — dono jagah se sahi chale isliye
+// repo root script ki location se dhoondha jata hai.)
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const cloudflareDir = join(dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = join(cloudflareDir, '..');
+const publicDir = join(cloudflareDir, 'public');
+mkdirSync(publicDir, { recursive: true });
+
+for (const name of ['eagle.jpg', 'arena.webp', 'bermuda.mp3', 'welcome.mp3']) {
+  const src = join(repoRoot, name);
+  if (existsSync(src)) {
+    copyFileSync(src, join(publicDir, name));
+    console.log('copied', name);
+  } else if (existsSync(join(publicDir, name))) {
+    console.log('already present, skip', name);
+  } else {
+    throw new Error('asset nahi mila: ' + name + ' (repo root me hona chahiye)');
+  }
+}
+
+const b64 = readFileSync(join(cloudflareDir, 'scripts', 'welcome-voice.mp3.b64'), 'utf8');
+writeFileSync(join(publicDir, 'welcome-voice.mp3'), Buffer.from(b64.replace(/\s+/g, ''), 'base64'));
+console.log('decoded welcome-voice.mp3');

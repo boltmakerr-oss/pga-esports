@@ -1,0 +1,12 @@
+# PGA ESPORTS Pages project — public link https://pgaesports.pages.dev
+# Deploy: is folder se  wrangler pages deploy ../public --project-name pgaesports
+name = "pgaesports"
+pages_build_output_dir = "../public"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Peeche wala Worker (pgaesports-api) ka Durable Object
+[[durable_objects.bindings]]
+name = "PGA_SERVER"
+class_name = "PgaServer"
+script_name = "pgaesports-api"

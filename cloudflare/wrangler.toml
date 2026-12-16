@@ -1,0 +1,25 @@
+# PGA ESPORTS — peeche wala Worker (internal). Public link sirf
+# https://pgaesports.pages.dev hai (pages/ folder). Card/billing kabhi nahi.
+name = "pgaesports-api"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Static index.html/assets — unlimited bandwidth free
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# Ek hi Durable Object pura server chalata hai (SQLite-backed, free plan)
+[[durable_objects.bindings]]
+name = "PGA_SERVER"
+class_name = "PgaServer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PgaServer"]
+
+# Secrets (wrangler secret put se lagao, yahan kabhi mat likho):
+#   TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, PGA_BREVO_API_KEY, PGA_OTP_FROM
+# Local test ke liye .dev.vars file (git me kabhi nahi).
