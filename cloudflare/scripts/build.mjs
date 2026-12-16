@@ -141,6 +141,17 @@ must("emailOtp:!!(((process.env.PGA_RESEND_API_KEY",
      "analytics:pgaToday(),emailOtp:!!(((process.env.PGA_RESEND_API_KEY",
      'stats analytics');
 
+// 2f) BANNER 7-DAY LOCK (audit 2026-12-16: PFP par lock tha, banner par nahi)
+must("'ALTER TABLE accounts ADD COLUMN banner TEXT',",
+     "'ALTER TABLE accounts ADD COLUMN banner TEXT','ALTER TABLE accounts ADD COLUMN banner_at TEXT',",
+     'banner_at local column');
+must("`ALTER TABLE accounts ADD COLUMN banner TEXT`,",
+     "`ALTER TABLE accounts ADD COLUMN banner TEXT`,`ALTER TABLE accounts ADD COLUMN banner_at TEXT`,",
+     'banner_at turso column');
+must("db.prepare('UPDATE accounts SET banner=? WHERE id=?').run(d||null,a.id);",
+     "if(a.banner&&a.banner_at&&a.banner!==d&&Date.now()-new Date(a.banner_at).getTime()<7*86400000)return send(res,403,{error:'Banner can be changed once in 7 days'});db.prepare('UPDATE accounts SET banner=?,banner_at=? WHERE id=?').run(d||null,now(),a.id);",
+     'banner 7-day lock');
+
 // 3) har DB write par push hook (chat/notification/call turant dusri side)
 must("st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);return r};",
      "st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);try{if(globalThis.__pgaOnWrite)globalThis.__pgaOnWrite(sql)}catch(e){}return r};",
