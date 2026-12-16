@@ -152,6 +152,93 @@ must("db.prepare('UPDATE accounts SET banner=? WHERE id=?').run(d||null,a.id);",
      "if(a.banner&&a.banner_at&&a.banner!==d&&Date.now()-new Date(a.banner_at).getTime()<7*86400000)return send(res,403,{error:'Banner can be changed once in 7 days'});db.prepare('UPDATE accounts SET banner=?,banner_at=? WHERE id=?').run(d||null,now(),a.id);",
      'banner 7-day lock');
 
+// 2g) SQUAD XP SIRF REGISTERED KO (Abdullah 2026-12-16): booking +50 aur
+// Live End +100/Total Match +1 captain ke saath squad ke har REGISTERED
+// player ko ek-ek baar; UNREGISTERED ko bilkul nahi. Cancel/admin-delete
+// par sab registered se wapas. counted flag repeat rokta hai.
+must("function pubMatchRecord(r){",
+     `function squadRegIds(players,captainId){const ids=new Set();
+ if(captainId)ids.add(captainId);
+ let pl=players;if(typeof pl==='string'){try{pl=JSON.parse(pl||'[]')}catch{pl=[]}}
+ for(const x of (pl||[])){const a=regAccByUid(x&&x.uid);if(a)ids.add(a.id)}
+ return [...ids]}
+function pubMatchRecord(r){`,
+     'squad registered ids helper');
+must("db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(a.id); /* +50 XP ek baar; Total Match Live End par settleEndedBookings se */",
+     "for(const rid of squadRegIds(norm,a.id))db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(rid); /* +50 XP squad ke registered sab ko ek baar, unregistered ko nahi */",
+     'booking xp registered squad');
+must("const rows=db.prepare('SELECT bk.id,bk.captain_id,m.name,m.match_time,m.opts FROM bookings bk JOIN matches m ON m.id=bk.match_id WHERE COALESCE(bk.counted,0)=0').all();",
+     "const rows=db.prepare('SELECT bk.id,bk.captain_id,bk.players,m.name,m.match_time,m.opts FROM bookings bk JOIN matches m ON m.id=bk.match_id WHERE COALESCE(bk.counted,0)=0').all();",
+     'settle players select');
+must(`   db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+100,matches=COALESCE(matches,0)+1 WHERE id=?').run(r.captain_id);
+   const a=db.prepare('SELECT xp,matches FROM accounts WHERE id=?').get(r.captain_id);
+   playerNotif(r.captain_id,'🏆 '+r.name+' played! +100 XP boost — Total Matches '+(a?a.matches:1)+', Level '+(Math.floor(Math.sqrt(((a&&a.xp)||0)/100))+1)+'.','winner');`,
+     `   for(const rid of squadRegIds(r.players,r.captain_id)){
+    db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+100,matches=COALESCE(matches,0)+1 WHERE id=?').run(rid);
+    const a=db.prepare('SELECT xp,matches FROM accounts WHERE id=?').get(rid);
+    playerNotif(rid,'🏆 '+r.name+' played! +100 XP boost — Total Matches '+(a?a.matches:1)+', Level '+(Math.floor(Math.sqrt(((a&&a.xp)||0)/100))+1)+'.','winner');}`,
+     'live end xp registered squad');
+must("const bk0=db.prepare('SELECT counted FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);",
+     "const bk0=db.prepare('SELECT counted,players FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);",
+     'cancel players select');
+must("if(r.changes){db.prepare('UPDATE accounts SET xp=MAX(0,xp-?),matches=MAX(0,matches-?) WHERE id=?').run(bk0&&bk0.counted?150:50,bk0&&bk0.counted?1:0,a.id);",
+     "if(r.changes){for(const rid of squadRegIds(bk0&&bk0.players,a.id))db.prepare('UPDATE accounts SET xp=MAX(0,xp-?),matches=MAX(0,matches-?) WHERE id=?').run(bk0&&bk0.counted?150:50,bk0&&bk0.counted?1:0,rid);",
+     'cancel xp wapas registered squad');
+must("if(r.changes&&bk)db.prepare('UPDATE accounts SET xp=MAX(0,xp-?),matches=MAX(0,matches-?) WHERE id=?').run(bk.counted?150:50,bk.counted?1:0,bk.captain_id);",
+     "if(r.changes&&bk)for(const rid of squadRegIds(bk.players,bk.captain_id))db.prepare('UPDATE accounts SET xp=MAX(0,xp-?),matches=MAX(0,matches-?) WHERE id=?').run(bk.counted?150:50,bk.counted?1:0,rid);",
+     'admin delete xp wapas registered squad');
+
+// 2h) NAAM+KILL SE AUTOMATIC XP (Abdullah 2026-12-16): Abdullah sirf naam
+// aur kill dega, system khud login wale registered account ko dhundhkar XP
+// dega + notification bhejega. Ek-ek bande ko select nahi karna. Match
+// Record me naam/PGAID/UID/game name teeno se match, ranking screenshot me
+// bhi, winner me bhi. Unregistered ko kuch nahi.
+must(`     const entriesIn=(Array.isArray(b.entries)?b.entries:[]).slice(0,60)
+       .map(x=>({uid:String(x.uid||'').replace(/\\D/g,''),
+         kills:Math.max(0,Math.min(60,parseInt(x.kills)||0))}))
+       .filter(x=>x.uid);`,
+     `     const entriesIn=(Array.isArray(b.entries)?b.entries:[]).slice(0,60)
+       .map(x=>({uid:String(x.uid||'').replace(/\\D/g,''),
+         name:String(x.name||x.ign||'').trim().slice(0,40),
+         pgaid:String(x.pgaid||'').trim(),
+         kills:Math.max(0,Math.min(60,parseInt(x.kills)||0))}))
+       .filter(x=>x.uid||x.name||x.pgaid);`,
+     'record kills naam entry');
+must(`      for(const en of entriesIn){
+       if(seen.has(en.uid))continue;seen.add(en.uid);
+       const a=slotUids.has(en.uid)?regAccByUid(en.uid):null;`,
+     `      const slotPlayers=[];pub.slots.forEach(x=>x.players.forEach(p=>slotPlayers.push(p)));
+      const nrm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+      const cor=s=>nrm(s).replace(/\\d+$/,'');
+      for(const en of entriesIn){
+       /* naam/PGAID/UID/game name se automatic match — select nahi karna */
+       let sp=slotPlayers.find(p=>en.uid&&p.uid===en.uid)
+         ||slotPlayers.find(p=>en.pgaid&&p.pgaid===en.pgaid)
+         ||slotPlayers.find(p=>en.name&&nrm(p.name)===nrm(en.name));
+       if(!sp&&en.name&&cor(en.name).length>=3){
+         const cand=slotPlayers.filter(p=>cor(p.name)===cor(en.name));
+         if(cand.length===1)sp=cand[0];}
+       const enUid=sp?sp.uid:en.uid;
+       if(seen.has(enUid))continue;seen.add(enUid);
+       const a=sp?regAccByUid(sp.uid):null;`,
+     'record kills automatic naam match');
+must("if(delta!==0||first)playerNotif(a.id,'🏆 '+rec.folder+' ('+rec.title+') — 🎯 '+en.kills+' kills! Leaderboard update ho gaya, total kills '+(after.kills||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner');",
+     "if(delta!==0||first)playerNotif(a.id,'🏆 '+rec.folder+' ('+rec.title+') — 🎯 '+en.kills+' kills, +'+(delta*10+matchBonus*100)+' XP! Leaderboard update ho gaya, total kills '+(after.kills||0)+', total XP '+(after.xp||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner');",
+     'record kills notification me XP');
+must(`         let cand=accs.filter(a=>norm(a.name)===nk);
+         if(!cand.length&&core(name).length>=3)cand=accs.filter(a=>core(a.name)===core(name));`,
+     `         let cand=accs.filter(a=>(pl.uid&&String(a.uid)===String(pl.uid).replace(/\\D/g,''))
+           ||(pl.pgaid&&a.pgaid===String(pl.pgaid).trim()));
+         if(!cand.length)cand=accs.filter(a=>norm(a.name)===nk||norm(a.ign)===nk);
+         if(!cand.length&&core(name).length>=3)cand=accs.filter(a=>core(a.name)===core(name)||core(a.ign)===core(name));`,
+     'ranking naam pgaid uid automatic match');
+must("for(const pl of players){if(pl.registered===false)continue;const a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||''),String(pl.pgaid||''));if(a){const k=Math.max(0,Math.min(60,parseInt(pl.kills)||0));db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id)}}",
+     "for(const pl of players){if(pl.registered===false)continue;let a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||'').replace(/\\D/g,'')||'x',String(pl.pgaid||''));if(!a&&pl.name){const nk=String(pl.name).toLowerCase().replace(/[^a-z0-9]/g,'');const cand=db.prepare(\"SELECT * FROM accounts WHERE status='active'\").all().filter(x=>String(x.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk||String(x.ign||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk);if(cand.length===1)a=cand[0]}if(a){const k=Math.max(0,Math.min(60,parseInt(pl.kills)||0));db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id);const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);playerNotif(a.id,'🏆 BOOYAH winner! 🎯 '+k+' kills, +'+(100+k*10)+' XP. Total XP '+(after.xp||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner')}}",
+     'winner naam automatic XP notification');
+must("for(const rid of squadRegIds(norm,a.id))db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(rid); /* +50 XP squad ke registered sab ko ek baar, unregistered ko nahi */",
+     "for(const rid of squadRegIds(norm,a.id)){db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(rid);playerNotif(rid,'🎟️ '+m.name+' slot '+slot+' booked — +50 XP! Squad ke registered player ko XP mil gaya.','winner')} /* +50 XP squad ke registered sab ko ek baar, unregistered ko nahi */",
+     'booking XP notification registered squad');
+
 // 3) har DB write par push hook (chat/notification/call turant dusri side)
 must("st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);return r};",
      "st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);try{if(globalThis.__pgaOnWrite)globalThis.__pgaOnWrite(sql)}catch(e){}return r};",
@@ -290,6 +377,42 @@ window.WebSocket=PGAWebSocket;
 </script>`;
 if (!h.includes('<meta charset="utf-8">')) throw new Error('index meta charset nahi mila');
 h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + smartPollScript + '\n' + apiBaseScript);
+
+// BOX SHAPE CLIP (Abdullah 2026-12-16 screenshot): har box ki photo/banner
+// usi gol border line ke shape me kate, chaukor kone border ke bahar kabhi
+// na nikle, photo chipkai hui na lage — box ke andar attached lage.
+// Shadow/glow box par hi rehta hai (clip-path nahi, warna shadow kat jata).
+const boxClipStyle = `<style id="pga-box-clip">
+/* admin portal: khula box bhi border ke andar clip (pehle overflow:visible
+   tha, isliye AI Board banner ke chaukor kone gol border se bahar the) */
+.admin-section-box,.admin-section-box.open,
+.admin-box,.admin-box-collapsible,.admin-subbox,.nested-tile,
+.admin-panel .card{overflow:hidden!important}
+.admin-section-box>.admin-nav-btn{border-radius:inherit}
+.admin-section-box.open>.admin-nav-btn{border-radius:16px 16px 0 0}
+/* client portal: har card/box/banner wahi shape, kone andar hi katein */
+.card,.match-box,.mode,.folder,.free-hero,.page-hero,.hs-slide,
+.rank-row,.roombox,.slot,.stat,.auth-card,.modal .sheet,.pga-card,
+.clip,.wa-row,.rules,.pga-badge-box{overflow:hidden!important}
+.mode .pic{border-radius:16px 16px 0 0}
+.match-box .mb-img{border-radius:16px 16px 0 0}
+.free-hero>img,.page-hero>img{border-radius:inherit}
+.banner-img{border-radius:16px}
+.home-slides{overflow:hidden!important;border-radius:22px}
+/* ad banner: chhota banner bhi box shape me, kone bahar nahi */
+.pga-ad-slot{border-radius:14px;overflow:hidden!important}
+.pga-ad-slot a{border-radius:14px;overflow:hidden}
+.pga-ad-slot img,.pga-ad-slot video{border-radius:14px}
+</style>`;
+if (!h.includes('</head>')) throw new Error('index </head> nahi mila');
+h = h.replace('</head>', boxClipStyle + '\n</head>');
+
+// LOGIN NOTE (Abdullah 2026-12-16): login box ke upar chhota saaf note —
+// game ke naam se register/login karo, XP game ke naam se hi milta hai.
+const loginNoteAnchor = '<div class="tag">WELCOME, WARRIOR</div>';
+if (!h.includes(loginNoteAnchor)) throw new Error('login note anchor nahi mila');
+h = h.replace(loginNoteAnchor, loginNoteAnchor +
+  '\n    <p id="pgaLoginNote" style="font-size:12.5px;line-height:1.45;font-weight:700;color:#ffe9b8;background:rgba(255,197,49,.10);border:1px solid rgba(255,197,49,.35);border-radius:10px;padding:7px 10px;margin:0 0 12px">⭐ Register &amp; login with your exact in-game name — XP is given by your game name only.</p>');
 
 const pushClient = `<script id="pga-cloudflare-push">
 /* Cloudflare permanent host: server push (WebSocket) — chat/notification/call/

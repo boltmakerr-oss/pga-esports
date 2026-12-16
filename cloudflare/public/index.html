@@ -2134,6 +2134,28 @@ body{top:0!important}
 .goog-tooltip,.goog-tooltip:hover{display:none!important}
 .goog-text-highlight{background:none!important;box-shadow:none!important}
 </style>
+<style id="pga-box-clip">
+/* admin portal: khula box bhi border ke andar clip (pehle overflow:visible
+   tha, isliye AI Board banner ke chaukor kone gol border se bahar the) */
+.admin-section-box,.admin-section-box.open,
+.admin-box,.admin-box-collapsible,.admin-subbox,.nested-tile,
+.admin-panel .card{overflow:hidden!important}
+.admin-section-box>.admin-nav-btn{border-radius:inherit}
+.admin-section-box.open>.admin-nav-btn{border-radius:16px 16px 0 0}
+/* client portal: har card/box/banner wahi shape, kone andar hi katein */
+.card,.match-box,.mode,.folder,.free-hero,.page-hero,.hs-slide,
+.rank-row,.roombox,.slot,.stat,.auth-card,.modal .sheet,.pga-card,
+.clip,.wa-row,.rules,.pga-badge-box{overflow:hidden!important}
+.mode .pic{border-radius:16px 16px 0 0}
+.match-box .mb-img{border-radius:16px 16px 0 0}
+.free-hero>img,.page-hero>img{border-radius:inherit}
+.banner-img{border-radius:16px}
+.home-slides{overflow:hidden!important;border-radius:22px}
+/* ad banner: chhota banner bhi box shape me, kone bahar nahi */
+.pga-ad-slot{border-radius:14px;overflow:hidden!important}
+.pga-ad-slot a{border-radius:14px;overflow:hidden}
+.pga-ad-slot img,.pga-ad-slot video{border-radius:14px}
+</style>
 </head>
 <body>
 <!-- SPLASH : 5 second animation + deep male voice -->
@@ -2160,6 +2182,7 @@ body{top:0!important}
     <h1>PGA ESPORTS</h1>
     </div>
     <div class="tag">WELCOME, WARRIOR</div>
+    <p id="pgaLoginNote" style="font-size:12.5px;line-height:1.45;font-weight:700;color:#ffe9b8;background:rgba(255,197,49,.10);border:1px solid rgba(255,197,49,.35);border-radius:10px;padding:7px 10px;margin:0 0 12px">⭐ Register &amp; login with your exact in-game name — XP is given by your game name only.</p>
     <div class="auth-tabs">
       <button type="button" id="tabLogin" class="on">Login</button>
       <button type="button" id="tabSignup">Sign Up</button>

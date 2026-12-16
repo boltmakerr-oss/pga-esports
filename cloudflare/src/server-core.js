@@ -406,6 +406,11 @@ function autoRecordEndedMatches(){try{
    .run(key,m.id,folder,m.name,type,m.mode,m.map||'Bermuda',m.match_time,new Date(end).toISOString(),m.room_id||'',JSON.stringify(slots),'[]','{}','pending_kills',now(),now());
  }
 }catch(e){console.error('autoRecord',e.message)}}
+function squadRegIds(players,captainId){const ids=new Set();
+ if(captainId)ids.add(captainId);
+ let pl=players;if(typeof pl==='string'){try{pl=JSON.parse(pl||'[]')}catch{pl=[]}}
+ for(const x of (pl||[])){const a=regAccByUid(x&&x.uid);if(a)ids.add(a.id)}
+ return [...ids]}
 function pubMatchRecord(r){let slots=[],entries=[],applied={};
  try{slots=JSON.parse(r.slots||'[]')}catch{} try{entries=JSON.parse(r.entries||'[]')}catch{} try{applied=JSON.parse(r.applied||'{}')}catch{}
  /* v0.68: purane (v0.67) folder me bhi sirf registered naam dikhega —
@@ -424,13 +429,14 @@ function settleEndedBookings(){const t=Date.now();if(t-__settleAt<4000)return;__
  autoRecordEndedMatches();
  try{
   if(!getSet('xp_settle_v65')){db.prepare('UPDATE bookings SET counted=1 WHERE COALESCE(counted,0)=0').run();setSet('xp_settle_v65','1');return}
-  const rows=db.prepare('SELECT bk.id,bk.captain_id,m.name,m.match_time,m.opts FROM bookings bk JOIN matches m ON m.id=bk.match_id WHERE COALESCE(bk.counted,0)=0').all();
+  const rows=db.prepare('SELECT bk.id,bk.captain_id,bk.players,m.name,m.match_time,m.opts FROM bookings bk JOIN matches m ON m.id=bk.match_id WHERE COALESCE(bk.counted,0)=0').all();
   for(const r of rows){const end=matchEndMs(r);if(!end||end>t)continue;
    const up=db.prepare('UPDATE bookings SET counted=1 WHERE id=? AND COALESCE(counted,0)=0').run(r.id);
    if(!up.changes)continue;
-   db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+100,matches=COALESCE(matches,0)+1 WHERE id=?').run(r.captain_id);
-   const a=db.prepare('SELECT xp,matches FROM accounts WHERE id=?').get(r.captain_id);
-   playerNotif(r.captain_id,'🏆 '+r.name+' played! +100 XP boost — Total Matches '+(a?a.matches:1)+', Level '+(Math.floor(Math.sqrt(((a&&a.xp)||0)/100))+1)+'.','winner');}
+   for(const rid of squadRegIds(r.players,r.captain_id)){
+    db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+100,matches=COALESCE(matches,0)+1 WHERE id=?').run(rid);
+    const a=db.prepare('SELECT xp,matches FROM accounts WHERE id=?').get(rid);
+    playerNotif(rid,'🏆 '+r.name+' played! +100 XP boost — Total Matches '+(a?a.matches:1)+', Level '+(Math.floor(Math.sqrt(((a&&a.xp)||0)/100))+1)+'.','winner');}}
  }catch(e){}}
 function pubMatch(m,a,admin){const md=MODES[m.mode]||MODES.squad;let o={};try{o=JSON.parse(m.opts||'{}')}catch{}
  const booked=db.prepare('SELECT slot,team FROM bookings WHERE match_id=? ORDER BY slot').all(m.id);
@@ -541,7 +547,7 @@ const __pgaHandler=async(req,res)=>{
     const takenUids=new Set();for(const bk of db.prepare('SELECT players FROM bookings WHERE match_id=?').all(m.id)){try{JSON.parse(bk.players).forEach(pl=>takenUids.add(String(pl.uid)))}catch{}}
     const dupP=norm.find(x=>takenUids.has(x.uid));if(dupP)return send(res,409,{error:'Player UID '+dupP.uid+' is already booked in another squad in '+m.name+'. One UID can play in only one squad.'});
    db.prepare('INSERT INTO bookings(slot,team,captain_id,players,created,rank,mode,match_id) VALUES(?,?,?,?,?,?,?,?)').run(slot,b.team,a.id,JSON.stringify(norm),now(),b.rank||'',m.mode,m.id);
-   db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(a.id); /* +50 XP ek baar; Total Match Live End par settleEndedBookings se */
+   for(const rid of squadRegIds(norm,a.id)){db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(rid);playerNotif(rid,'🎟️ '+m.name+' slot '+slot+' booked — +50 XP! Squad ke registered player ko XP mil gaya.','winner')} /* +50 XP squad ke registered sab ko ek baar, unregistered ko nahi */
    db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run(m.name+' booking',(MODES[m.mode].label)+' Slot '+slot+' '+b.team,now());
    db.prepare('INSERT INTO notifications(text,slot,team,created) VALUES(?,?,?,?)').run('🎟️ '+m.name+' — Slot '+slot+' booked by '+b.team+' ('+MODES[m.mode].label+', Captain '+a.name+', UID '+a.uid+(b.rank?', Rank '+b.rank:'')+')',slot,b.team,now());
    pgaBump('bookings');return send(res,200,{ok:true,matchId:m.id,slot,team:b.team});
@@ -556,9 +562,9 @@ const __pgaHandler=async(req,res)=>{
   }
   if(p==='/api/cancel-booking'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
    const m=getMatch(b.matchId);if(!m)return send(res,404,{error:'Match not found'});
-   const bk0=db.prepare('SELECT counted FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);
+   const bk0=db.prepare('SELECT counted,players FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);
    const r=db.prepare('DELETE FROM bookings WHERE match_id=? AND captain_id=?').run(m.id,a.id);
-    if(r.changes){db.prepare('UPDATE accounts SET xp=MAX(0,xp-?),matches=MAX(0,matches-?) WHERE id=?').run(bk0&&bk0.counted?150:50,bk0&&bk0.counted?1:0,a.id);
+    if(r.changes){for(const rid of squadRegIds(bk0&&bk0.players,a.id))db.prepare('UPDATE accounts SET xp=MAX(0,xp-?),matches=MAX(0,matches-?) WHERE id=?').run(bk0&&bk0.counted?150:50,bk0&&bk0.counted?1:0,rid);
       db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('❌ '+m.name+' — booking cancelled by '+a.name+' (UID '+a.uid+')',now());}
    return send(res,200,{ok:true,matchId:m.id,removed:r.changes})}
   if(p==='/api/proof'&&req.method==='POST'){
@@ -1147,17 +1153,30 @@ const __pgaHandler=async(req,res)=>{
      const slotUids=new Set();pub.slots.forEach(x=>x.players.forEach(p=>slotUids.add(p.uid)));
      const entriesIn=(Array.isArray(b.entries)?b.entries:[]).slice(0,60)
        .map(x=>({uid:String(x.uid||'').replace(/\D/g,''),
+         name:String(x.name||x.ign||'').trim().slice(0,40),
+         pgaid:String(x.pgaid||'').trim(),
          kills:Math.max(0,Math.min(60,parseInt(x.kills)||0))}))
-       .filter(x=>x.uid);
+       .filter(x=>x.uid||x.name||x.pgaid);
      if(!entriesIn.length)return send(res,400,{error:'Slot wale naam ke aage kills bharo, phir OK dabao'});
      const captainUids=new Set(pub.slots.map(x=>String(x.captainUid||'')).filter(Boolean));
      let applied={};try{applied=JSON.parse(rec.applied||'{}')}catch{}
      const updated=[],ignored=[],savedEntries=[],seen=new Set();
      db.exec('BEGIN');
      try{
+      const slotPlayers=[];pub.slots.forEach(x=>x.players.forEach(p=>slotPlayers.push(p)));
+      const nrm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+      const cor=s=>nrm(s).replace(/\d+$/,'');
       for(const en of entriesIn){
-       if(seen.has(en.uid))continue;seen.add(en.uid);
-       const a=slotUids.has(en.uid)?regAccByUid(en.uid):null;
+       /* naam/PGAID/UID/game name se automatic match — select nahi karna */
+       let sp=slotPlayers.find(p=>en.uid&&p.uid===en.uid)
+         ||slotPlayers.find(p=>en.pgaid&&p.pgaid===en.pgaid)
+         ||slotPlayers.find(p=>en.name&&nrm(p.name)===nrm(en.name));
+       if(!sp&&en.name&&cor(en.name).length>=3){
+         const cand=slotPlayers.filter(p=>cor(p.name)===cor(en.name));
+         if(cand.length===1)sp=cand[0];}
+       const enUid=sp?sp.uid:en.uid;
+       if(seen.has(enUid))continue;seen.add(enUid);
+       const a=sp?regAccByUid(sp.uid):null;
        if(!a){ignored.push('1 player registered/slot me nahi tha — record me naam nahi dala');continue}
        const key='uid:'+a.uid;
        const prev=applied[key]||null;
@@ -1169,7 +1188,7 @@ const __pgaHandler=async(req,res)=>{
        const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);
        applied[key]={name:a.name||a.ign||'',uid:a.uid,pgaid:a.pgaid||'',kills:en.kills,registered:true};
        savedEntries.push({name:a.name||a.ign||'',uid:String(a.uid),pgaid:a.pgaid||'',kills:en.kills});
-       if(delta!==0||first)playerNotif(a.id,'🏆 '+rec.folder+' ('+rec.title+') — 🎯 '+en.kills+' kills! Leaderboard update ho gaya, total kills '+(after.kills||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner');
+       if(delta!==0||first)playerNotif(a.id,'🏆 '+rec.folder+' ('+rec.title+') — 🎯 '+en.kills+' kills, +'+(delta*10+matchBonus*100)+' XP! Leaderboard update ho gaya, total kills '+(after.kills||0)+', total XP '+(after.xp||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner');
        updated.push({name:a.name,pgaid:a.pgaid||'',uid:a.uid,kills:en.kills,delta,totalKills:after.kills||0,
          xpGain:delta*10+matchBonus*100,level:Math.floor(Math.sqrt((after.xp||0)/100))+1});
       }
@@ -1198,7 +1217,7 @@ const __pgaHandler=async(req,res)=>{
      let targets=[];if(Array.isArray(b.uids)&&b.uids.length){const seenU=new Set();for(const u of b.uids){const key=String(u);if(seenU.has(key))continue;seenU.add(key);const t=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(key,key);if(t)targets.push(t)}}else if(b.target==='booked')targets=db.prepare('SELECT DISTINCT a.* FROM accounts a JOIN bookings bk ON bk.captain_id=a.id').all();else if(b.accountId||b.pgaid||b.uid){const t=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(t)targets=[t]}else targets=db.prepare('SELECT * FROM accounts').all();
      db.exec('BEGIN');try{for(const t of targets){const msg=text.replace(/\{name\}/gi,t.ign||t.name||'Warrior').replace(/\{ign\}/gi,t.ign||t.name||'Warrior').replace(/\{pgaid\}/gi,t.pgaid||'');db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(msg,now(),t.id,kind,'PGA ESPORTS')}db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
      return send(res,200,{ok:true,sent:targets.length})}
-   if(p==='/api/admin/winner'&&req.method==='POST'){const w=b.winner||b;const withRanking=b.withRanking!==false;const prevId=getSet('winnerId','');if(!w.id)w.id='w-'+crypto.createHash('sha256').update(JSON.stringify(w.players||[])+(w.team||'')).digest('hex').slice(0,16);const dup=withRanking&&String(w.id)===String(prevId);setSet('winner',JSON.stringify(w));if(withRanking&&!dup){setSet('winnerId',String(w.id));const seenPl=new Set();const players=(w.players||[]).filter(pl=>{const k=String(pl.uid||pl.pgaid||pl.name||'');if(seenPl.has(k))return false;seenPl.add(k);return true});db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run('🏆 BOOYAH! '+(w.team||'Winner squad')+' won the match — winner slide Home par live hai!',now(),null,'winner','PGA ESPORTS');for(const pl of players){if(pl.registered===false)continue;const a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||''),String(pl.pgaid||''));if(a){const k=Math.max(0,Math.min(60,parseInt(pl.kills)||0));db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id)}}}return send(res,200,{ok:true,winner:w,duplicate:!!dup})}
+   if(p==='/api/admin/winner'&&req.method==='POST'){const w=b.winner||b;const withRanking=b.withRanking!==false;const prevId=getSet('winnerId','');if(!w.id)w.id='w-'+crypto.createHash('sha256').update(JSON.stringify(w.players||[])+(w.team||'')).digest('hex').slice(0,16);const dup=withRanking&&String(w.id)===String(prevId);setSet('winner',JSON.stringify(w));if(withRanking&&!dup){setSet('winnerId',String(w.id));const seenPl=new Set();const players=(w.players||[]).filter(pl=>{const k=String(pl.uid||pl.pgaid||pl.name||'');if(seenPl.has(k))return false;seenPl.add(k);return true});db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run('🏆 BOOYAH! '+(w.team||'Winner squad')+' won the match — winner slide Home par live hai!',now(),null,'winner','PGA ESPORTS');for(const pl of players){if(pl.registered===false)continue;let a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||'').replace(/\D/g,'')||'x',String(pl.pgaid||''));if(!a&&pl.name){const nk=String(pl.name).toLowerCase().replace(/[^a-z0-9]/g,'');const cand=db.prepare("SELECT * FROM accounts WHERE status='active'").all().filter(x=>String(x.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk||String(x.ign||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk);if(cand.length===1)a=cand[0]}if(a){const k=Math.max(0,Math.min(60,parseInt(pl.kills)||0));db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id);const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);playerNotif(a.id,'🏆 BOOYAH winner! 🎯 '+k+' kills, +'+(100+k*10)+' XP. Total XP '+(after.xp||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner')}}}return send(res,200,{ok:true,winner:w,duplicate:!!dup})}
 if(p==='/api/admin/ranking-official'&&req.method==='POST'){
      /* OFFICIAL RANKING (Abdullah 2026-12-15): screenshot se 48 naam+kills.
         Sirf registered (game IGN match) player ka kills/XP/matches/level badhega,
@@ -1218,8 +1237,10 @@ if(p==='/api/admin/ranking-official'&&req.method==='POST'){
          const name=String(pl.name||'').trim().slice(0,40); if(!name)continue;
          const nk=norm(name); if(!nk||seenName.has(nk))continue; seenName.add(nk);
          const kills=Math.max(0,Math.min(60,parseInt(pl.kills)||0));
-         let cand=accs.filter(a=>norm(a.name)===nk);
-         if(!cand.length&&core(name).length>=3)cand=accs.filter(a=>core(a.name)===core(name));
+         let cand=accs.filter(a=>(pl.uid&&String(a.uid)===String(pl.uid).replace(/\D/g,''))
+           ||(pl.pgaid&&a.pgaid===String(pl.pgaid).trim()));
+         if(!cand.length)cand=accs.filter(a=>norm(a.name)===nk||norm(a.ign)===nk);
+         if(!cand.length&&core(name).length>=3)cand=accs.filter(a=>core(a.name)===core(name)||core(a.ign)===core(name));
          if(cand.length!==1){ignored.push(name+(cand.length>1?' (same naam ke 2 account — PGAID se check karo)':''));continue}
          const a=cand[0]; if(seenAcc.has(a.id))continue; seenAcc.add(a.id);
          const xpGain=100+kills*10; /* official match +100 XP, 1 kill +10 XP */
@@ -1234,7 +1255,7 @@ if(p==='/api/admin/ranking-official'&&req.method==='POST'){
      }catch(e){db.exec('ROLLBACK');throw e}
      return send(res,200,{ok:true,duplicate:false,matchName,updated,ignored})}
    if(p==='/api/admin/badge'&&req.method==='POST'){const a=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(!a)return send(res,404,{error:'Account not found'});const on=(b.approve!==undefined?!!b.approve:(b.give!==undefined?!!b.give:!!b.on));db.prepare('UPDATE accounts SET badge=?,blue_tick=?,badge_status=? WHERE id=?').run(on?1:0,on?1:0,on?'approved':(b.reject?'rejected':'removed'),a.id);playerNotif(a.id,on?('Congratulations '+(a.name||'Warrior')+'! The admin watched your gameplay and gave you the PGA BADGE — the eagle badge now shows on your profile corner, Home and Rankings, and 📞 call support is unlocked: the call symbol now shows in your PGA Chats. '+(a.pgaid||'')):('Warrior, the admin has removed your PGA Badge. Call support is now locked — support is chat only. '+(a.pgaid||'')),'bot');return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
-   if(p==='/api/admin/booking/delete'&&req.method==='POST'){const bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND slot=?').get(b.matchId,parseInt(b.slot));const r=db.prepare('DELETE FROM bookings WHERE match_id=? AND slot=?').run(b.matchId,parseInt(b.slot));if(r.changes&&bk)db.prepare('UPDATE accounts SET xp=MAX(0,xp-?),matches=MAX(0,matches-?) WHERE id=?').run(bk.counted?150:50,bk.counted?1:0,bk.captain_id);return send(res,200,{ok:true,removed:r.changes})}
+   if(p==='/api/admin/booking/delete'&&req.method==='POST'){const bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND slot=?').get(b.matchId,parseInt(b.slot));const r=db.prepare('DELETE FROM bookings WHERE match_id=? AND slot=?').run(b.matchId,parseInt(b.slot));if(r.changes&&bk)for(const rid of squadRegIds(bk.players,bk.captain_id))db.prepare('UPDATE accounts SET xp=MAX(0,xp-?),matches=MAX(0,matches-?) WHERE id=?').run(bk.counted?150:50,bk.counted?1:0,rid);return send(res,200,{ok:true,removed:r.changes})}
    if(p==='/api/admin/tickets/delete'&&req.method==='POST'){db.prepare('DELETE FROM tickets WHERE id=?').run(b.id);return send(res,200,{ok:true})}
    if(p==='/api/admin/tickets/delete-thread'&&req.method==='POST'){const uid=String(b.uid||'').replace(/\D/g,'');if(!uid)return send(res,400,{error:'UID chahiye'});const r=db.prepare('DELETE FROM tickets WHERE uid=?').run(uid);return send(res,200,{ok:true,uid,removed:r.changes})}
    if(p==='/api/admin/factory-reset'&&req.method==='POST'){
