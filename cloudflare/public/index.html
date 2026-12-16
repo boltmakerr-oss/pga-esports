@@ -2,23 +2,62 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script id="pga-api-base">
+/* Public link pgaesports.web.app (Firebase) hai; server Cloudflare Worker par hai.
+   Sirf in do hostname par /api fetch + WebSocket Worker par jayega,
+   baaki jagah (pages.dev/local) relative hi rahega. UI/feature same hai. */
+(function(){'use strict';
+var host=location.hostname;
+if(host!=='pgaesports.web.app'&&host!=='pgaesports.firebaseapp.com')return;
+var API='https://pgaesports-api.boltmakerr.workers.dev';
+var WSAPI='wss://pgaesports-api.boltmakerr.workers.dev';
+window.__PGA_API_BASE=API;
+var origFetch=window.fetch;
+window.fetch=function(input,init){
+ try{
+  if(typeof input==='string'&&input.indexOf('/api/')===0)
+   return origFetch.call(window,API+input,init);
+  if(typeof input==='string'&&input.indexOf(location.origin+'/api/')===0)
+   return origFetch.call(window,API+input.slice(location.origin.length),init);
+  if(input&&typeof input==='object'&&input.url){
+   var u=new URL(input.url);
+   if(u.origin===location.origin&&u.pathname.indexOf('/api/')===0)
+    return origFetch.call(window,new Request(API+u.pathname+u.search,input),init);
+  }
+ }catch(e){}
+ return origFetch.call(window,input,init);
+};
+var OrigWS=window.WebSocket;
+function PGAWebSocket(url,protocols){
+ var u=String(url);
+ var sameWs=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/';
+ if(u.indexOf(sameWs)===0)u=WSAPI+'/api/'+u.slice(sameWs.length);
+ else if(u.indexOf('/api/')===0)u=WSAPI+u;
+ return protocols!==undefined?new OrigWS(u,protocols):new OrigWS(u);
+}
+PGAWebSocket.prototype=OrigWS.prototype;
+PGAWebSocket.CONNECTING=OrigWS.CONNECTING;PGAWebSocket.OPEN=OrigWS.OPEN;
+PGAWebSocket.CLOSING=OrigWS.CLOSING;PGAWebSocket.CLOSED=OrigWS.CLOSED;
+window.WebSocket=PGAWebSocket;
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="eagle.jpg">
 <title>PGA ESPORTS — Free Fire Tournament | Free Match Slot Booking, Room ID</title>
-<link rel="canonical" href="https://pga-esports.onrender.com/">
+<link rel="canonical" href="https://pgaesports.web.app/">
 <meta name="description" content="PGA ESPORTS — Free Fire tournament arena by Pro Gamer Arena. Solo, Duo and Squad free match slot booking on Bermuda, Kalahari and Purgatory. Book your slot, get Room ID and password, climb rankings and win BOOYAH.">
 <meta name="keywords" content="PGA ESPORTS, PGA eSports, Free Fire tournament, free match slot booking, Free Fire custom room, Room ID password, Bermuda squad match, Pro Gamer Arena">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website"><meta property="og:site_name" content="PGA ESPORTS">
 <meta property="og:title" content="PGA ESPORTS — Free Fire Tournament Arena">
 <meta property="og:description" content="Book your FREE MATCH slot, get Room ID + password and climb the rankings on PGA ESPORTS.">
-<meta property="og:url" content="https://pga-esports.onrender.com/"><meta property="og:image" content="https://pga-esports.onrender.com/eagle.jpg">
+<meta property="og:url" content="https://pgaesports.web.app/"><meta property="og:image" content="https://pgaesports.web.app/eagle.jpg">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="PGA ESPORTS — Free Fire Tournament">
 <meta name="twitter:description" content="Free Fire free match slot booking, Room ID, rankings and BOOYAH winners.">
-<meta name="twitter:image" content="https://pga-esports.onrender.com/eagle.jpg">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"PGA ESPORTS","alternateName":["PGA eSports","Pro Gamer Arena"],"url":"https://pga-esports.onrender.com/","description":"Free Fire tournament arena — free match slot booking, Room ID and rankings."}</script>
+<meta name="twitter:image" content="https://pgaesports.web.app/eagle.jpg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"PGA ESPORTS","alternateName":["PGA eSports","Pro Gamer Arena"],"url":"https://pgaesports.web.app/","description":"Free Fire tournament arena — free match slot booking, Room ID and rankings."}</script>
 
 <meta name="description" content="PGA ESPORTS — Free Fire tournament arena. Solo 48, Duo 24 and Squad 12 slot matches on Bermuda and more maps. Book your FREE MATCH slot and get the Room ID + password before the match.">
 <meta property="og:title" content="PGA ESPORTS — Free Fire Tournament Arena">

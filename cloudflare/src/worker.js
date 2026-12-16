@@ -223,12 +223,48 @@ export class PgaServer {
   }
 }
 
+// ---------- CORS: public page pgaesports.web.app (Firebase) se aata hai ----------
+// Sirf ye do origin browser me API padh sakte hain. Same-origin (pages.dev/
+// local) ko CORS header ki zaroorat nahi, wo pehle jaisa chalta rahega.
+// Token Bearer header me jata hai, cookie nahi — isliye credentials allow nahi.
+const CORS_ORIGINS = new Set([
+  'https://pgaesports.web.app',
+  'https://pgaesports.firebaseapp.com',
+]);
+function corsHeaders(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-None-Match',
+    'Access-Control-Expose-Headers': 'ETag',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
+  };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
+      const origin = request.headers.get('Origin') || '';
+      const allowed = CORS_ORIGINS.has(origin);
+      const sameOrigin = origin === url.origin;
+      // OPTIONS preflight: sirf allowed origin ko haan, baaki ko saaf na
+      if (request.method === 'OPTIONS') {
+        if (allowed) return new Response(null, { status: 204, headers: corsHeaders(origin) });
+        return new Response('origin allowed nahi', { status: 403, headers: { Vary: 'Origin' } });
+      }
+      // WebSocket par CORS nahi hota, isliye Origin khud check karo:
+      // allowed Firebase origin, same-origin, ya bina Origin (native/test) chalega
+      if (request.headers.get('Upgrade') === 'websocket' && origin && !allowed && !sameOrigin)
+        return new Response('origin allowed nahi', { status: 403 });
       const id = env.PGA_SERVER.idFromName('pga-esports-main');
-      return env.PGA_SERVER.get(id).fetch(request);
+      const res = await env.PGA_SERVER.get(id).fetch(request);
+      // 101 WebSocket upgrade ko haath mat lagao (CORS header wahan chahiye bhi nahi)
+      if (!allowed || res.status === 101) return res;
+      const headers = new Headers(res.headers);
+      for (const [k, v] of Object.entries(corsHeaders(origin))) headers.set(k, v);
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers, webSocket: res.webSocket });
     }
     // static: Workers Static Assets (unlimited bandwidth free)
     return env.ASSETS.fetch(request);

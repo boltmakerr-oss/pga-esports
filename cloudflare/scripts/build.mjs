@@ -98,6 +98,54 @@ for (const [from, to] of reps) {
 }
 console.log('index polling replacements applied:', applied, '/', reps.length);
 
+// ---------- public link pgaesports.web.app (Firebase Hosting) ----------
+// Page Firebase par khulta hai, API/WebSocket peeche wale Cloudflare Worker
+// par jata hai. pages.dev/local par relative hi rehta hai. UI same hai,
+// sirf /api wale fetch + WebSocket ka pata badalta hai (sabse pehla script,
+// taaki har api() helper aur call audio relay cover ho jaye).
+h = h.split('https://pga-esports.onrender.com').join('https://pgaesports.web.app');
+const apiBaseScript = `<script id="pga-api-base">
+/* Public link pgaesports.web.app (Firebase) hai; server Cloudflare Worker par hai.
+   Sirf in do hostname par /api fetch + WebSocket Worker par jayega,
+   baaki jagah (pages.dev/local) relative hi rahega. UI/feature same hai. */
+(function(){'use strict';
+var host=location.hostname;
+if(host!=='pgaesports.web.app'&&host!=='pgaesports.firebaseapp.com')return;
+var API='https://pgaesports-api.boltmakerr.workers.dev';
+var WSAPI='wss://pgaesports-api.boltmakerr.workers.dev';
+window.__PGA_API_BASE=API;
+var origFetch=window.fetch;
+window.fetch=function(input,init){
+ try{
+  if(typeof input==='string'&&input.indexOf('/api/')===0)
+   return origFetch.call(window,API+input,init);
+  if(typeof input==='string'&&input.indexOf(location.origin+'/api/')===0)
+   return origFetch.call(window,API+input.slice(location.origin.length),init);
+  if(input&&typeof input==='object'&&input.url){
+   var u=new URL(input.url);
+   if(u.origin===location.origin&&u.pathname.indexOf('/api/')===0)
+    return origFetch.call(window,new Request(API+u.pathname+u.search,input),init);
+  }
+ }catch(e){}
+ return origFetch.call(window,input,init);
+};
+var OrigWS=window.WebSocket;
+function PGAWebSocket(url,protocols){
+ var u=String(url);
+ var sameWs=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/';
+ if(u.indexOf(sameWs)===0)u=WSAPI+'/api/'+u.slice(sameWs.length);
+ else if(u.indexOf('/api/')===0)u=WSAPI+u;
+ return protocols!==undefined?new OrigWS(u,protocols):new OrigWS(u);
+}
+PGAWebSocket.prototype=OrigWS.prototype;
+PGAWebSocket.CONNECTING=OrigWS.CONNECTING;PGAWebSocket.OPEN=OrigWS.OPEN;
+PGAWebSocket.CLOSING=OrigWS.CLOSING;PGAWebSocket.CLOSED=OrigWS.CLOSED;
+window.WebSocket=PGAWebSocket;
+})();
+</script>`;
+if (!h.includes('<meta charset="utf-8">')) throw new Error('index meta charset nahi mila');
+h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + apiBaseScript);
+
 const pushClient = `<script id="pga-cloudflare-push">
 /* Cloudflare permanent host: server push (WebSocket) — chat/notification/call/
    ban/badge turant aayega bina har second poll kiye. Poll sirf 20-25s fallback hai.

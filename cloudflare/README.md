@@ -1,12 +1,22 @@
-# PGA ESPORTS — Cloudflare Permanent Free Host
+# PGA ESPORTS — Permanent Free Host (Firebase page + Cloudflare server)
 
-Public link sirf ek: **https://pgaesports.pages.dev**
+Public link sirf ek: **https://pgaesports.web.app** (Firebase Hosting free)
 Card/billing kabhi nahi. Render purana wala backup hai, use chhuna nahi.
+`pgaesports.pages.dev` backup link hai, player ko web.app wala hi do.
 
 ## Kaise chalta hai
-- `pages/` = Cloudflare Pages project `pgaesports` (static site, unlimited bandwidth free).
-  `pages/functions/api/[[path]].js` har `/api/*` request (chat/notification/call
-  WebSocket samet) peeche wale Worker ko bhejta hai.
+- Page **Firebase Hosting** (`firebase.json`, public folder = `public/`) se
+  khulta hai. index.html ka pehla script (`pga-api-base`) hostname
+  `pgaesports.web.app` / `pgaesports.firebaseapp.com` dekh kar saare `/api`
+  fetch + WebSocket (chat/notification/call push + audio relay) peeche wale
+  Worker `https://pgaesports-api.boltmakerr.workers.dev` par bhejta hai.
+  pages.dev/local par relative hi rehta hai. UI/feature bilkul same hai.
+- Worker CORS sirf `https://pgaesports.web.app` aur
+  `https://pgaesports.firebaseapp.com` origin ko allow karta hai
+  (OPTIONS preflight + Authorization header; WebSocket Origin bhi check hota hai).
+- `pages/` = Cloudflare Pages backup project `pgaesports` (static site,
+  unlimited bandwidth free). `pages/functions/api/[[path]].js` har `/api/*`
+  request peeche wale Worker ko bhejta hai.
 - Peeche wala Worker `pgaesports-api` (internal, player ko iska link nahi milta):
   ek Durable Object (SQLite-backed, free plan) pura original v0.69 `server.js`
   logic chalata hai — koi feature/box/button nahi hata.
@@ -36,7 +46,7 @@ Deploy ke baad Worker → Settings → Variables and Secrets me ye secrets lagao
 dashboard se nayi banao — chat/file me kabhi mat likho):
 `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `PGA_BREVO_API_KEY`, `PGA_OTP_FROM`
 
-**2) Public Pages project `pgaesports`** (= https://pgaesports.pages.dev):
+**2) Backup Pages project `pgaesports`** (= https://pgaesports.pages.dev, backup link):
 Workers & Pages → Create → Pages → Connect to Git → repo `pga-esports` →
 - Project name: `pgaesports` (available na ho to ruk kar Abdullah se puchho)
 - Production branch: `main`
@@ -47,8 +57,29 @@ Workers & Pages → Create → Pages → Connect to Git → repo `pga-esports` �
   Durable Object binding `pages/wrangler.toml` me hai (script_name
   `pgaesports-api`), isliye Worker pehle deploy hona chahiye.
 
-**3) Live check:** https://pgaesports.pages.dev kholo, login/booking/chat/call
-dono account + admin se check karo. Purana data (Deadly #10001) dikhna chahiye.
+**3) Public page Firebase Hosting par** (= https://pgaesports.web.app):
+Pehle Worker deploy + secrets ho jayein (upar step 1), phir:
+1. https://console.firebase.google.com par boltmakerr@gmail.com se login,
+   "Add project" → project naam/ID **`pgaesports`** rakho (Spark free plan,
+   card bilkul nahi; Blaze/upgrade mange to ruk jao). Naam `pgaesports`
+   available na ho to ruk kar Abdullah se puchho, dusra naam khud mat chuno —
+   link project ID se banta hai, naam badla to link badal jayega.
+2. Project me Hosting kholo → "Get started" (CLI wala raasta).
+3. Apne computer par is `cloudflare/` folder me:
+   - `node scripts/build.mjs && node scripts/copy-assets.mjs`
+     (public/index.html + eagle/arena/mp3 assets ready honge)
+   - `npm install -g firebase-tools` (ek baar)
+   - `firebase login` (boltmakerr@gmail.com)
+   - `firebase deploy --only hosting`
+     (`.firebaserc` me project `pgaesports` pehle se likha hai,
+     `firebase.json` public folder + SPA rewrite + cache headers deta hai)
+4. Live check: https://pgaesports.web.app kholo, login/booking/chat/call
+   dono account + admin se check karo. Purana data (Deadly #10001) dikhna
+   chahiye. `https://pgaesports.firebaseapp.com` bhi wahi site kholega.
+   Dhyaan: Firebase free (Spark) bandwidth ~360 MB/day (~10 GB/month) hai —
+   page+assets cache hote hain isliye normal use chalega, par bahut zyada
+   naye player ek din me aayein to limit par site ruk sakti hai (paisa nahi
+   katega, card hi nahi laga). Tab pages.dev backup link kaam aayega.
 
 ## Deploy — haath se (wrangler CLI, backup tareeka)
 Pehle Cloudflare login: `wrangler login` (browser khulega, boltmakerr@gmail.com
@@ -66,8 +97,9 @@ Google login, koi card nahi). Ya API token: dashboard → My Profile → API Tok
 4. Pages deploy: `cd pages && wrangler pages deploy ../public --project-name pgaesports`
    (project naam `pgaesports` available hona chahiye; na ho to ruk kar Abdullah
    se puchho, dusra naam khud mat chuno.)
-5. Live check: https://pgaesports.pages.dev kholo, login/booking/chat/call
-   dono account + admin se check karo. Purana data (Deadly #10001) dikhna chahiye.
+5. Live check: https://pgaesports.web.app kholo (Firebase deploy upar step 3),
+   login/booking/chat/call dono account + admin se check karo. Purana data
+   (Deadly #10001) dikhna chahiye.
 
 ## Local test
 ```
@@ -81,7 +113,8 @@ Local test live Turso ko nahi chhuta (secret nahi = local demo data).
 
 ## Dhyaan
 - `.dev.vars` aur secret values kabhi git/chat me nahi.
-- Free limit: Workers 100,000 requests/day, Durable Objects 100,000/day.
+- Free limit: Firebase Hosting ~360 MB/day bandwidth; Workers 100,000
+  requests/day, Durable Objects 100,000/day.
   Push ki wajah se normal use iske andar rahega; bahut zyada player ek saath
   aayein to pehle chat/call slow ho sakta hai, paisa kabhi nahi katega
   (card hi nahi laga).

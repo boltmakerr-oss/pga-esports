@@ -1,5 +1,6 @@
 # PGA ESPORTS — peeche wala Worker (internal). Public link sirf
-# https://pgaesports.pages.dev hai (pages/ folder). Card/billing kabhi nahi.
+# https://pgaesports.web.app hai (Firebase Hosting, firebase.json).
+# pages.dev backup hai. Card/billing kabhi nahi.
 name = "pgaesports-api"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
