@@ -258,7 +258,7 @@ export default {
       // allowed Firebase origin, same-origin, ya bina Origin (native/test) chalega
       if (request.headers.get('Upgrade') === 'websocket' && origin && !allowed && !sameOrigin)
         return new Response('origin allowed nahi', { status: 403 });
-      const id = env.PGA_SERVER.idFromName('pga-esports-main');
+      const id = env.PGA_SERVER.idFromName('pga-esports-main-v2');
       const res = await env.PGA_SERVER.get(id).fetch(request);
       // 101 WebSocket upgrade ko haath mat lagao (CORS header wahan chahiye bhi nahi)
       if (!allowed || res.status === 101) return res;

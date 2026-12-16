@@ -22,6 +22,125 @@ must("delete r.blockCall;delete r.blockChat;if(r.pfp&&r.pfp.length>250000)r.pfp=
 must("initDb().catch(e=>console.error('initDb',e)).finally(()=>{",
      "const __pgaInitPromise=initDb().catch(e=>console.error('initDb',e));__pgaInitPromise.finally(()=>{",
      'init promise');
+// 2c) Turso restore safety: restore fail ho to journal BAND + factory reset
+// band — fresh seed galti se Turso ka purana data kabhi overwrite/delete na kare
+must("let journal=[],journalOn=false,flushing=false,flushTimer=null;",
+     "let journal=[],journalOn=false,flushing=false,flushTimer=null,tursoRestoreOk=false;",
+     'turso restore flag');
+must("  }catch(e){console.error('Turso init fail, local DB se chal raha hai:',e.message)}",
+     "   tursoRestoreOk=true;\n  }catch(e){console.error('Turso init fail, local DB se chal raha hai, journal BAND hai taaki purana data na ude:',e.message)}",
+     'turso restore ok flag');
+must(" journalOn=true;\n dedupeAccounts();",
+     " journalOn=!TURSO_ON||tursoRestoreOk;\n dedupeAccounts();",
+     'journal sirf restore ok par');
+must("function factoryReset(force){\n const done=",
+     "function factoryReset(force){\n if(!force&&TURSO_ON&&!tursoRestoreOk)return false; /* restore fail = reset kabhi nahi */\n const done=",
+     'factory reset guard');
+// 2d) presence heartbeat slow poll ke hisab se: window 12s -> 3min,
+// admin chat presence expiry 6s -> 3min (ring/connected feel waisa hi)
+must("if(nowMs-ts<12000)return true", "if(nowMs-ts<180000)return true", 'presence window');
+must("global.__pgaAdminPresence[uid]=Date.now()+6000",
+     "global.__pgaAdminPresence[uid]=Date.now()+180000", 'admin presence expiry');
+
+// 2e) ANALYTICS + SPONSOR AD (daily report, halki request):
+// din ke counter Turso journal me, purana data untouched. AdSense/AdMob nahi,
+// sirf admin ka apna sponsor banner (khaali = jagah hide).
+must("const TABLES=['match_records','call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes'];",
+     "const TABLES=['match_records','call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes','analytics_daily','analytics_seen'];",
+     'analytics tables list');
+must("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);",
+     "CREATE TABLE IF NOT EXISTS analytics_daily(day TEXT PRIMARY KEY,visits INTEGER DEFAULT 0,uniques INTEGER DEFAULT 0,signups INTEGER DEFAULT 0,logins INTEGER DEFAULT 0,bookings INTEGER DEFAULT 0,duration_sec INTEGER DEFAULT 0,duration_count INTEGER DEFAULT 0,ad_impressions INTEGER DEFAULT 0,ad_clicks INTEGER DEFAULT 0);CREATE TABLE IF NOT EXISTS analytics_seen(day TEXT,device TEXT,ad_count INTEGER DEFAULT 0,PRIMARY KEY(day,device));CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);",
+     'analytics local schema');
+must("`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)`,",
+     "`CREATE TABLE IF NOT EXISTS analytics_daily(day TEXT PRIMARY KEY,visits INTEGER DEFAULT 0,uniques INTEGER DEFAULT 0,signups INTEGER DEFAULT 0,logins INTEGER DEFAULT 0,bookings INTEGER DEFAULT 0,duration_sec INTEGER DEFAULT 0,duration_count INTEGER DEFAULT 0,ad_impressions INTEGER DEFAULT 0,ad_clicks INTEGER DEFAULT 0)`,`CREATE TABLE IF NOT EXISTS analytics_seen(day TEXT,device TEXT,ad_count INTEGER DEFAULT 0,PRIMARY KEY(day,device))`,`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)`,",
+     'analytics turso schema');
+must("const setSet=(k,v)=>db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k,String(v));",
+     `const setSet=(k,v)=>db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k,String(v));
+const pgaDay=()=>new Date(Date.now()+19800000).toISOString().slice(0,10); /* IST din */
+const pgaBump=(col,n)=>{try{db.prepare('INSERT INTO analytics_daily(day,'+col+') VALUES(?,?) ON CONFLICT(day) DO UPDATE SET '+col+'=COALESCE('+col+',0)+excluded.'+col).run(pgaDay(),n||1)}catch(e){}};
+const pgaToday=()=>{const r=db.prepare('SELECT * FROM analytics_daily WHERE day=?').get(pgaDay())||{day:pgaDay()};
+ return {day:pgaDay(),visits:r.visits||0,uniques:r.uniques||0,signups:r.signups||0,logins:r.logins||0,
+  bookings:r.bookings||0,avgDurationSec:r.duration_count?Math.round((r.duration_sec||0)/r.duration_count):0,
+  durationCount:r.duration_count||0,adImpressions:r.ad_impressions||0,adClicks:r.ad_clicks||0}};
+const pgaSponsor=()=>({image:getSet('sponsor_image',''),link:getSet('sponsor_link','')});
+const pgaAdsAll=()=>{try{const a=JSON.parse(getSet('ads_json','[]'));if(Array.isArray(a)&&a.length)return a}catch(e){}
+ const sp=pgaSponsor();return sp.image&&sp.link?[{id:'ad-1',type:'image',media:[sp.image],link:sp.link,start:'',end:'',active:true}]:[]};
+const pgaAdsAuto=()=>getSet('ads_auto','1')!=='0';
+const pgaAdsLive=()=>{const nowMs=Date.now();
+ let live=pgaAdsAll().filter(a=>a&&a.active!==false&&a.link&&a.media&&a.media.length
+   &&(!a.start||Date.parse(a.start)<=nowMs)&&(!a.end||Date.parse(a.end)>=nowMs));
+ if(pgaAdsAuto()&&live.length>1){const k=Math.floor(nowMs/3600000)%live.length;
+   live=live.slice(k).concat(live.slice(0,k));}
+ return live};`,
+     'analytics helpers');
+// signup/login/booking din ke counter (asal success par hi)
+must("return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid))}); /* recovery code hata — Gmail OTP */",
+     "pgaBump('signups');return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid))}); /* recovery code hata — Gmail OTP */",
+     'signup counter');
+must("const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,a.id,now());\n   return send(res,200,{token:t,account:pub(a)});",
+     "const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,a.id,now());pgaBump('logins');\n   return send(res,200,{token:t,account:pub(a)});",
+     'login counter');
+must("return send(res,200,{ok:true,matchId:m.id,slot,team:b.team});",
+     "pgaBump('bookings');return send(res,200,{ok:true,matchId:m.id,slot,team:b.team});",
+     'booking counter');
+// analytics + sponsor endpoints (public-state se pehle)
+must("if(p==='/api/public-state'){settleEndedBookings();",
+     `if(p==='/api/analytics/visit'&&req.method==='POST'){
+   const dev=String(b.deviceId||'').slice(0,80);
+   if(!rateWin('visit:'+(dev||req.socket.remoteAddress||'x'),300,86400000)){
+     pgaBump('visits');
+     if(dev){const seen=db.prepare('INSERT OR IGNORE INTO analytics_seen(day,device) VALUES(?,?)').run(pgaDay(),dev);
+       if(seen.changes>0)pgaBump('uniques');}}
+   const seenRow=dev?db.prepare('SELECT ad_count FROM analytics_seen WHERE day=? AND device=?').get(pgaDay(),dev):null;
+   return send(res,200,{ok:true,ad:pgaSponsor(),ads:pgaAdsLive(),adCountToday:(seenRow&&seenRow.ad_count)||0});}
+  if(p==='/api/analytics/exit'&&req.method==='POST'){
+   const sec=Math.max(0,Math.min(86400,Math.round(Number(b.seconds)||0)));
+   if(sec>0){pgaBump('duration_sec',sec);pgaBump('duration_count');}
+   return send(res,200,{ok:true});}
+  if(p==='/api/analytics/ad'&&req.method==='POST'){
+   const n=Math.max(1,Math.min(50,parseInt(b.count)||1));
+   if(b.type==='impression'){pgaBump('ad_impressions',n);
+     const dev=String(b.deviceId||'').slice(0,80);
+     if(dev){db.prepare('INSERT INTO analytics_seen(day,device,ad_count) VALUES(?,?,?) ON CONFLICT(day,device) DO UPDATE SET ad_count=COALESCE(ad_count,0)+excluded.ad_count').run(pgaDay(),dev,n);}}
+   else if(b.type==='click')pgaBump('ad_clicks',n);
+   return send(res,200,{ok:true});}
+  if(p==='/api/admin/analytics'){
+   if(!adminAuth(req))return send(res,401,{error:'Admin login required'});
+   const days=Math.max(1,Math.min(30,parseInt(u.searchParams.get('days'))||7));
+   const rows=db.prepare('SELECT * FROM analytics_daily ORDER BY day DESC LIMIT ?').all(days)
+     .map(r=>({day:r.day,visits:r.visits||0,uniques:r.uniques||0,signups:r.signups||0,
+       logins:r.logins||0,bookings:r.bookings||0,
+       avgDurationSec:r.duration_count?Math.round((r.duration_sec||0)/r.duration_count):0,
+       adImpressions:r.ad_impressions||0,adClicks:r.ad_clicks||0}));
+   return send(res,200,{today:pgaToday(),days:rows,sponsor:pgaSponsor(),ads:pgaAdsAll(),adsAuto:pgaAdsAuto()});}
+  if(p==='/api/admin/ads'&&req.method==='POST'){
+   if(!adminAuth(req))return send(res,401,{error:'Admin login required'});
+   const list=Array.isArray(b.ads)?b.ads.slice(0,20):[];
+   for(const a of list){
+     if(!['image','video','carousel'].includes(a.type))return send(res,400,{error:'Ad type image/video/carousel hona chahiye'});
+     if(!Array.isArray(a.media)||!a.media.length||a.media.length>6)return send(res,400,{error:'Ad me 1-6 photo/video do'});
+     for(const m of a.media){if(!/^(data:(image|video)\\/|https:\\/\\/)/.test(String(m)))return send(res,400,{error:'Ad photo/video https link ya upload do'});
+       if(String(m).length>2000000)return send(res,400,{error:'Ad file bahut badi hai, chhoti do'});}
+     if(!/^https:\\/\\//.test(String(a.link||'')))return send(res,400,{error:'Ad link https:// se shuru hona chahiye'});
+     if(a.start&&a.end&&Date.parse(a.end)<=Date.parse(a.start))return send(res,400,{error:'Ad end time start ke baad hona chahiye'});}
+   setSet('ads_json',JSON.stringify(list));
+   if(b.auto!==undefined)setSet('ads_auto',b.auto?'1':'0');
+   return send(res,200,{ok:true,ads:pgaAdsAll(),adsAuto:pgaAdsAuto()});}
+  if(p==='/api/admin/sponsor'&&req.method==='POST'){
+   if(!adminAuth(req))return send(res,401,{error:'Admin login required'});
+   const image=String(b.image||''),link=String(b.link||'').trim();
+   if(image&&!/^(data:image\\/|https:\\/\\/)/.test(image))return send(res,400,{error:'Sponsor image URL ya photo do'});
+   if(image.length>2000000)return send(res,400,{error:'Sponsor photo bahut badi hai, chhoti photo do'});
+   if(link&&!/^https:\\/\\//.test(link))return send(res,400,{error:'Sponsor link https:// se shuru hona chahiye'});
+   setSet('sponsor_image',image);setSet('sponsor_link',link);
+   return send(res,200,{ok:true,sponsor:pgaSponsor()});}
+  if(p==='/api/public-state'){settleEndedBookings();`,
+     'analytics endpoints');
+// admin stats me aaj ke number
+must("emailOtp:!!(((process.env.PGA_RESEND_API_KEY",
+     "analytics:pgaToday(),emailOtp:!!(((process.env.PGA_RESEND_API_KEY",
+     'stats analytics');
+
 // 3) har DB write par push hook (chat/notification/call turant dusri side)
 must("st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);return r};",
      "st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);try{if(globalThis.__pgaOnWrite)globalThis.__pgaOnWrite(sql)}catch(e){}return r};",
@@ -46,50 +165,37 @@ console.log('src/server-core.js written', core.length);
 
 // ---------- index.html: polling fallback slow + push client ----------
 let h = readFileSync(join(root, 'source/index-v0.69.html'), 'utf8');
+// SMART POLL: WS connected 90-120s, disconnect 20-25s (call 4s), hidden 3min
 const reps = [
-  // notification sync 900ms -> 25s fallback (push se turant)
-  ['setInterval(function(){window.__pgaNotifSync()},900)', 'setInterval(function(){window.__pgaNotifSync()},25000)'],
-  // me poll 900ms -> 25s fallback (ban/badge/block push se turant)
-  ['setInterval(pollMe,900)', 'setInterval(pollMe,25000)'],
-  // notif panel/badge 700ms -> 25s fallback
-  ['poll();setInterval(poll,700);', 'poll();setInterval(poll,25000);'],
-  ['setInterval(function(){if(!panelOpen)paintBadge()},700)', 'setInterval(function(){if(!panelOpen)paintBadge()},25000)'],
-  // admin chat list poll -> 25s fallback (interval andar set hota hai, neeche generic)
-  // player chat thread 450ms -> 20s fallback
-  ["var poll=setInterval(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},450)",
-   "var poll=setInterval(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},20000)"],
-  ['__pgaRefreshThread(false);\n},450)', '__pgaRefreshThread(false);\n},20000)'],
-  // support replies 3s -> 20s fallback
-  ['setInterval(pollReplies,3000)', 'setInterval(pollReplies,20000)'],
-  // admin notif/presence 2s -> 20s fallback
-  ['setInterval(function(){pollNotif();pollPresence()},2000)', 'setInterval(function(){pollNotif();pollPresence()},20000)'],
-  // call signaling poll 300ms -> 4s fallback (push se turant ring/cut)
-  ['setInterval(poll,300);poll();', "setInterval(poll,4000);poll();document.addEventListener('pga-push-change',function(){poll()});"],
-  // presence heartbeat 1s -> 20s (server window bhi worker me bada hai)
-  ['setInterval(presence,1000);presence();', 'setInterval(presence,20000);presence();'],
-  // admin presence beat 2s -> 20s
-  ['setInterval(beat,2000)}', 'setInterval(beat,20000)}'],
-  // chats badge 5s -> 25s fallback
-  ['setInterval(function(){if(tok()&&!document.hidden)window.__pgaChatsBadge()},5000)',
-   'setInterval(function(){if(tok()&&!document.hidden)window.__pgaChatsBadge()},25000)'],
-  // announce/badge local 900ms (server fetch announceNewNotifs ke andar hai) -> 25s
-  ['setInterval(function(){announceNewNotifs(false);paintClientNotifBadge()},900)',
-   'setInterval(function(){announceNewNotifs(false);paintClientNotifBadge()},25000)'],
-  // admin chat list 700ms -> 20s fallback (push se turant)
-  ["renderChatList(inp?inp.value:'')}).catch(function(){})},700);",
-   "renderChatList(inp?inp.value:'')}).catch(function(){})},20000);"],
-  // WhatsApp thread refresh 700ms -> 20s fallback
-  ["if(poll)clearInterval(poll);poll=setInterval(function(){if(!document.getElementById('waThread')){clearInterval(poll);poll=null;return}refresh()},700);",
-   "if(poll)clearInterval(poll);poll=setInterval(function(){if(!document.getElementById('waThread')){clearInterval(poll);poll=null;return}refresh()},20000);"],
-  // block/badge me-lite 700ms -> 25s fallback (push se turant)
-  ['}).catch(function(){});\n},700);', '}).catch(function(){});\n},25000);'],
-  // call history 2.5s -> 20s, blocked list 4s -> 20s, login support 4s -> 20s
-  ["if(m&&!m.classList.contains('hidden')&&atok())load()},2500);",
-   "if(m&&!m.classList.contains('hidden')&&atok())load()},20000);"],
-  ["setInterval(function(){if(adminActive()&&document.getElementById('pgaBlockedList'))loadBlocked()},4000);",
-   "setInterval(function(){if(adminActive()&&document.getElementById('pgaBlockedList'))loadBlocked()},20000);"],
-  ['if(window.__lsServerFetch)window.__lsServerFetch();\n},4000);',
-   'if(window.__lsServerFetch)window.__lsServerFetch();\n},20000);'],
+  ["setInterval(function(){window.__pgaNotifSync()},900)", "window.__pgaPoll(function(){window.__pgaNotifSync()},20000,120000)"],
+  ["setInterval(pollMe,900)", "window.__pgaPoll(pollMe,20000,120000)"],
+  ["poll();setInterval(poll,700);", "poll();window.__pgaPoll(poll,20000,120000);"],
+  ["setInterval(function(){if(!panelOpen)paintBadge()},700)", "setInterval(function(){if(!panelOpen)paintBadge()},25000)"],
+  ["var poll=setInterval(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},450)", "var poll=window.__pgaPoll(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},20000,90000)"],
+  ["setInterval(function(){\n if(!document.hidden&&document.getElementById('pgaThread'))window.__pgaRefreshThread(false);\n},450);", "window.__pgaPoll(function(){\n if(!document.hidden&&document.getElementById('pgaThread'))window.__pgaRefreshThread(false);\n},20000,90000);"],
+  ["setInterval(pollReplies,3000)", "window.__pgaPoll(pollReplies,20000,90000)"],
+  ["setInterval(function(){pollNotif();pollPresence()},2000)", "window.__pgaPoll(function(){pollNotif();pollPresence()},20000,120000)"],
+  ["setInterval(poll,300);poll();", "window.__pgaPoll(poll,4000,90000);poll();document.addEventListener('pga-push-change',function(){poll()});"],
+  ["setInterval(presence,1000);presence();", "window.__pgaPoll(presence,20000,90000);presence();"],
+  ["setInterval(beat,2000)}", "window.__pgaPoll(beat,20000,90000)}"],
+  ["setInterval(function(){if(tok()&&!document.hidden)window.__pgaChatsBadge()},5000)", "window.__pgaPoll(function(){if(tok()&&!document.hidden)window.__pgaChatsBadge()},20000,120000)"],
+  ["setInterval(function(){announceNewNotifs(false);paintClientNotifBadge()},900)", "setInterval(function(){announceNewNotifs(false);paintClientNotifBadge()},25000)"],
+  ["window.__pgaChatPoll=setInterval(function(){var list=document.getElementById('pgaChatList')", "window.__pgaChatPoll=window.__pgaPoll(function(){var list=document.getElementById('pgaChatList')"],
+  ["renderChatList(inp?inp.value:'')}).catch(function(){})},700);", "renderChatList(inp?inp.value:'')}).catch(function(){})},20000,90000);"],
+  ["if(poll)clearInterval(poll);poll=setInterval(function(){if(!document.getElementById('waThread')){clearInterval(poll);poll=null;return}refresh()},700);", "if(poll)clearInterval(poll);poll=window.__pgaPoll(function(){if(!document.getElementById('waThread')){clearInterval(poll);poll=null;return}refresh()},20000,90000);"],
+  ["setInterval(function(){\n if(!tok()||document.hidden)return;\n fetch('/api/me?lite=1'", "window.__pgaPoll(function(){\n if(!tok()||document.hidden)return;\n fetch('/api/me?lite=1'"],
+  ["}).catch(function(){});\n},700);", "}).catch(function(){});\n},20000,120000);"],
+  ["setInterval(function(){var m=document.getElementById('adminModal');", "window.__pgaPoll(function(){var m=document.getElementById('adminModal');"],
+  ["if(m&&!m.classList.contains('hidden')&&atok())load()},2500);", "if(m&&!m.classList.contains('hidden')&&atok())load()},20000,120000);"],
+  ["setInterval(function(){if(adminActive()&&document.getElementById('pgaBlockedList'))loadBlocked()},4000);", "window.__pgaPoll(function(){if(adminActive()&&document.getElementById('pgaBlockedList'))loadBlocked()},20000,120000);"],
+  ["setInterval(function(){\n  var panel=$(\"#loginSupportPanel\");", "window.__pgaPoll(function(){\n  var panel=$(\"#loginSupportPanel\");"],
+  ["if(window.__lsServerFetch)window.__lsServerFetch();\n},4000);", "if(window.__lsServerFetch)window.__lsServerFetch();\n},20000,90000);"],
+  ["setInterval(function(){if(!document.hidden)window.__pgaMePoll()},10000);", "window.__pgaPoll(function(){if(!document.hidden)window.__pgaMePoll()},20000,120000);"],
+  ["setInterval(function(){if(!document.hidden)window.__pgaSync()},20000);", "window.__pgaPoll(function(){if(!document.hidden)window.__pgaSync()},20000,120000);"],
+  ["syncState();setInterval(function(){if(!document.hidden)syncState()},15000);", "syncState();window.__pgaPoll(function(){if(!document.hidden)syncState()},20000,120000);"],
+  ["setInterval(status,15000);", "window.__pgaPoll(status,20000,120000);"],
+  ["setInterval(function(){var b=$('autoRecList');if(b&&b.offsetParent!==null)load(false)},20000);", "window.__pgaPoll(function(){var b=$('autoRecList');if(b&&b.offsetParent!==null)load(false)},20000,120000);"],
+  ["return api(\"/api/matches\").then(function(r2){applyMatches(r2.matches);\n        enterApp();try{renderAll()}catch(e){}\n        if(window.checkWarningNow)checkWarningNow();});", "enterApp();try{renderAll()}catch(e){}\n        if(window.checkWarningNow)checkWarningNow();"],
 ];
 let applied = 0;
 for (const [from, to] of reps) {
@@ -104,6 +210,34 @@ console.log('index polling replacements applied:', applied, '/', reps.length);
 // sirf /api wale fetch + WebSocket ka pata badalta hai (sabse pehla script,
 // taaki har api() helper aur call audio relay cover ho jaye).
 h = h.split('https://pga-esports.onrender.com').join('https://pgaesports.web.app');
+
+const smartPollScript = `<script id="pga-smart-poll">
+/* SMART POLL (Cloudflare free limit bachao): WebSocket push connected hai to
+   safety poll 90-120s, disconnect ho to 20-25s fallback (call 4s), page
+   hidden ho to 3 minute. Chat/notification/call/ban/badge push se turant
+   aata hai, isliye feel waisa hi rehta hai. UI/feature kuch nahi badla. */
+(function(){'use strict';
+window.__pgaWsConnected=false;
+var polls=[];
+function delayFor(p){if(document.hidden)return 180000;
+ if(window.__pgaWsConnected)return p.slow;return p.fast}
+function schedule(p){clearTimeout(p.timer);
+ p.timer=setTimeout(function(){if(p.stopped)return;
+  try{p.fn()}catch(e){}schedule(p)},delayFor(p))}
+window.__pgaPoll=function(fn,fast,slow){
+ var p={fn:fn,fast:fast,slow:slow||120000,stopped:false,timer:null,
+  _stop:function(){p.stopped=true;clearTimeout(p.timer)}};
+ polls.push(p);schedule(p);return p};
+window.__pgaPollReschedule=function(){polls=polls.filter(function(p){return !p.stopped});
+ polls.forEach(schedule)};
+var origClear=window.clearInterval;
+window.clearInterval=function(id){if(id&&id._stop){id._stop();return}
+ return origClear(id)};
+document.addEventListener('visibilitychange',function(){
+ if(!document.hidden)window.__pgaPollReschedule()});
+})();
+</script>`;
+
 const apiBaseScript = `<script id="pga-api-base">
 /* Public link pgaesports.web.app (Firebase) hai; server Cloudflare Worker par hai.
    Sirf in do hostname par /api fetch + WebSocket Worker par jayega,
@@ -144,11 +278,11 @@ window.WebSocket=PGAWebSocket;
 })();
 </script>`;
 if (!h.includes('<meta charset="utf-8">')) throw new Error('index meta charset nahi mila');
-h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + apiBaseScript);
+h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + smartPollScript + '\n' + apiBaseScript);
 
 const pushClient = `<script id="pga-cloudflare-push">
 /* Cloudflare permanent host: server push (WebSocket) — chat/notification/call/
-   ban/badge turant aayega bina har second poll kiye. Poll sirf 20-25s fallback hai.
+   ban/badge turant aayega bina har second poll kiye. WS connected par poll 90-120s safety, disconnect par 20-25s fallback hai.
    UI/feature kuch nahi badla, sirf data fresh karne ka tareeka badla hai. */
 (function(){'use strict';
 var ws=null,retry=0,lastRun=0,pending=false;
@@ -172,9 +306,9 @@ function connect(){var tk=tokens();
  var proto=location.protocol==='https:'?'wss:':'ws:';
  var url=proto+'//'+location.host+'/api/push?t='+encodeURIComponent(tk.t)+'&a='+encodeURIComponent(tk.a);
  try{ws=new WebSocket(url)}catch(e){schedule();return}
- ws.onopen=function(){retry=0};
+ ws.onopen=function(){retry=0;window.__pgaWsConnected=true;if(window.__pgaPollReschedule)window.__pgaPollReschedule();refresh()};
  ws.onmessage=function(ev){try{var j=JSON.parse(ev.data);if(j&&j.type==='change')refresh()}catch(e){}};
- ws.onclose=function(){ws=null;schedule()};
+ ws.onclose=function(){ws=null;window.__pgaWsConnected=false;if(window.__pgaPollReschedule)window.__pgaPollReschedule();schedule()};
  ws.onerror=function(){try{ws.close()}catch(e){}}}
 function schedule(){retry=Math.min(retry+1,6);setTimeout(connect,1000*Math.pow(2,retry))}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){connect();refresh()}});
@@ -186,6 +320,192 @@ connect();
 </script>
 </body>`;
 if (!h.includes('</body>')) throw new Error('index </body> nahi mila');
+
+// sponsor banner jagah: home par badge box ke baad (match/booking ke beech
+// me nahi, button ke upar nahi); admin ne ad na lagaya ho to hide rahega
+const sponsorAnchor = '<section class="pga-badge-box" id="pgaBadgeBox" aria-label="PGA Badge criteria"></section>';
+if (!h.includes(sponsorAnchor)) throw new Error('sponsor anchor nahi mila');
+h = h.replace(sponsorAnchor, sponsorAnchor +
+  '\n    <div class="pga-ad-slot" data-ad-slot="home" style="display:none;margin:14px 0"></div>');
+/* baaki client jagah: live screen, upcoming/all matches, leaderboard ke
+   neeche — section ke end me, match/booking button ke paas bilkul nahi.
+   Admin panel me ad slot hai hi nahi. Result/winner slide home par hai,
+   home slot usi screen par neeche aata hai. */
+for (const [anchor, slot] of [
+  ['<div class="match-grid" id="matchListLive"></div>', 'live'],
+  ['<div class="match-grid" id="matchListUpcoming"></div>', 'upcoming'],
+  ['<div id="rankingsBox"></div>', 'leaderboard'],
+]) {
+  if (!h.includes(anchor)) throw new Error('ad slot anchor nahi mila: ' + slot);
+  h = h.replace(anchor, anchor +
+    '\n    <div class="pga-ad-slot" data-ad-slot="' + slot + '" style="display:none;margin:14px 0"></div>');
+}
+
+const analyticsClient = `<script id="pga-analytics">
+/* Daily report analytics (halki): page khulne par EK visit request (usi me
+   sponsor ad bhi aa jata hai), band/background hone par sendBeacon se EK
+   duration request. Har second heartbeat bilkul nahi. */
+(function(){'use strict';
+var start=Date.now(),sent=false;
+function base(){return window.__PGA_API_BASE||''}
+function deviceId(){try{var d=localStorage.getItem('pga_device_id');
+ if(!d){d='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36);
+  localStorage.setItem('pga_device_id',d)}return d}catch(e){return ''}}
+function post(path,body){try{return fetch(base()+path,{method:'POST',
+ headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{}),
+ keepalive:true})}catch(e){return Promise.reject(e)}}
+var adSeenToday=0,adPendingImp=0,adPendingClick=0,adClosed=false;
+function adFlush(){if(adPendingImp>0){var n=adPendingImp;adPendingImp=0;
+  try{var b1=new Blob([JSON.stringify({type:'impression',count:n,deviceId:deviceId()})],{type:'application/json'});
+   if(!(navigator.sendBeacon&&navigator.sendBeacon(base()+'/api/analytics/ad',b1)))
+    post('/api/analytics/ad',{type:'impression',count:n,deviceId:deviceId()}).catch(function(){});
+  }catch(e){}}
+ if(adPendingClick>0){var c=adPendingClick;adPendingClick=0;
+  post('/api/analytics/ad',{type:'click',count:c,deviceId:deviceId()}).catch(function(){})}}
+function adMediaEl(ad){var wrap=document.createElement('div');
+ wrap.style.cssText='display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px;scrollbar-width:none';
+ (ad.media||[]).forEach(function(m){var el;
+  if(ad.type==='video'||/^data:video\\//.test(m)||/\\.(mp4|webm)(\\?|$)/i.test(m)){
+   el=document.createElement('video');el.src=m;el.muted=true;el.loop=true;
+   el.autoplay=true;el.playsInline=true;el.setAttribute('playsinline','');}
+  else{el=document.createElement('img');el.src=m;el.alt='Sponsor';el.loading='lazy';}
+  el.style.cssText='width:100%;flex:0 0 100%;scroll-snap-align:start;display:block;max-height:110px;object-fit:cover';
+  wrap.appendChild(el)});
+ if(ad.type==='carousel'&&(ad.media||[]).length>1){var idx=0;
+  setInterval(function(){idx=(idx+1)%ad.media.length;
+   wrap.scrollTo({left:wrap.clientWidth*idx,behavior:'smooth'})},4000)}
+ return wrap}
+function renderAds(ads){if(adClosed||!ads||!ads.length)return;
+ var slots=[].slice.call(document.querySelectorAll('.pga-ad-slot'));
+ /* din me 25 ad ke baad: sirf 1-2 banner (home+leaderboard) aur close
+    button tabhi aayega; usse pehle close nahi. Count client ko kabhi
+    dikhta nahi, sab automatic hai. Full-screen/timer/back ad hai hi nahi. */
+ var reduced=adSeenToday>=25;
+ slots.forEach(function(box,i){
+  var slotName=box.getAttribute('data-ad-slot');
+  if(reduced&&slotName!=='home'&&slotName!=='leaderboard'){box.style.display='none';return}
+  var ad=ads[i%ads.length];box.innerHTML='';
+  var a=document.createElement('a');a.href=ad.link;a.target='_blank';
+  a.rel='noopener sponsored';a.style.cssText='display:block;position:relative';
+  a.appendChild(adMediaEl(ad));
+  var tag=document.createElement('span');tag.textContent='SPONSOR';
+  tag.style.cssText='position:absolute;right:6px;bottom:4px;font-size:9px;letter-spacing:2px;color:#fff;text-shadow:0 1px 3px #000;opacity:.85';
+  a.appendChild(tag);box.appendChild(a);
+  if(reduced){var x=document.createElement('button');x.type='button';
+   x.textContent='✕';x.setAttribute('aria-label','Close ad');
+   x.style.cssText='position:absolute;top:4px;right:6px;z-index:2;background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:50%;width:24px;height:24px;cursor:pointer';
+   box.style.position='relative';
+   x.onclick=function(ev){ev.preventDefault();ev.stopPropagation();
+    adClosed=true;adFlush();
+    document.querySelectorAll('.pga-ad-slot').forEach(function(b){b.style.display='none'})};
+   box.appendChild(x)}
+  box.style.display='block';
+  a.addEventListener('click',function(){adPendingClick++;adFlush()});
+  var counted=false;
+  function impression(){if(counted||adClosed)return;counted=true;
+   adSeenToday++;adPendingImp++;
+   if(adSeenToday===25)renderAds(ads);}
+  if(window.IntersectionObserver){var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){if(e.isIntersecting){impression();io.disconnect()}})});
+   io.observe(box)}else impression()})}
+post('/api/analytics/visit',{deviceId:deviceId()})
+ .then(function(r){return r.json()}).then(function(j){adSeenToday=(j&&j.adCountToday)||0;renderAds(j&&j.ads)})
+ .catch(function(){});
+function exit(){var sec=Math.round((Date.now()-start)/1000);
+ if(sec<1)return;start=Date.now();
+ try{var blob=new Blob([JSON.stringify({seconds:sec})],{type:'application/json'});
+  if(navigator.sendBeacon&&navigator.sendBeacon(base()+'/api/analytics/exit',blob))return;
+ }catch(e){}
+ post('/api/analytics/exit',{seconds:sec}).catch(function(){})}
+document.addEventListener('visibilitychange',function(){
+ if(document.hidden){exit();adFlush()}else start=Date.now()});
+window.addEventListener('pagehide',function(){exit();adFlush()});
+/* Admin Settings me Daily Report + Ad Board (sirf control, admin panel me
+   client wala ad kabhi nahi dikhta, sirf chhota preview list me).
+   AUTO default ON: board schedule/rotate khud karta hai, khatm ad khud
+   hat jata hai. Manual bhi ho sakta hai (auto off + apna order/schedule). */
+setInterval(function(){
+ var panel=document.querySelector('[data-panel="settings"]');
+ var at='';try{at=localStorage.getItem('pga_admin_token')||''}catch(e){}
+ if(!panel||!at||document.getElementById('pgaDailyBox'))return;
+ var box=document.createElement('div');box.className='card';box.id='pgaDailyBox';
+ box.innerHTML='<h3>📊 DAILY REPORT + AD BOARD</h3>'+
+  '<p id="pgaDailyNums" style="font-weight:700;margin:8px 0">Number load ho rahe hain…</p>'+
+  '<button class="btn btn-ghost btn-sm" type="button" id="pgaDailyRefresh">↻ Refresh</button>'+
+  '<label style="display:block;font-weight:800;margin:14px 0 8px"><input type="checkbox" id="pgaAdsAuto" checked> AUTO schedule ON (board khud ad badlega, khatm ad khud hatega)</label>'+
+  '<div id="pgaAdsList" style="margin:8px 0"></div>'+
+  '<div class="field"><label>Ad type</label><select id="pgaAdType">'+
+  '<option value="image">Photo banner</option><option value="video">Chhota video banner</option>'+
+  '<option value="carousel">Swipe carousel (kai photo)</option></select></div>'+
+  '<div class="field"><label>Photo/Video link (carousel me har line me ek link) ya photo choose karo</label>'+
+  '<textarea id="pgaAdMedia" rows="3" placeholder="https://…"></textarea>'+
+  '<input type="file" id="pgaAdFile" accept="image/*,video/*"></div>'+
+  '<div class="field"><label>Ad click link (https://…)</label><input id="pgaAdLink" placeholder="https://…"></div>'+
+  '<div class="field"><label>Start time (khaali = abhi se)</label><input type="datetime-local" id="pgaAdStart"></div>'+
+  '<div class="field"><label>End time (khaali = chalta rahega)</label><input type="datetime-local" id="pgaAdEnd"></div>'+
+  '<button class="btn btn-gold btn-sm" type="button" id="pgaAdAdd">➕ Ad Board me Lagao</button>'+
+  '<p id="pgaAdMsg" style="font-weight:700;margin:8px 0 0"></p>';
+ panel.appendChild(box);
+ var adsCache=[];
+ function msg(t){document.getElementById('pgaAdMsg').textContent=t}
+ function renderList(){var el=document.getElementById('pgaAdsList');
+  if(!adsCache.length){el.innerHTML='<p style="font-weight:700;opacity:.75">Abhi koi ad nahi laga — client ko ad jagah dikhegi hi nahi.</p>';return}
+  el.innerHTML='';
+  adsCache.forEach(function(ad,i){var row=document.createElement('div');
+   row.style.cssText='display:flex;gap:10px;align-items:center;margin:6px 0';
+   var prev=document.createElement(ad.type==='video'?'video':'img');
+   prev.src=(ad.media||[])[0]||'';prev.style.cssText='width:72px;height:40px;object-fit:cover;border-radius:8px';
+   if(ad.type==='video'){prev.muted=true}
+   var info=document.createElement('div');info.style.cssText='flex:1;font-weight:700;font-size:13px';
+   info.textContent=ad.type+' · '+ad.link+(ad.end?' · end '+new Date(ad.end).toLocaleString():'');
+   var del=document.createElement('button');del.type='button';del.textContent='🗑 Hatao';
+   del.className='btn btn-ghost btn-sm';
+   del.onclick=function(){adsCache.splice(i,1);saveAds('Ad hat gaya.')};
+   row.appendChild(prev);row.appendChild(info);row.appendChild(del);
+   el.appendChild(row)})}
+ function saveAds(okMsg){fetch(base()+'/api/admin/ads',{method:'POST',
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+at},
+   body:JSON.stringify({ads:adsCache,auto:document.getElementById('pgaAdsAuto').checked})})
+  .then(function(r){return r.json()}).then(function(j){
+   if(j.ok){adsCache=j.ads||[];renderList();msg('✅ '+okMsg)}
+   else msg('⚠️ '+(j.error||'Save nahi hua'))})
+  .catch(function(){msg('⚠️ Save nahi hua, dobara try karo.')})}
+ function load(){fetch(base()+'/api/admin/analytics?days=7',
+   {headers:{Authorization:'Bearer '+at}}).then(function(r){return r.json()})
+  .then(function(j){var t=j.today||{};
+   document.getElementById('pgaDailyNums').textContent=
+    'Aaj ('+(t.day||'')+'): bande aaye '+(t.uniques||0)+' (visit '+(t.visits||0)+
+    '), naye account '+(t.signups||0)+', login '+(t.logins||0)+', booking '+
+    (t.bookings||0)+', average ruke '+(t.avgDurationSec||0)+' sec, ad dikha '+
+    (t.adImpressions||0)+', ad click '+(t.adClicks||0);
+   adsCache=j.ads||[];
+   document.getElementById('pgaAdsAuto').checked=j.adsAuto!==false;
+   renderList();
+  }).catch(function(){document.getElementById('pgaDailyNums').textContent='Number load nahi hue, Refresh dabao.'})}
+ load();
+ document.getElementById('pgaDailyRefresh').onclick=load;
+ document.getElementById('pgaAdsAuto').onchange=function(){saveAds('Auto setting save ho gayi.')};
+ document.getElementById('pgaAdAdd').onclick=function(){
+  var type=document.getElementById('pgaAdType').value;
+  var link=document.getElementById('pgaAdLink').value.trim();
+  var start=document.getElementById('pgaAdStart').value;
+  var end=document.getElementById('pgaAdEnd').value;
+  function pushAd(media){adsCache.push({id:'ad-'+Date.now(),type:type,media:media,
+    link:link,start:start?new Date(start).toISOString():'',
+    end:end?new Date(end).toISOString():'',active:true});
+   saveAds('Ad lag gaya, client screen par dikhega.')}
+  var f=document.getElementById('pgaAdFile').files[0];
+  if(f){var rd=new FileReader();rd.onload=function(){pushAd([String(rd.result||'')])};
+   rd.readAsDataURL(f)}
+  else{var media=document.getElementById('pgaAdMedia').value.split(/\\n|,/).map(function(x){return x.trim()}).filter(Boolean);
+   if(!media.length){msg('⚠️ Photo/video link do ya file choose karo.');return}
+   pushAd(media)}};
+},1500);
+})();
+</script>
+</body>`;
 h = h.replace('</body>', pushClient);
+h = h.replace('</body>', analyticsClient);
+
 writeFileSync(join(root, 'public/index.html'), h);
 console.log('public/index.html written', h.length);

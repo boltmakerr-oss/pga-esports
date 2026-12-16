@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account_id INTEGER,cr
 CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY,admin_id TEXT UNIQUE,pass TEXT,main INTEGER DEFAULT 0,created TEXT);
 CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY,admin_id INTEGER,created TEXT);
 CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY,slot INTEGER UNIQUE,team TEXT,captain_id INTEGER UNIQUE,players TEXT,created TEXT);
-CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);
+CREATE TABLE IF NOT EXISTS analytics_daily(day TEXT PRIMARY KEY,visits INTEGER DEFAULT 0,uniques INTEGER DEFAULT 0,signups INTEGER DEFAULT 0,logins INTEGER DEFAULT 0,bookings INTEGER DEFAULT 0,duration_sec INTEGER DEFAULT 0,duration_count INTEGER DEFAULT 0,ad_impressions INTEGER DEFAULT 0,ad_clicks INTEGER DEFAULT 0);CREATE TABLE IF NOT EXISTS analytics_seen(day TEXT,device TEXT,ad_count INTEGER DEFAULT 0,PRIMARY KEY(day,device));CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);
 CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,account_id INTEGER,msg TEXT,proof TEXT,status TEXT DEFAULT 'open',created TEXT);
 CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY,title TEXT,detail TEXT,created TEXT);
 CREATE TABLE IF NOT EXISTS reset_requests(id INTEGER PRIMARY KEY,uid TEXT,gmail TEXT,note TEXT,status TEXT DEFAULT 'pending',created TEXT);
@@ -54,7 +54,7 @@ CREATE INDEX IF NOT EXISTS ix_acc_device ON accounts(device_id);
 CREATE INDEX IF NOT EXISTS ix_acc_pgaid ON accounts(pgaid);`)}catch(e){console.error('index',e)}
 let dataVersion=1; /* har write par badhta hai — cache turant fresh, ban/badge instant */
 /* ---------- FREE permanent DB: Turso (libSQL) mirror + journal ---------- */
-const TABLES=['match_records','call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes'];
+const TABLES=['match_records','call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes','analytics_daily','analytics_seen'];
 const ID_TABLES=new Set(['match_records','call_history','accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes']);
 const TURSO_URL=(process.env.TURSO_DATABASE_URL||(/^libsql:/.test(process.env.DATABASE_URL||'')?process.env.DATABASE_URL:'')).replace(/^libsql:\/\//,'https://').replace(/\/$/,'');
 const TURSO_TOKEN=process.env.TURSO_AUTH_TOKEN||process.env.DATABASE_AUTH_TOKEN||'';
@@ -65,7 +65,7 @@ const TURSO_SCHEMA=[
 `CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY,admin_id TEXT UNIQUE,pass TEXT,main INTEGER DEFAULT 0,created TEXT,name TEXT,last_login TEXT)`,
 `CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY,admin_id INTEGER,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY,slot INTEGER,team TEXT,captain_id INTEGER,players TEXT,created TEXT,rank TEXT,mode TEXT,match_id TEXT)`,
-`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)`,
+`CREATE TABLE IF NOT EXISTS analytics_daily(day TEXT PRIMARY KEY,visits INTEGER DEFAULT 0,uniques INTEGER DEFAULT 0,signups INTEGER DEFAULT 0,logins INTEGER DEFAULT 0,bookings INTEGER DEFAULT 0,duration_sec INTEGER DEFAULT 0,duration_count INTEGER DEFAULT 0,ad_impressions INTEGER DEFAULT 0,ad_clicks INTEGER DEFAULT 0)`,`CREATE TABLE IF NOT EXISTS analytics_seen(day TEXT,device TEXT,ad_count INTEGER DEFAULT 0,PRIMARY KEY(day,device))`,`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)`,
 `CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,account_id INTEGER,msg TEXT,proof TEXT,status TEXT DEFAULT 'open',created TEXT,uid TEXT,ign TEXT,admin_reply TEXT,replied_at TEXT,reply_by TEXT,reply_proof TEXT)`,
 `CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY,title TEXT,detail TEXT,created TEXT)`,
 `CREATE TABLE IF NOT EXISTS reset_requests(id INTEGER PRIMARY KEY,uid TEXT,gmail TEXT,note TEXT,status TEXT DEFAULT 'pending',created TEXT)`,
@@ -94,7 +94,7 @@ async function tursoExec(stmts){
    out.push({rows:(result.rows||[]).map(row=>Object.fromEntries(cols.map((c,i)=>[c,decVal(row[i])]))),
      affected:result.affected_row_count,lastId:result.last_insert_rowid});}
  return out;}
-let journal=[],journalOn=false,flushing=false,flushTimer=null;
+let journal=[],journalOn=false,flushing=false,flushTimer=null,tursoRestoreOk=false;
 function queueJournal(sql,args,result){
  if(!TURSO_ON||!journalOn)return;
  let s=sql.trim(),a=args.slice();
@@ -158,9 +158,10 @@ async function initDb(){
      await pushSnapshotToTurso(local);
      console.log('Turso first sync: local data permanent DB me chala gaya ('+localTotal+' rows)');
    }else console.log('Turso connected: fresh permanent DB ready');
-  }catch(e){console.error('Turso init fail, local DB se chal raha hai:',e.message)}
+   tursoRestoreOk=true;
+  }catch(e){console.error('Turso init fail, local DB se chal raha hai, journal BAND hai taaki purana data na ude:',e.message)}
  }else console.log('TURSO env nahi hai: local SQLite mode (redeploy par data ud sakta hai)');
- journalOn=true;
+ journalOn=!TURSO_ON||tursoRestoreOk;
  dedupeAccounts();
  /* EK ID EK PHONE deploy par bhi: purane duplicate login me sirf sabse
     naya session bachega, baki revoked -> purana phone English message
@@ -257,6 +258,22 @@ const playerNotif=(accId,text,kind)=>{try{db.prepare('INSERT INTO notifications(
 const pubAdmin=a=>a?{id:a.id,adminId:a.admin_id,name:a.name||(a.main?'PGA OWNER':a.admin_id),main:!!a.main,role:a.main?'owner':'admin',createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null}:null;
 const getSet=(k,d='')=>{const r=db.prepare('SELECT v FROM settings WHERE k=?').get(k);return r?r.v:d};
 const setSet=(k,v)=>db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k,String(v));
+const pgaDay=()=>new Date(Date.now()+19800000).toISOString().slice(0,10); /* IST din */
+const pgaBump=(col,n)=>{try{db.prepare('INSERT INTO analytics_daily(day,'+col+') VALUES(?,?) ON CONFLICT(day) DO UPDATE SET '+col+'=COALESCE('+col+',0)+excluded.'+col).run(pgaDay(),n||1)}catch(e){}};
+const pgaToday=()=>{const r=db.prepare('SELECT * FROM analytics_daily WHERE day=?').get(pgaDay())||{day:pgaDay()};
+ return {day:pgaDay(),visits:r.visits||0,uniques:r.uniques||0,signups:r.signups||0,logins:r.logins||0,
+  bookings:r.bookings||0,avgDurationSec:r.duration_count?Math.round((r.duration_sec||0)/r.duration_count):0,
+  durationCount:r.duration_count||0,adImpressions:r.ad_impressions||0,adClicks:r.ad_clicks||0}};
+const pgaSponsor=()=>({image:getSet('sponsor_image',''),link:getSet('sponsor_link','')});
+const pgaAdsAll=()=>{try{const a=JSON.parse(getSet('ads_json','[]'));if(Array.isArray(a)&&a.length)return a}catch(e){}
+ const sp=pgaSponsor();return sp.image&&sp.link?[{id:'ad-1',type:'image',media:[sp.image],link:sp.link,start:'',end:'',active:true}]:[]};
+const pgaAdsAuto=()=>getSet('ads_auto','1')!=='0';
+const pgaAdsLive=()=>{const nowMs=Date.now();
+ let live=pgaAdsAll().filter(a=>a&&a.active!==false&&a.link&&a.media&&a.media.length
+   &&(!a.start||Date.parse(a.start)<=nowMs)&&(!a.end||Date.parse(a.end)>=nowMs));
+ if(pgaAdsAuto()&&live.length>1){const k=Math.floor(nowMs/3600000)%live.length;
+   live=live.slice(k).concat(live.slice(0,k));}
+ return live};
 const attempts=new Map();
 function rate(key){const t=Date.now(),a=(attempts.get(key)||[]).filter(x=>t-x<600000);attempts.set(key,a);return a.length>=10}
 function fail(key){const a=attempts.get(key)||[];a.push(Date.now());attempts.set(key,a)}
@@ -330,6 +347,7 @@ function seedMatch(){if(db.prepare('SELECT COUNT(*) c FROM matches').get().c)ret
    par dobara data nahi udega. */
 const RESET_VERSION='reset-2026-12-14-v1';
 function factoryReset(force){
+ if(!force&&TURSO_ON&&!tursoRestoreOk)return false; /* restore fail = reset kabhi nahi */
  const done=(db.prepare('SELECT v FROM settings WHERE k=?').get('factory_reset_version')||{}).v;
  if(!force&&done===RESET_VERSION)return false;
  for(const t of ['match_records','bookings','tickets','proofs','notifications','records','reset_requests','clips','otp_codes','sessions','matches','accounts'])
@@ -475,7 +493,7 @@ const __pgaHandler=async(req,res)=>{
    try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id) VALUES(?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',await hashAsync(password),'',now(),deviceId||null);db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
    catch(e){if(/UNIQUE/i.test(e.message))return send(res,409,{error:'This UID or Gmail is already registered. One UID and one Gmail can have only one account. Please log in instead.'});throw e}
    const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM notifications WHERE text=?)').run('New player registered: '+name+' (UID '+uid+')',now(),'New player registered: '+name+' (UID '+uid+')');
-   return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid))}); /* recovery code hata — Gmail OTP */
+   pgaBump('signups');return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid))}); /* recovery code hata — Gmail OTP */
   }
   if(p==='/api/login'&&req.method==='POST'){
    if(rate('login:'+b.uid))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
@@ -489,7 +507,7 @@ const __pgaHandler=async(req,res)=>{
    if(b.deviceId&&!a.device_id)db.prepare('UPDATE accounts SET device_id=? WHERE id=?').run(String(b.deviceId).slice(0,80),a.id);
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    kickOldSessions(a.id); /* ek ID ek phone — purana phone auto logout */
-   const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,a.id,now());
+   const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,a.id,now());pgaBump('logins');
    return send(res,200,{token:t,account:pub(a)});
   }
   if(p==='/api/logout'){const t=(req.headers.authorization||'').replace('Bearer ','');db.prepare('DELETE FROM sessions WHERE token=?').run(t);return send(res,200,{ok:true})}
@@ -526,7 +544,7 @@ const __pgaHandler=async(req,res)=>{
    db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(a.id); /* +50 XP ek baar; Total Match Live End par settleEndedBookings se */
    db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run(m.name+' booking',(MODES[m.mode].label)+' Slot '+slot+' '+b.team,now());
    db.prepare('INSERT INTO notifications(text,slot,team,created) VALUES(?,?,?,?)').run('🎟️ '+m.name+' — Slot '+slot+' booked by '+b.team+' ('+MODES[m.mode].label+', Captain '+a.name+', UID '+a.uid+(b.rank?', Rank '+b.rank:'')+')',slot,b.team,now());
-   return send(res,200,{ok:true,matchId:m.id,slot,team:b.team});
+   pgaBump('bookings');return send(res,200,{ok:true,matchId:m.id,slot,team:b.team});
   }
   if(p==='/api/my-bookings'||p==='/api/my-booking'){
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
@@ -655,6 +673,55 @@ const __pgaHandler=async(req,res)=>{
    return send(res,200,{ok:true,reply:'Congratulations! Your password has been updated. Please login again with your new password.'});
   }
 
+  if(p==='/api/analytics/visit'&&req.method==='POST'){
+   const dev=String(b.deviceId||'').slice(0,80);
+   if(!rateWin('visit:'+(dev||req.socket.remoteAddress||'x'),300,86400000)){
+     pgaBump('visits');
+     if(dev){const seen=db.prepare('INSERT OR IGNORE INTO analytics_seen(day,device) VALUES(?,?)').run(pgaDay(),dev);
+       if(seen.changes>0)pgaBump('uniques');}}
+   const seenRow=dev?db.prepare('SELECT ad_count FROM analytics_seen WHERE day=? AND device=?').get(pgaDay(),dev):null;
+   return send(res,200,{ok:true,ad:pgaSponsor(),ads:pgaAdsLive(),adCountToday:(seenRow&&seenRow.ad_count)||0});}
+  if(p==='/api/analytics/exit'&&req.method==='POST'){
+   const sec=Math.max(0,Math.min(86400,Math.round(Number(b.seconds)||0)));
+   if(sec>0){pgaBump('duration_sec',sec);pgaBump('duration_count');}
+   return send(res,200,{ok:true});}
+  if(p==='/api/analytics/ad'&&req.method==='POST'){
+   const n=Math.max(1,Math.min(50,parseInt(b.count)||1));
+   if(b.type==='impression'){pgaBump('ad_impressions',n);
+     const dev=String(b.deviceId||'').slice(0,80);
+     if(dev){db.prepare('INSERT INTO analytics_seen(day,device,ad_count) VALUES(?,?,?) ON CONFLICT(day,device) DO UPDATE SET ad_count=COALESCE(ad_count,0)+excluded.ad_count').run(pgaDay(),dev,n);}}
+   else if(b.type==='click')pgaBump('ad_clicks',n);
+   return send(res,200,{ok:true});}
+  if(p==='/api/admin/analytics'){
+   if(!adminAuth(req))return send(res,401,{error:'Admin login required'});
+   const days=Math.max(1,Math.min(30,parseInt(u.searchParams.get('days'))||7));
+   const rows=db.prepare('SELECT * FROM analytics_daily ORDER BY day DESC LIMIT ?').all(days)
+     .map(r=>({day:r.day,visits:r.visits||0,uniques:r.uniques||0,signups:r.signups||0,
+       logins:r.logins||0,bookings:r.bookings||0,
+       avgDurationSec:r.duration_count?Math.round((r.duration_sec||0)/r.duration_count):0,
+       adImpressions:r.ad_impressions||0,adClicks:r.ad_clicks||0}));
+   return send(res,200,{today:pgaToday(),days:rows,sponsor:pgaSponsor(),ads:pgaAdsAll(),adsAuto:pgaAdsAuto()});}
+  if(p==='/api/admin/ads'&&req.method==='POST'){
+   if(!adminAuth(req))return send(res,401,{error:'Admin login required'});
+   const list=Array.isArray(b.ads)?b.ads.slice(0,20):[];
+   for(const a of list){
+     if(!['image','video','carousel'].includes(a.type))return send(res,400,{error:'Ad type image/video/carousel hona chahiye'});
+     if(!Array.isArray(a.media)||!a.media.length||a.media.length>6)return send(res,400,{error:'Ad me 1-6 photo/video do'});
+     for(const m of a.media){if(!/^(data:(image|video)\/|https:\/\/)/.test(String(m)))return send(res,400,{error:'Ad photo/video https link ya upload do'});
+       if(String(m).length>2000000)return send(res,400,{error:'Ad file bahut badi hai, chhoti do'});}
+     if(!/^https:\/\//.test(String(a.link||'')))return send(res,400,{error:'Ad link https:// se shuru hona chahiye'});
+     if(a.start&&a.end&&Date.parse(a.end)<=Date.parse(a.start))return send(res,400,{error:'Ad end time start ke baad hona chahiye'});}
+   setSet('ads_json',JSON.stringify(list));
+   if(b.auto!==undefined)setSet('ads_auto',b.auto?'1':'0');
+   return send(res,200,{ok:true,ads:pgaAdsAll(),adsAuto:pgaAdsAuto()});}
+  if(p==='/api/admin/sponsor'&&req.method==='POST'){
+   if(!adminAuth(req))return send(res,401,{error:'Admin login required'});
+   const image=String(b.image||''),link=String(b.link||'').trim();
+   if(image&&!/^(data:image\/|https:\/\/)/.test(image))return send(res,400,{error:'Sponsor image URL ya photo do'});
+   if(image.length>2000000)return send(res,400,{error:'Sponsor photo bahut badi hai, chhoti photo do'});
+   if(link&&!/^https:\/\//.test(link))return send(res,400,{error:'Sponsor link https:// se shuru hona chahiye'});
+   setSet('sponsor_image',image);setSet('sponsor_link',link);
+   return send(res,200,{ok:true,sponsor:pgaSponsor()});}
   if(p==='/api/public-state'){settleEndedBookings();
    /* LOAD FIX: rankings/winner 8s cache — har phone ka poll DB nahi marega */
    if(global.__pubState&&global.__pubState.v===dataVersion&&Date.now()-global.__pubState.at<8000)
@@ -677,7 +744,7 @@ const __pgaHandler=async(req,res)=>{
    global.__pgaCalls=global.__pgaCalls||new Map();
    global.__pgaAdminPresence=global.__pgaAdminPresence||new Map();
    const calls=global.__pgaCalls, nowMs=Date.now();
-   const adminActiveNow=()=>{for(const v of global.__pgaAdminPresence.values()){const ts=typeof v==='number'?v:v.ts;if(nowMs-ts<12000)return true}return false}; /* v0.44 window 12s: dusre phone heartbeat late ho to bhi ring */
+   const adminActiveNow=()=>{for(const v of global.__pgaAdminPresence.values()){const ts=typeof v==='number'?v:v.ts;if(nowMs-ts<180000)return true}return false}; /* v0.44 window 12s: dusre phone heartbeat late ho to bhi ring */
    const presKey=()=>adm?(adm.id+':'+crypto.createHash('sha256').update(String(req.headers.authorization||'')).digest('hex').slice(0,16)):''; /* har phone/session alag presence: ek phone band kare to dusra admin offline nahi hoga */
    for(const[id,c]of calls){/* v0.59 connected call 3 minute par signaling se delete NAHI hogi (pehle hoti thi) — sirf ringing 3min / connected 2ghante par safai */
     if((c.state==='ringing'&&nowMs-c.at>180000)||(c.state==='connected'&&nowMs-c.at>7200000)||(c.state==='ended'&&nowMs-c.at>180000)){if(c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
@@ -1014,7 +1081,7 @@ const __pgaHandler=async(req,res)=>{
    if(p==='/api/admin/presence'&&req.method==='POST'){
      const uid=normUid(b.uid);if(!uid)return send(res,400,{error:'Enter the player UID.'});
      global.__pgaAdminPresence=global.__pgaAdminPresence||{};
-     if(b.open)global.__pgaAdminPresence[uid]=Date.now()+6000;else delete global.__pgaAdminPresence[uid];
+     if(b.open)global.__pgaAdminPresence[uid]=Date.now()+180000;else delete global.__pgaAdminPresence[uid];
      return send(res,200,{ok:true,uid,connected:!!b.open});
    }
    if(p==='/api/admin/message'&&req.method==='POST'){
@@ -1175,7 +1242,7 @@ if(p==='/api/admin/ranking-official'&&req.method==='POST'){
      if(b.confirm!=='RESET')return send(res,400,{error:'Type RESET to confirm'});
      factoryReset(true);seedMatch();
      return send(res,200,{ok:true,accounts:0,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c});}
-   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c,maxAdmins:MAX_ADMINS,db:{persistent:TURSO_ON,mode:TURSO_ON?'turso-permanent':'local-temporary'},emailOtp:!!(((process.env.PGA_RESEND_API_KEY||process.env.RESEND_API_KEY)||(process.env.PGA_BREVO_API_KEY||process.env.BREVO_API_KEY))&&(process.env.PGA_OTP_FROM||process.env.OTP_FROM))});
+   if(p==='/api/admin/stats')return send(res,200,{accounts:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,bookings:db.prepare('SELECT COUNT(*) c FROM bookings').get().c,admins:db.prepare('SELECT COUNT(*) c FROM admins').get().c,matches:db.prepare('SELECT COUNT(*) c FROM matches').get().c,maxAdmins:MAX_ADMINS,db:{persistent:TURSO_ON,mode:TURSO_ON?'turso-permanent':'local-temporary'},analytics:pgaToday(),emailOtp:!!(((process.env.PGA_RESEND_API_KEY||process.env.RESEND_API_KEY)||(process.env.PGA_BREVO_API_KEY||process.env.BREVO_API_KEY))&&(process.env.PGA_OTP_FROM||process.env.OTP_FROM))});
    if(p==='/api/admin/backup'&&req.method==='GET'){if(!adm.main)return send(res,403,{error:'Only the owner admin can download backup'});
      const snap=localSnapshot();snap.sessions=[];snap.admin_sessions=[];snap.otp_codes=[];return send(res,200,{app:'pga-esports',version:1,exportedAt:now(),persistent:TURSO_ON,tables:snap});}
    if(p==='/api/admin/restore'&&req.method==='POST'){if(!adm.main)return send(res,403,{error:'Only the owner admin can restore backup'});
