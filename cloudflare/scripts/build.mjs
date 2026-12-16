@@ -403,6 +403,21 @@ const boxClipStyle = `<style id="pga-box-clip">
 .pga-ad-slot{border-radius:14px;overflow:hidden!important}
 .pga-ad-slot a{border-radius:14px;overflow:hidden}
 .pga-ad-slot img,.pga-ad-slot video{border-radius:14px}
+/* LOGIN CORNER FRAME FIX (Abdullah 2026-12-16 screenshot): cyan corner
+   frame page ke saath scroll hokar hil rahe the aur corner par fix nahi
+   baith rahe the. Ab auth-bg screen par fixed hai, chaaro corner frame
+   screen ke corner par pakke chipke rahenge, scroll par hilenge nahi. */
+.auth-bg{position:fixed!important;inset:0!important;left:0!important;right:0!important;width:100%!important;height:100dvh!important;transform:none!important}
+.auth-bg .hud{animation:none!important;transform:none!important}
+.auth-bg .hud.tl{top:10px!important;left:10px!important}
+.auth-bg .hud.tr{top:10px!important;right:10px!important}
+.auth-bg .hud.bl{bottom:10px!important;left:10px!important}
+.auth-bg .hud.br{bottom:10px!important;right:10px!important}
+@media(min-width:900px){
+.auth-bg .hud.tl{top:18px!important;left:18px!important}
+.auth-bg .hud.tr{top:18px!important;right:18px!important}
+.auth-bg .hud.bl{bottom:18px!important;left:18px!important}
+.auth-bg .hud.br{bottom:18px!important;right:18px!important}}
 </style>`;
 if (!h.includes('</head>')) throw new Error('index </head> nahi mila');
 h = h.replace('</head>', boxClipStyle + '\n</head>');
