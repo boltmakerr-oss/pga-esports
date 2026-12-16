@@ -31,7 +31,7 @@ writeFileSync(join(publicDir, 'welcome-voice.mp3'), Buffer.from(b64.replace(/\s+
 console.log('decoded welcome-voice.mp3');
 
 // PWA icons (binary GitHub push nahi hote, base64 text se decode)
-for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) {
+for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'otp-countdown.gif']) {
   const p = join(cloudflareDir, 'scripts', name + '.b64');
   if (existsSync(p)) {
     writeFileSync(join(publicDir, name),
