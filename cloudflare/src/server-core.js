@@ -643,14 +643,38 @@ const __pgaHandler=async(req,res)=>{
     db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);
     db.prepare('INSERT INTO otp_codes(account_id,code_hash,expires,attempts,created) VALUES(?,?,?,?,?)')
       .run(a.id,await hashAsync(code),new Date(Date.now()+600000).toISOString(),0,now());
+    const otpText='PGA ESPORTS — Password Reset Code\n\nYour password reset code is:\n\n        '+code+'\n\nThis code works for 10 minutes only.\n\nHow to use:\n1. Copy the 6-digit code above.\n2. Go back to PGA ESPORTS and paste it in the code box.\n3. Set your new password and log in.\n\nNever share this code with anyone. PGA ESPORTS team will never ask for this code in chat, call or message. If you did not ask to reset your password, ignore this email — your account stays safe.\n\nPGA ESPORTS — Free practice matches, slot booking and rankings.\nhttps://pgaesports.pages.dev';
+    const otpHtml='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+      +'<body style="margin:0;padding:0;background:#050b1d;font-family:Arial,Helvetica,sans-serif;">'
+      +'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#050b1d;padding:28px 12px;"><tr><td align="center">'
+      +'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:linear-gradient(160deg,#0a1a3f,#071228 60%,#1a0530);border:2px solid #ffb300;border-radius:24px;overflow:hidden;">'
+      +'<tr><td align="center" style="padding:36px 24px 8px 24px;"><img src="https://pgaesports.pages.dev/eagle.jpg" width="110" height="110" alt="PGA ESPORTS" style="border-radius:50%;border:3px solid #ffb300;display:block;">'
+      +'<div style="color:#ffb300;font-size:42px;font-weight:900;letter-spacing:2px;margin-top:16px;">PGA ESPORTS</div>'
+      +'<div style="color:#ffffff;font-size:30px;font-weight:800;margin-top:10px;">🔑 Password Reset Code</div>'
+      +'<p style="color:#cfe3ff;font-size:20px;line-height:1.6;margin:18px 6px 0 6px;">Namaste Player! 👋<br>Aapne apna PGA ESPORTS password reset karne ke liye code manga hai.<br>Neeche diya gaya bada code copy karke app/website me paste karo.</p></td></tr>'
+      +'<tr><td align="center" style="padding:26px 24px 6px 24px;">'
+      +'<div style="background:#020617;border:3px dashed #22d3ee;border-radius:20px;padding:26px 10px;">'
+      +'<div style="color:#22d3ee;font-size:17px;font-weight:800;letter-spacing:3px;">YOUR 6-DIGIT CODE</div>'
+      +'<div style="color:#ffffff;font-size:64px;font-weight:900;letter-spacing:14px;margin-top:10px;">'+code+'</div>'
+      +'<div style="color:#fde68a;font-size:18px;font-weight:700;margin-top:12px;">⏰ Ye code sirf 10 minute ke liye kaam karega</div></div>'
+      +'<p style="color:#ffffff;font-size:19px;line-height:1.6;margin:20px 4px 0 4px;">📋 <b>Copy karne ke liye:</b> upar wale bade code par <b>long-press</b> karo, phir <b>Copy</b> dabao.<br>Phir PGA ESPORTS me wapas jaakar code wale box me paste kar do.</p>'
+      +'<a href="https://pgaesports.pages.dev" style="display:inline-block;background:linear-gradient(135deg,#ffb300,#ff7a00);color:#1a1200;font-size:24px;font-weight:900;text-decoration:none;padding:18px 38px;border-radius:999px;margin-top:22px;">🦅 Open PGA ESPORTS</a>'
+      +'</td></tr>'
+      +'<tr><td style="padding:24px 34px 8px 34px;"><div style="color:#ffffff;font-size:21px;font-weight:800;">Kaise use karein?</div>'
+      +'<p style="color:#cfe3ff;font-size:19px;line-height:1.7;margin:10px 0 0 0;">1️⃣ Upar wala 6-digit code copy karo.<br>2️⃣ PGA ESPORTS app/website par wapas jao.<br>3️⃣ Code wale box me paste karke <b>Verify Code</b> dabao.<br>4️⃣ Naya password banao aur login karo. 🎉</p></td></tr>'
+      +'<tr><td style="padding:16px 24px 30px 24px;"><div style="background:rgba(255,60,60,.14);border:2px solid #ff5c5c;border-radius:16px;padding:18px 20px;">'
+      +'<div style="color:#ffb4b4;font-size:20px;font-weight:900;">⚠️ Safety pehle!</div>'
+      +'<p style="color:#ffe1e1;font-size:18px;line-height:1.6;margin:8px 0 0 0;">Ye code kisi ke saath share mat karo. PGA ESPORTS team chat, call ya message me kabhi ye code nahi mangegi.<br>Agar aapne password reset nahi manga, to is email ko ignore karo — aapka account bilkul safe hai. 🛡️</p></div>'
+      +'<p align="center" style="color:#8fb3e8;font-size:16px;line-height:1.6;margin:24px 0 0 0;">PGA ESPORTS — Free practice matches, slot booking aur rankings 🏆<br><a href="https://pgaesports.pages.dev" style="color:#22d3ee;font-weight:700;">pgaesports.pages.dev</a></p>'
+      +'</td></tr></table></td></tr></table></body></html>';
     const mail=key?await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(10000),
       headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
       body:JSON.stringify({from,to:[a.gmail],subject:'PGA ESPORTS password reset code',
-        text:'Your PGA ESPORTS password reset code is '+code+'. It works for 10 minutes. Never share this code with anyone.'})})
+        text:otpText,html:otpHtml})})
       :await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',signal:AbortSignal.timeout(10000),
       headers:{'api-key':brevoKey,'Content-Type':'application/json'},
       body:JSON.stringify({sender:{email:from,name:'PGA ESPORTS'},to:[{email:a.gmail}],subject:'PGA ESPORTS password reset code',
-        textContent:'Your PGA ESPORTS password reset code is '+code+'. It works for 10 minutes. Never share this code with anyone.'})});
+        textContent:otpText,htmlContent:otpHtml})});
     if(!mail.ok){console.error('OTP mail fail',mail.status);db.prepare('DELETE FROM otp_codes WHERE account_id=?').run(a.id);return send(res,502,{error:'Gmail code could not be sent. Try again, or request Admin Approval.'})}
    return send(res,200,{ok:true,reply:'Code sent to your Gmail. Copy it from Gmail and paste it here — it works for 10 minutes.'});
   }
