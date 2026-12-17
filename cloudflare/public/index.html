@@ -17153,5 +17153,258 @@ document.addEventListener('focusin',function(){fit();setTimeout(fit,120);setTime
 document.addEventListener('focusout',function(){setTimeout(fit,150)});
 })();
 </script>
+<script id="pga-live-broadcast">
+/* LIVE BROADCAST (Abdullah 2026-12-17): live video + slot score board +
+   AI commentary voice. Admin box se ek tap update, khula page push se
+   1 second ke andar badal jata hai. Abhi client side sirf Deadly account
+   ko dikhta hai (server dusro ko data hi nahi bhejta), admin me sab admin
+   ko dikhta hai. Public baad me hoga jab Abdullah bolega. */
+(function(){'use strict';
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function tok(){try{return localStorage.getItem('pga_api_token')||''}catch(e){return ''}}
+function atok(){try{return localStorage.getItem('pga_admin_token')||''}catch(e){return ''}}
+var state=null,lastSeq=0,voiceOn=true;
+try{voiceOn=localStorage.getItem('pga_lb_voice')!=='0'}catch(e){}
+var css=document.createElement('style');
+css.textContent=
+'.lb-wrap{margin:0 0 16px;border:1.5px solid rgba(255,45,85,.55);border-radius:18px;overflow:hidden;background:linear-gradient(165deg,rgba(60,8,24,.92),rgba(9,15,34,.97));box-shadow:0 14px 34px rgba(0,0,0,.5)}'
++'.lb-head{display:flex;align-items:center;gap:10px;padding:12px 14px;flex-wrap:wrap}'
++'.lb-live{background:#ff2d55;color:#fff;font-weight:900;letter-spacing:1px;border-radius:8px;padding:4px 10px;font-size:13px;animation:lbPulse 1.2s ease-in-out infinite}'
++'@keyframes lbPulse{50%{opacity:.55}}'
++'.lb-title{font-family:Orbitron;font-weight:800;letter-spacing:1px;font-size:17px;flex:1;min-width:140px}'
++'.lb-voice{border:1.5px solid var(--line);background:rgba(255,255,255,.06);color:#fff;border-radius:999px;padding:8px 14px;font-weight:900;cursor:pointer;min-height:44px}'
++'.lb-video{position:relative;width:100%;aspect-ratio:16/9;background:#000}'
++'.lb-video iframe,.lb-video video{position:absolute;inset:0;width:100%;height:100%;border:0}'
++'.lb-novid{padding:26px 16px;text-align:center;font-weight:800;color:var(--muted)}'
++'.lb-rows{padding:10px 12px 14px;display:flex;flex-direction:column;gap:8px}'
++'.lb-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.04)}'
++'.lb-row.elim{opacity:.55;filter:grayscale(.7)}'
++'.lb-row.booyah{border-color:var(--gold);box-shadow:var(--glow-gold)}'
++'.lb-slot{flex:none;background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1000;font-weight:900;border-radius:10px;padding:6px 9px;font-size:13px}'
++'.lb-team{flex:1;min-width:0;font-weight:900;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
++'.lb-marks{flex:none;font-size:20px;font-weight:900;letter-spacing:3px}'
++'.lb-marks .alive{color:var(--green)}'
++'.lb-marks .dead{color:#ff2d55}'
++'.lb-kills{flex:none;text-align:center;min-width:52px}'
++'.lb-kills b{font-size:22px;color:var(--gold);display:block;line-height:1}'
++'.lb-kills span{font-size:10px;letter-spacing:1px;color:var(--muted);font-weight:800}'
++'.lb-tag{flex:none;font-weight:900;letter-spacing:1px;font-size:12px;border-radius:8px;padding:5px 8px}'
++'.lb-tag.elim{background:#ff2d55;color:#fff}'
++'.lb-tag.booyah{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1000}'
++'.lb-com{padding:0 14px 14px;font-weight:800;color:#fde68a;min-height:20px}'
++'.lb-ad-slot{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;background:rgba(255,255,255,.04)}'
++'.lb-ad-slot.elim{opacity:.6}'
++'.lb-big{min-height:56px;font-size:17px;font-weight:900;border-radius:14px;cursor:pointer;border:0;padding:10px 14px}'
++'.lb-kill{background:linear-gradient(180deg,#ff2d55,#c9184a);color:#fff;flex:1}'
++'.lb-killm{background:rgba(255,255,255,.1);color:#fff;min-width:56px}'
++'.lb-pchip{flex:1;min-width:70px;min-height:52px;border-radius:12px;cursor:pointer;font-weight:900;border:1.5px solid var(--green);background:rgba(45,255,143,.12);color:#fff;padding:6px 4px}'
++'.lb-pchip.dead{border-color:#ff2d55;background:rgba(255,45,85,.16);color:#ffb3c1;text-decoration:line-through}'
++'.lb-tog{min-height:52px;border-radius:12px;cursor:pointer;font-weight:900;border:1.5px solid var(--line);background:rgba(255,255,255,.06);color:#fff;padding:8px 12px;flex:1}'
++'.lb-tog.on-elim{background:#ff2d55;border-color:#ff2d55}'
++'.lb-tog.on-booyah{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1000;border-color:var(--gold)}';
+document.head.appendChild(css);
+
+/* ---------- CLIENT: Live page par video + score board ---------- */
+function ytId(url){var m=String(url||'').match(/(?:youtube\.com\/(?:watch\?v=|live\/|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:''}
+function videoHtml(url){
+ if(!url)return '<div class="lb-novid">📺 Live video jald aayega — score board neeche live chal raha hai</div>';
+ var id=ytId(url);
+ if(id)return '<div class="lb-video"><iframe src="https://www.youtube.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="PGA ESPORTS Live"></iframe></div>';
+ if(/\.(mp4|webm)(\?|$)/i.test(url))return '<div class="lb-video"><video src="'+esc(url)+'" controls autoplay muted playsinline></video></div>';
+ return '<div class="lb-novid"><a class="btn btn-gold btn-sm" href="'+esc(url)+'" target="_blank" rel="noopener">▶️ Live Video Kholo</a></div>'}
+function marksHtml(players){
+ return '<span class="lb-marks" aria-label="players alive">'+(players||[]).map(function(p){
+  return p.dead?'<span class="dead">/</span>':'<span class="alive">|</span>'}).join('')+'</span>'}
+function renderClient(){
+ var page=$('page-live');if(!page)return;
+ var box=$('pgaLbBox');
+ if(!state||!state.on){if(box)box.remove();return}
+ if(!box){box=document.createElement('div');box.id='pgaLbBox';box.className='lb-wrap';
+  var anchor=$('liveMatchCount');page.insertBefore(box,anchor||page.firstChild)}
+ var slots=(state.slots||[]).slice().sort(function(a,b){
+  if(!!b.booyah!==!!a.booyah)return b.booyah?1:-1;
+  if(!!a.elim!==!!b.elim)return a.elim?1:-1;
+  return (b.kills||0)-(a.kills||0)||a.slot-b.slot});
+ var alive=slots.filter(function(s){return !s.elim}).length;
+ var html='<div class="lb-head"><span class="lb-live">🔴 LIVE</span>'
+  +'<span class="lb-title">'+esc(state.title||'LIVE MATCH')+'</span>'
+  +'<span style="font-weight:800;color:var(--muted)">'+alive+' squad bache</span>'
+  +'<button type="button" class="lb-voice" id="lbVoiceBtn">'+(voiceOn?'🔊 AI Voice ON':'🔇 AI Voice OFF')+'</button></div>'
+  +videoHtml(state.videoUrl)
+  +'<div class="lb-rows">'+slots.map(function(s){
+   return '<div class="lb-row'+(s.elim?' elim':'')+(s.booyah?' booyah':'')+'">'
+    +'<span class="lb-slot">SLOT '+s.slot+'</span>'
+    +'<span class="lb-team">'+esc(s.team)+'</span>'
+    +marksHtml(s.players)
+    +(s.booyah?'<span class="lb-tag booyah">🏆 BOOYAH</span>':s.elim?'<span class="lb-tag elim">ELIMINATED</span>':'')
+    +'<span class="lb-kills"><b>'+(s.kills||0)+'</b><span>KILLS</span></span></div>'}).join('')
+  +'</div>'
+  +'<div class="lb-com" id="lbComText">'+(state.lastEvent?'🎙️ '+esc(state.lastEvent.text):'')+'</div>';
+ if(box.__html!==html){box.__html=html;box.innerHTML=html;
+  var vb=$('lbVoiceBtn');if(vb)vb.onclick=function(){voiceOn=!voiceOn;
+   try{localStorage.setItem('pga_lb_voice',voiceOn?'1':'0')}catch(e){}
+   if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel();
+   box.__html='';renderClient()};}
+}
+function speak(text){
+ if(!voiceOn||!window.speechSynthesis)return;
+ var page=$('page-live');
+ if(!page||!page.classList.contains('on')||document.hidden)return;
+ try{var u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=1.05;u.pitch=1;
+  var vs=speechSynthesis.getVoices()||[];
+  var v=vs.find(function(x){return /^hi/i.test(x.lang)})||vs.find(function(x){return /en[-_]IN/i.test(x.lang)});
+  if(v)u.voice=v;
+  speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function applyState(s){
+ state=s;
+ if(s&&s.lastEvent&&s.lastEvent.seq>lastSeq){
+  var fresh=Date.now()-(s.lastEvent.at||0)<20000;
+  if(lastSeq>0&&fresh)speak(s.lastEvent.text);
+  lastSeq=s.lastEvent.seq}
+ renderClient();renderAdmin()}
+function load(){
+ var t=atok()||tok();if(!t){state=null;renderClient();return}
+ fetch('/api/live-broadcast',{headers:{Authorization:'Bearer '+t}})
+  .then(function(r){return r.json()}).then(function(j){applyState(j.broadcast||null)})
+  .catch(function(){})}
+document.addEventListener('pga-push-change',function(){
+ var page=$('page-live');
+ if((page&&page.classList.contains('on'))||state||adminOpen())load()});
+if(window.__pgaPoll)window.__pgaPoll(function(){
+ var page=$('page-live');
+ if(page&&page.classList.contains('on'))load()},20000,120000);
+load();
+
+/* ---------- ADMIN: alag proper box, ek tap update ---------- */
+var adminState=null,matchesCache=[],openBox=false;
+function adminOpen(){var b=$('pgaLbAdminBox');return !!(b&&b.classList.contains('open'))}
+function post(body){
+ return fetch('/api/admin/live-broadcast',{method:'POST',
+  headers:{'Content-Type':'application/json',Authorization:'Bearer '+atok()},
+  body:JSON.stringify(body)})
+  .then(function(r){return r.json().then(function(j){
+   if(!r.ok)throw new Error(j.error||'Server error');return j})})
+  .then(function(j){applyState(j.broadcast||null);return j})}
+function loadMatches(){
+ if(!atok())return;
+ fetch('/api/admin/matches',{headers:{Authorization:'Bearer '+atok()}})
+  .then(function(r){return r.json()}).then(function(j){
+   matchesCache=j.matches||[];renderAdmin()}).catch(function(){})}
+function renderAdmin(){
+ var panel=$('pgaLbAdminPanel');if(!panel)return;
+ var s=state;
+ var head=$('lbAdminHead'),rows=$('lbAdminRows');
+ if(!head||!rows)return;
+ var vidInput=$('lbVideoInput');
+ var sayInput=$('lbSayInput');
+ var typing=(vidInput&&document.activeElement===vidInput)||(sayInput&&document.activeElement===sayInput);
+ var opts=matchesCache.map(function(m){
+  return '<option value="'+esc(m.id)+'"'+(s&&s.matchId===m.id?' selected':'')+'>'+esc(m.name)+' ('+esc(String(m.mode||'').toUpperCase())+')</option>'}).join('');
+ var headHtml='<p style="opacity:.9;font-weight:700;margin:0 0 10px">Match chuno, START dabao — slot/squad booking se khud aa jayenge. Phir har slot par ek tap: <b>KILL +1</b>, player chip tap = dead, dobara tap = revival, <b>ELIMINATED</b>, <b>BOOYAH</b>. Galti ho to wahi button dobara dabao, wapas ho jayega.</p>'
+  +'<div class="field"><label>Match</label><select id="lbMatchSel">'+opts+'</select></div>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+  +'<button type="button" class="lb-big" id="lbStartBtn" style="background:linear-gradient(180deg,#ff2d55,#c9184a);color:#fff;flex:1">🔴 LIVE START</button>'
+  +'<button type="button" class="lb-big lb-tog" id="lbEndBtn">⏹ LIVE END</button>'
+  +'<button type="button" class="lb-big lb-tog" id="lbClearBtn">🗑 Clear</button></div>'
+  +'<div class="field"><label>Live video link (YouTube live / video link)</label>'
+  +'<input id="lbVideoInput" placeholder="https://youtube.com/live/…" value="'+esc(vidInput&&document.activeElement===vidInput?vidInput.value:(s?s.videoUrl||'':''))+'"></div>'
+  +'<button type="button" class="btn btn-gold btn-sm" id="lbVideoBtn">📺 Video Link Lagao</button>'
+  +'<div class="field" style="margin-top:14px"><label>🎙️ Type Commentary — jo type karoge AI voice wahi bolegi</label>'
+  +'<textarea id="lbSayInput" rows="3" maxlength="300" placeholder="e.g. Kya shot mara hai! Last zone me sirf 2 squad bache hain!">'+esc(sayInput?sayInput.value:'')+'</textarea></div>'
+  +'<button type="button" class="lb-big" id="lbSayBtn" style="background:linear-gradient(180deg,#7c3aed,#5b21b6);color:#fff;width:100%">🎙️ AI SE BULWAO</button>'
+  +'<p id="lbAdminMsg" style="font-weight:800;margin:10px 0 0">'
+  +(s?(s.on?'🔴 LIVE chal raha hai — '+esc(s.title):'⏹ Live band hai — '+esc(s.title)):'Abhi live shuru nahi hai')+'</p>';
+ if(head.__html!==headHtml&&!typing){head.__html=headHtml;head.innerHTML=headHtml;bindHead()}
+ if(!s||!s.slots||!s.slots.length){rows.innerHTML='';rows.__html='';return}
+ var rowsHtml=s.slots.map(function(sl){
+  return '<div class="lb-ad-slot'+(sl.elim?' elim':'')+'">'
+   +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'
+   +'<span class="lb-slot">SLOT '+sl.slot+'</span>'
+   +'<b style="font-size:18px;flex:1;min-width:120px">'+esc(sl.team)+'</b>'
+   +marksHtml(sl.players)
+   +'<span class="lb-kills"><b>'+(sl.kills||0)+'</b><span>KILLS</span></span></div>'
+   +'<div style="display:flex;gap:8px;margin-bottom:8px">'
+   +'<button type="button" class="lb-big lb-kill" data-lb-kill="'+sl.slot+'">🎯 KILL +1</button>'
+   +'<button type="button" class="lb-big lb-killm" data-lb-killm="'+sl.slot+'" aria-label="Kill minus">−1</button></div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
+   +(sl.players||[]).map(function(p,i){
+     return '<button type="button" class="lb-pchip'+(p.dead?' dead':'')+'" data-lb-player="'+sl.slot+':'+i+'">'
+      +(p.dead?'/ ':'| ')+esc(p.name)+'</button>'}).join('')
+   +'</div>'
+   +'<div style="display:flex;gap:8px">'
+   +'<button type="button" class="lb-tog'+(sl.elim?' on-elim':'')+'" data-lb-elim="'+sl.slot+'">💀 ELIMINATED</button>'
+   +'<button type="button" class="lb-tog'+(sl.booyah?' on-booyah':'')+'" data-lb-booyah="'+sl.slot+'">🏆 BOOYAH</button>'
+   +'</div></div>'}).join('');
+ if(rows.__html!==rowsHtml){rows.__html=rowsHtml;rows.innerHTML=rowsHtml}}
+function bindHead(){
+ var st=$('lbStartBtn'),en=$('lbEndBtn'),cl=$('lbClearBtn'),vb=$('lbVideoBtn');
+ function msg(t){var m=$('lbAdminMsg');if(m)m.textContent=t}
+ if(st)st.onclick=function(){var sel=$('lbMatchSel');if(!sel||!sel.value){msg('⚠️ Pehle match chuno');return}
+  var vid=$('lbVideoInput');
+  post({action:'start',matchId:sel.value,videoUrl:vid?vid.value.trim():''})
+   .then(function(){msg('🔴 Live shuru ho gaya!')})
+   .catch(function(e){msg('⚠️ '+e.message)})};
+ if(en)en.onclick=function(){post({action:'end'}).then(function(){msg('⏹ Live band kar diya')}).catch(function(e){msg('⚠️ '+e.message)})};
+ if(cl)cl.onclick=function(){if(!confirm('Live broadcast pura saaf kar dun?'))return;
+  post({action:'clear'}).then(function(){msg('🗑 Saaf ho gaya')}).catch(function(e){msg('⚠️ '+e.message)})};
+ var sb=$('lbSayBtn');
+ if(sb)sb.onclick=function(){var inp=$('lbSayInput');var text=inp?inp.value.trim():'';
+  if(!text){msg('⚠️ Pehle kuch type karo');return}
+  sb.disabled=true;
+  post({action:'say',text:text}).then(function(){msg('🎙️ AI bol raha hai: '+text);
+   var i2=$('lbSayInput');if(i2)i2.value=''})
+   .catch(function(e){msg('⚠️ '+e.message)})
+   .finally(function(){var b2=$('lbSayBtn');if(b2)b2.disabled=false})};
+ if(vb)vb.onclick=function(){var vid=$('lbVideoInput');
+  post({action:'video',videoUrl:vid?vid.value.trim():''})
+   .then(function(){msg('📺 Video link lag gaya')})
+   .catch(function(e){msg('⚠️ '+e.message)})}}
+function setOpen(on){
+ openBox=on;var box=$('pgaLbAdminBox');if(!box)return;
+ var boxes=$('adminBoxes'),body=$('adminBody');
+ if(on){if(window.showAdminPanel)showAdminPanel('broadcast');
+  box.classList.add('open');
+  if(boxes)boxes.classList.add('has-open');if(body)body.classList.add('has-open');
+  loadMatches();load();
+  var sheet=document.querySelector('#adminModal .sheet');if(sheet)sheet.scrollTop=0;
+ }else{box.classList.remove('open');
+  if(boxes)boxes.classList.remove('has-open');if(body)body.classList.remove('has-open');
+  if(window.__adminPanel==='broadcast'&&window.showAdminPanel)showAdminPanel('')}
+ var pill=box.querySelector('.admin-tile-open');
+ if(pill)pill.textContent=openBox?'✕ Close':'Open'}
+setInterval(function(){
+ var boxes=$('adminBoxes');
+ if(!boxes||$('pgaLbAdminBox'))return;
+ var d=document.createElement('div');d.className='admin-section-box';
+ d.id='pgaLbAdminBox';d.dataset.section='broadcast';
+ d.innerHTML='<button class="admin-nav-btn" type="button" id="pgaLbAdminBtn" aria-label="Live Broadcast panel">'
+  +'<span style="font-size:38px;line-height:1;filter:drop-shadow(0 0 10px rgba(255,45,85,.85))">🔴</span>'
+  +'<span class="admin-tile-name">Live Broadcast</span>'
+  +'<span class="admin-tile-open">Open</span></button>'
+  +'<section class="admin-panel" id="pgaLbAdminPanel" style="padding:12px 10px 4px">'
+  +'<div id="lbAdminHead"></div><div id="lbAdminRows" style="margin-top:14px"></div></section>';
+ boxes.appendChild(d);
+ $('pgaLbAdminBtn').addEventListener('click',function(){setOpen(!openBox)});
+ d.addEventListener('click',function(e){
+  if(e.target.closest('#pgaLbAdminBtn'))return;
+  var k=e.target.closest('[data-lb-kill]');
+  if(k){post({action:'kill',slot:+k.getAttribute('data-lb-kill'),delta:1}).catch(function(){});return}
+  var km=e.target.closest('[data-lb-killm]');
+  if(km){post({action:'kill',slot:+km.getAttribute('data-lb-killm'),delta:-1}).catch(function(){});return}
+  var pl=e.target.closest('[data-lb-player]');
+  if(pl){var parts=pl.getAttribute('data-lb-player').split(':');
+   post({action:'player',slot:+parts[0],index:+parts[1]}).catch(function(){});return}
+  var el=e.target.closest('[data-lb-elim]');
+  if(el){post({action:'elim',slot:+el.getAttribute('data-lb-elim')}).catch(function(){});return}
+  var bo=e.target.closest('[data-lb-booyah]');
+  if(bo){post({action:'booyah',slot:+bo.getAttribute('data-lb-booyah')}).catch(function(){})}});
+ renderAdmin();
+},700);
+document.addEventListener('click',function(e){
+ var b=e.target.closest?e.target.closest('[data-admin-panel]'):null;
+ if(b&&openBox&&b.getAttribute('data-admin-panel')!=='broadcast')setOpen(false)});
+})();
+</script>
 </body>
 </html>

@@ -471,6 +471,29 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
  const id='m-'+crypto.randomBytes(6).toString('hex');
  db.prepare('INSERT INTO matches(id,name,type,mode,map,match_time,room_id,room_pass,entry_price,prize_pool,opts,room_qr,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,...vals,now());
  return{match:getMatch(id)}}
+/* ===== LIVE BROADCAST (Abdullah 2026-12-17): live video + slot score board
+   + AI commentary event. State settings table me JSON (Turso journal se
+   permanent), har write par WebSocket push -> khula page 1s ke andar update.
+   Admin ek tap me kill/dead/revival/eliminated/BOOYAH update karega. ===== */
+const lbGet=()=>{const s=parseJ(getSet('live_broadcast','null'));return s&&typeof s==='object'?s:null};
+const lbSave=s=>setSet('live_broadcast',JSON.stringify(s));
+const lbEvent=(s,type,text)=>{s.seq=(s.seq||0)+1;s.lastEvent={seq:s.seq,type:type,text:text,at:Date.now()}};
+function lbStart(matchId,videoUrl){
+ const m=getMatch(matchId);if(!m)return{error:'Match not found'};
+ const md=MODES[m.mode]||MODES.squad;
+ const bks=db.prepare('SELECT slot,team,players FROM bookings WHERE match_id=? ORDER BY slot').all(m.id);
+ let slots=bks.map(bk=>{let pl=[];try{pl=JSON.parse(bk.players||'[]')}catch(e){}
+  const players=[];for(let i=0;i<md.perSlot;i++)players.push({name:String((pl[i]&&(pl[i].ign||pl[i].name))||('Player '+(i+1))).slice(0,40),dead:false});
+  return{slot:bk.slot,team:String(bk.team||('SLOT '+bk.slot)).slice(0,60),kills:0,elim:false,booyah:false,players:players}});
+ if(!slots.length){slots=[];for(let i=1;i<=md.slots;i++){const players=[];
+  for(let j=0;j<md.perSlot;j++)players.push({name:'Player '+(j+1),dead:false});
+  slots.push({slot:i,team:'SLOT '+i,kills:0,elim:false,booyah:false,players:players})}}
+ const old=lbGet();
+ const s={on:true,matchId:m.id,title:m.name,mode:m.mode,map:m.map||'Bermuda',
+  videoUrl:String(videoUrl||(old&&old.videoUrl)||'').slice(0,500),
+  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,slots:slots,lastEvent:null};
+ lbEvent(s,'start','Live match shuru ho gaya hai! '+m.name+' — sab squad ko all the best, BOOYAH kiska hoga?');
+ lbSave(s);return{broadcast:s}}
 const MIME={'.html':'text/html','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
 const __pgaHandler=async(req,res)=>{
  res.__req=req;
@@ -760,6 +783,45 @@ const __pgaHandler=async(req,res)=>{
    if(link&&!/^https:\/\//.test(link))return send(res,400,{error:'Sponsor link https:// se shuru hona chahiye'});
    setSet('sponsor_image',image);setSet('sponsor_link',link);
    return send(res,200,{ok:true,sponsor:pgaSponsor()});}
+  if(p==='/api/live-broadcast'&&req.method==='GET'){
+   /* Abdullah 2026-12-17: live broadcast abhi sirf Deadly account ko dikhe,
+      dusre players ko bilkul nahi. Baad me public hoga jab wo bolega.
+      Data hi nahi bhejte dusro ko — sirf UI chhupana nahi hai. */
+   const adm=adminAuth(req);const a=adm?null:authLite(req);
+   const isDeadly=a&&(String(a.uid)==='8777611118'||a.pgaid==='#10001');
+   return send(res,200,{broadcast:(adm||isDeadly)?lbGet():null})}
+  if(p==='/api/admin/live-broadcast'&&req.method==='POST'){const adm=adminAuth(req);if(!adm)return send(res,401,{error:'Admin login required'});
+   const act=String(b.action||'');
+   if(act==='start'){const r=lbStart(b.matchId,b.videoUrl);if(r.error)return send(res,404,{error:r.error});return send(res,200,{ok:true,broadcast:r.broadcast})}
+   let s=lbGet();
+   if(act==='clear'){db.prepare('DELETE FROM settings WHERE k=?').run('live_broadcast');return send(res,200,{ok:true,broadcast:null})}
+   if(!s)return send(res,400,{error:'Live broadcast shuru nahi hai — pehle START dabao'});
+   if(act==='end'){s.on=false;s.endedAt=Date.now();lbEvent(s,'end','Match khatam! Sab squad ne zabardast khela. Result jald aayega.');lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='video'){const url=String(b.videoUrl||'').trim().slice(0,500);
+    if(url&&!/^https:\/\//.test(url))return send(res,400,{error:'Live video link https:// se shuru hona chahiye'});
+    s.videoUrl=url;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='say'){const text=String(b.text||'').trim().slice(0,300);
+    if(!text)return send(res,400,{error:'Pehle kuch type karo, phir AI se bulwao'});
+    lbEvent(s,'say',text);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   const slot=s.slots.find(x=>x.slot===parseInt(b.slot));
+   if(!slot)return send(res,404,{error:'Slot not found'});
+   if(act==='kill'){const d=parseInt(b.delta)||1;slot.kills=Math.max(0,(slot.kills||0)+d);
+    if(d>0)lbEvent(s,'kill',slot.team+' ka ek aur kill! Total '+slot.kills+' kills ho gaye hain. Kya baat hai!');
+    lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='player'){const i=parseInt(b.index);const pl=slot.players[i];
+    if(!pl)return send(res,404,{error:'Player not found'});
+    pl.dead=b.dead!==undefined?!!b.dead:!pl.dead;
+    lbEvent(s,pl.dead?'dead':'revival',pl.dead?(slot.team+' ke '+pl.name+' down ho gaye hain! Team ko sambhalna hoga.'):(pl.name+' wapas zinda! '+slot.team+' ka revival ho gaya hai!'));
+    lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='elim'){slot.elim=b.on!==undefined?!!b.on:!slot.elim;
+    if(slot.elim){slot.players.forEach(pl=>pl.dead=true);
+     lbEvent(s,'elim',slot.team+' eliminated ho gayi hai! '+slot.kills+' kills ke saath unka safar yahin khatam.')}
+    else lbEvent(s,'revival',slot.team+' wapas match me hai!');
+    lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='booyah'){const was=slot.booyah;s.slots.forEach(x=>x.booyah=false);slot.booyah=!was;
+    if(slot.booyah)lbEvent(s,'booyah','BOOYAH! '+slot.team+' ne match jeet liya hai! '+slot.kills+' kills ke saath champion!');
+    lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   return send(res,400,{error:'Unknown action'})}
   if(p==='/api/public-state'){settleEndedBookings();
    /* LOAD FIX: rankings/winner 8s cache — har phone ka poll DB nahi marega */
    if(global.__pubState&&global.__pubState.v===dataVersion&&Date.now()-global.__pubState.at<8000)
