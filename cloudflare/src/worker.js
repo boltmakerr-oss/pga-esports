@@ -2,6 +2,7 @@
 // Original v0.69 server.js ka pura logic server-core.js me waisa hi chalta hai;
 // yahan sirf Node shims + WebSocket push/audio relay + static assets routing hai.
 import { createPgaServer } from './server-core.js';
+import initSqlJs from './sql-asm.cjs';
 import nodeCrypto from 'node:crypto';
 import nodeZlib from 'node:zlib';
 import { Buffer } from 'node:buffer';
@@ -239,8 +240,39 @@ export class PgaServer {
       probe.exec('CREATE TABLE _probe(x)'); probe.exec('DROP TABLE _probe');
       this.dbMode = 'memory-sqlite';
     } catch (e) {
-      DatabaseSync = makeDatabaseSync(this.ctx.storage.sql);
-      this.dbMode = 'do-sqlite-fallback';
+      /* node:sqlite flag deploy rok raha tha — sql.js (pure JS SQLite)
+         memory me chalega, quota bilkul nahi lagega. Turso permanent. */
+      try {
+        const SQL = await initSqlJs();
+        const raw = new SQL.Database();
+        const bind = (a) => a.map((v) => v === undefined ? null
+          : typeof v === 'boolean' ? (v ? 1 : 0)
+          : typeof v === 'bigint' ? Number(v) : v);
+        DatabaseSync = class {
+          constructor() {}
+          exec(q) { raw.exec(String(q)); }
+          prepare(q) {
+            return {
+              get: (...args) => { const st = raw.prepare(q);
+                try { st.bind(bind(args)); return st.step() ? st.getAsObject() : undefined; }
+                finally { st.free(); } },
+              all: (...args) => { const st = raw.prepare(q); const rows = [];
+                try { st.bind(bind(args)); while (st.step()) rows.push(st.getAsObject()); }
+                finally { st.free(); } return rows; },
+              run: (...args) => { const st = raw.prepare(q);
+                try { st.bind(bind(args)); st.step(); } finally { st.free(); }
+                let lastId = 0;
+                try { const r = raw.exec('SELECT last_insert_rowid() AS id');
+                  lastId = r[0].values[0][0]; } catch (e2) {}
+                return { changes: raw.getRowsModified(), lastInsertRowid: lastId }; },
+            };
+          }
+        };
+        this.dbMode = 'memory-sqljs';
+      } catch (e2) {
+        DatabaseSync = makeDatabaseSync(this.ctx.storage.sql);
+        this.dbMode = 'do-sqlite-fallback';
+      }
     }
     globalThis.__pgaDbMode = this.dbMode;
     this.core = createPgaServer({
