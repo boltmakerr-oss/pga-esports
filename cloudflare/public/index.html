@@ -15874,7 +15874,8 @@ guardMedia();setInterval(guardMedia,1500);
 /* Screenshot/record koshish par black screen (web limit: pura block possible nahi,
    lekin PrintScreen/visibility/focus-loss par turant black, wapas aate hi hat jayega) */
 var blackTimer=null;
-function blackout(ms){document.body.classList.add('pga-blackout');
+function chatOrCallOpen(){try{return !!((window.__pgaPrivacyShield&&__pgaPrivacyShield.chatOpen())||(window.__pgaCallActive&&__pgaCallActive()))}catch(e){return false}}
+function blackout(ms){if(!chatOrCallOpen())return;document.body.classList.add('pga-blackout');
  clearTimeout(blackTimer);blackTimer=setTimeout(function(){document.body.classList.remove('pga-blackout')},ms||1600)}
 document.addEventListener('keyup',function(e){if(e.key==='PrintScreen')blackout(2000)});
 document.addEventListener('keydown',function(e){
@@ -16601,7 +16602,7 @@ ov.innerHTML='<div><div style="font-size:64px">🔒</div>'+
 document.body.appendChild(ov);
 var holdUntil=0;
 function chatOpen(){
- var sels=['#pgaCallWrap','#pgaSlide .pga-chat-head','.pga-chat-head','#pgaWaThread','.wa-thread','#chatPanel.open','#aiPanel.open','.support-thread'];
+ var sels=['#pgaCallWrap','#waThread','#chatPanel:not(.hidden)','#pgaSlide .pga-chat-head','.pga-chat-head','.support-thread'];
  for(var i=0;i<sels.length;i++){var els=document.querySelectorAll(sels[i]);
   for(var j=0;j<els.length;j++){var e=els[j],r=e.getBoundingClientRect();
    if(r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden')return true}}
@@ -16633,6 +16634,15 @@ setInterval(function(){
 document.addEventListener('contextmenu',function(e){
  if(chatOpen()&&e.target.closest&&e.target.closest('.pga-chat-head,.wa-thread,#pgaSlide,#chatPanel'))e.preventDefault()});
 window.__pgaPrivacyShield={show:show,chatOpen:chatOpen};
+/* Android app privacy: chat/call khula ho to app ko FLAG_SECURE on karne bolo
+   (screenshot + screen recording + recent-apps preview sab black), band hote
+   hi off — baki jagah screenshot allow. Web browser me bridge nahi hai, no-op. */
+var secureState=null;
+function syncSecure(){var on=chatOpen()||!!callOn();
+ if(on===secureState)return;secureState=on;
+ try{if(window.PgaApp&&PgaApp.setSecure)PgaApp.setSecure(on)}catch(e){}}
+setInterval(syncSecure,300);syncSecure();
+document.addEventListener('visibilitychange',function(){if(document.hidden&&(chatOpen()||callOn())){secureState=null;syncSecure()}});
 })();
 </script>
 

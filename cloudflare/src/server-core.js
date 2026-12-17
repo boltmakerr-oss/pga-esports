@@ -284,12 +284,14 @@ function fail(key){const a=attempts.get(key)||[];a.push(Date.now());attempts.set
    11th message se send band, admin ko show hi nahi hota tha. Chat ke liye
    alag bada limit: 60 message/minute, sirf spam rokne ke liye. */
 function rateWin(key,limit,ms){const t=Date.now(),a=(attempts.get(key)||[]).filter(x=>t-x<ms);a.push(t);attempts.set(key,a);return a.length>limit}
+const SEC_HEADERS={'X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-site','Permissions-Policy':'camera=(), geolocation=(), payment=()'};
 function send(res,code,obj){let buf=Buffer.from(JSON.stringify(obj));
  const ae=(res.__req&&res.__req.headers['accept-encoding'])||'';
  if(buf.length>1024&&/\bgzip\b/.test(ae)){buf=zlib.gzipSync(buf,{level:6});
-  res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','Content-Encoding':'gzip','Content-Length':buf.length,'Vary':'Accept-Encoding'});}
- else res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','Content-Length':buf.length});
+  res.writeHead(code,Object.assign({},SEC_HEADERS,{'Content-Type':'application/json','Cache-Control':'no-store','Content-Encoding':'gzip','Content-Length':buf.length,'Vary':'Accept-Encoding'}));}
+ else res.writeHead(code,Object.assign({},SEC_HEADERS,{'Content-Type':'application/json','Cache-Control':'no-store','Content-Length':buf.length}));
  res.end(buf)}
+const ipOf=req=>String((req.headers&&req.headers['cf-connecting-ip'])||(req.socket&&req.socket.remoteAddress)||'').slice(0,64);
 function body(req){return new Promise(r=>{const chunks=[];let len=0,big=false;
  req.on('data',c=>{len+=c.length;if(len>16000000){big=true;chunks.length=0;return}chunks.push(c)});
  req.on('end',()=>{if(big)return r({__tooBig:true});
@@ -546,14 +548,15 @@ const __pgaHandler=async(req,res)=>{
    pgaBump('signups');return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid))}); /* recovery code hata — Gmail OTP */
   }
   if(p==='/api/login'&&req.method==='POST'){
-   if(rate('login:'+b.uid))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
+   if(rate('loginip:'+ipOf(req)))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
    const raw=String(b.uid||b.gmail||b.id||'').trim();
    const idf=raw.includes('@')?normGmail(raw):normUid(raw);
    const pga=/^(?:#|pgaid:?\s*#?\s*)?(\d{5,})$/.test(raw.toLowerCase())&&!/^\d{9,}$/.test(raw)?'#'+raw.replace(/\D/g,''):null;
    let a=expireBan(db.prepare('SELECT * FROM accounts WHERE uid=? OR gmail=? OR pgaid=?').get(idf,idf,pga));
+   if(a&&rate('loginacc:'+a.id))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
    if(a&&a.status!=='active')return send(res,403,{error:banMessage(a),banned:true,account:pub(a)});
-   if(!a)return send(res,404,{error:'No account found for this UID/Gmail. Please sign up first with this UID + Gmail, then log in.'});
-   if(!await verifyAsync(String(b.password||'').trim(),a.pass)){fail('login:'+b.uid);return send(res,401,{error:'Wrong password for this UID/Gmail. Tap the eye button, check the password and try again. Do not sign up again.'})}
+   if(!a){fail('loginip:'+ipOf(req));return send(res,404,{error:'No account found for this UID/Gmail. Please sign up first with this UID + Gmail, then log in.'});}
+   if(!await verifyAsync(String(b.password||'').trim(),a.pass)){fail('loginacc:'+a.id);fail('loginip:'+ipOf(req));return send(res,401,{error:'Wrong password for this UID/Gmail. Tap the eye button, check the password and try again. Do not sign up again.'})}
    if(b.deviceId&&!a.device_id)db.prepare('UPDATE accounts SET device_id=? WHERE id=?').run(String(b.deviceId).slice(0,80),a.id);
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    kickOldSessions(a.id); /* ek ID ek phone — purana phone auto logout */
@@ -1028,15 +1031,15 @@ const __pgaHandler=async(req,res)=>{
    const rows=db.prepare("SELECT uid,name,pgaid,block_call,block_chat,block_call_until,block_chat_until,ban_type,ban_until,ban_reason FROM accounts WHERE block_call=1 OR block_chat=1 OR ban_type='freeze' OR (ban_type='temp' AND ban_reason LIKE 'Blocked by admin%') ORDER BY id DESC LIMIT 200").all();
    return send(res,200,{blocked:rows.map(r=>({uid:r.uid,name:r.name,pgaid:r.pgaid,blockCall:!!r.block_call,blockChat:!!r.block_chat,blockCallUntil:r.block_call_until?new Date(r.block_call_until).getTime():null,blockChatUntil:r.block_chat_until?new Date(r.block_chat_until).getTime():null,blockedAccount:r.ban_type==='freeze'||(r.ban_type==='temp'&&/^Blocked by admin/.test(r.ban_reason||'')),accountUntil:r.ban_until?new Date(r.ban_until).getTime():null}))});}
   // ADMIN
-  if(p==='/api/admin/status'){const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;return send(res,200,{configured:true,count:c,max:MAX_ADMINS,ownerId:OWNER_ADMIN_ID})}
+  if(p==='/api/admin/status'){return send(res,200,{configured:true})}
   if(p==='/api/admin/setup'&&req.method==='POST'){
    return send(res,403,{error:'Owner admin pehle se set hai. Apni Admin ID + password se login karo.'});
   }
   if(p==='/api/admin/login'&&req.method==='POST'){
    const adminId=String(b.adminId||'').trim();
-   if(rate('admin:'+adminId))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
+   if(rate('admin:'+adminId)||rate('adminip:'+ipOf(req)))return send(res,429,{error:'Too many attempts. Please wait 10 minutes.'});
    const a=db.prepare('SELECT * FROM admins WHERE admin_id=?').get(adminId);
-   if(!a||!await verifyAsync(b.password||'',a.pass)){fail('admin:'+adminId);return send(res,401,{error:'Wrong Admin ID or password'})}
+   if(!a||!await verifyAsync(b.password||'',a.pass)){fail('admin:'+adminId);fail('adminip:'+ipOf(req));return send(res,401,{error:'Wrong Admin ID or password'})}
    db.prepare('UPDATE admins SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    const t=tok();db.prepare('INSERT INTO admin_sessions VALUES(?,?,?)').run(t,a.id,now());
    return send(res,200,{token:t,main:!!a.main,admin:pubAdmin(a)});
@@ -1057,6 +1060,8 @@ const __pgaHandler=async(req,res)=>{
      if(!await verifyAsync(b.currentPassword||'',adm.pass))return send(res,401,{error:'Current password galat hai'});
      const np=String(b.newPassword||'');if(np.length<6)return send(res,400,{error:'Naya password kam se kam 6 character ka rakho'});
      db.prepare('UPDATE admins SET pass=? WHERE id=?').run(await hashAsync(np),adm.id);
+     const myTok=(req.headers.authorization||'').replace('Bearer ','');
+     db.prepare('DELETE FROM admin_sessions WHERE admin_id=? AND token<>?').run(adm.id,myTok);
      return send(res,200,{ok:true})}
    if(p==='/api/admin/delete'&&req.method==='POST'){
      if(!adm.main)return send(res,403,{error:'Only the owner admin can remove an admin'});
