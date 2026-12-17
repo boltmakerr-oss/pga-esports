@@ -2299,6 +2299,13 @@ body.day .chat-input input,body.day .ban-controls select{
 .auth-tabs button{word-break:normal;overflow-wrap:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* border pill: lamba text bhi andar hi, font auto chhota */
 .lb-border-name{font-size:clamp(11px,3.3vw,14px);max-width:calc(100% - 24px)}
+/* eliminated slot admin me lock + dhundhla */
+.lb-ad-slot.elim{opacity:.62;filter:grayscale(.85);border-color:rgba(255,45,85,.6)}
+.lb-ad-slot.elim button[disabled]{cursor:not-allowed;opacity:.55}
+.lb-lockbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;
+  font-weight:900;letter-spacing:.4px;color:#ffb3c1}
+.lb-unlock{margin-left:auto;min-height:44px;border-radius:12px;cursor:pointer;font-weight:900;
+  border:1.5px solid var(--gold);background:rgba(255,197,49,.14);color:#ffe9a8;padding:8px 14px}
 </style>
 </head>
 <body>
@@ -17238,7 +17245,7 @@ css.textContent=
 +'.lb-novid{padding:26px 16px;text-align:center;font-weight:800;color:var(--muted)}'
 +'.lb-rows{padding:10px 12px 14px;display:flex;flex-direction:column;gap:8px}'
 +'.lb-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.04)}'
-+'.lb-row.elim{opacity:.55;filter:grayscale(.7)}'
++'.lb-row.elim{opacity:.5;filter:grayscale(.9);background:rgba(120,120,130,.10)}'
 +'.lb-row.booyah{border-color:var(--gold);box-shadow:var(--glow-gold)}'
 +'.lb-slot{flex:none;background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1000;font-weight:900;border-radius:10px;padding:6px 9px;font-size:13px}'
 +'.lb-team{flex:1;min-width:0;font-weight:900;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
@@ -17547,29 +17554,31 @@ function renderAdmin(){
    :'<p style="opacity:.75;font-weight:700;margin:0">Timer par kuch nahi laga hai.</p>';
   if(sl.__html!==slHtml){sl.__html=slHtml;sl.innerHTML=slHtml}}
  if(!s||!s.slots||!s.slots.length){rows.innerHTML='';rows.__html='';return}
- var rowsHtml=s.slots.map(function(sl){
+ var rowsHtml=s.slots.slice().sort(function(a,b){return (!!a.elim-!!b.elim)||(a.slot-b.slot)}).map(function(sl){var locked=!!sl.elim;var dis=locked?' disabled':'';
   return '<div class="lb-ad-slot'+(sl.elim?' elim':'')+'">'
    +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'
    +'<span class="lb-slot">SLOT '+sl.slot+'</span>'
    +'<b style="font-size:18px;flex:1;min-width:120px">'+esc(sl.team)+'</b>'
    +marksHtml(sl.players)
    +'<span class="lb-kills"><b>'+(sl.kills||0)+'</b><span>KILLS</span></span></div>'
+   +(locked?'<div class="lb-lockbar">🔒 ELIMINATED — LOCK hai, galti se nahi chhedega'
+     +'<button type="button" class="lb-unlock" data-lb-elim="'+sl.slot+'">🔓 UNLOCK karo</button></div>':'')
    +'<div style="display:flex;gap:8px;margin-bottom:8px">'
-   +'<button type="button" class="lb-big lb-kill" data-lb-kill="'+sl.slot+'">🎯 KILL +1</button>'
-   +'<button type="button" class="lb-big lb-killm" data-lb-killm="'+sl.slot+'" aria-label="Kill minus">−1</button></div>'
+   +'<button type="button" class="lb-big lb-kill" data-lb-kill="'+sl.slot+'"'+dis+'>🎯 KILL +1</button>'
+   +'<button type="button" class="lb-big lb-killm" data-lb-killm="'+sl.slot+'"'+dis+' aria-label="Kill minus">−1</button></div>'
    +'<b style="display:block;margin:4px 0 8px">👥 Player Dead / Revival — jo banda mara uske naam par tap karo (|||| → |||/)</b>'
    +'<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px">'
    +(sl.players||[]).map(function(p,i){
      var line=(sl.players||[]).map(function(q,j){
       return '<span style="color:'+(q.dead?'#ff2d55':'var(--green)')+'">'+(q.dead?'/':'|')+'</span>'}).join('');
-     return '<button type="button" class="lb-pchip'+(p.dead?' dead':'')+'" data-lb-player="'+sl.slot+':'+i+'">'
+     return '<button type="button" class="lb-pchip'+(p.dead?' dead':'')+'" data-lb-player="'+sl.slot+':'+i+'"'+dis+'>'
       +'<span class="pm">'+line+'</span>'
       +'<span class="pn">'+esc(p.name)+(p.dead?' — DEAD hai':' — zinda hai')+'</span>'
       +'<span class="pa">'+(p.dead?'♻️ REVIVAL karo':'💀 DEAD karo')+'</span></button>'}).join('')
    +'</div>'
    +'<div style="display:flex;gap:8px">'
-   +'<button type="button" class="lb-tog'+(sl.elim?' on-elim':'')+'" data-lb-elim="'+sl.slot+'">💀 ELIMINATED</button>'
-   +'<button type="button" class="lb-tog'+(sl.booyah?' on-booyah':'')+'" data-lb-booyah="'+sl.slot+'">🏆 BOOYAH</button>'
+   +'<button type="button" class="lb-tog'+(sl.elim?' on-elim':'')+'" data-lb-elim="'+sl.slot+'"'+dis+'>💀 ELIMINATED</button>'
+   +'<button type="button" class="lb-tog'+(sl.booyah?' on-booyah':'')+'" data-lb-booyah="'+sl.slot+'"'+dis+'>🏆 BOOYAH</button>'
    +'</div></div>'}).join('');
  if(rows.__html!==rowsHtml){rows.__html=rowsHtml;rows.innerHTML=rowsHtml}}
 function bindHead(){
