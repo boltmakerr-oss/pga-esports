@@ -217,7 +217,7 @@ export class PgaServer {
       configured: !!fcmServiceAccount(this.env),
       last: fcmLast,
     });
-    this.ctx.blockConcurrencyWhile(async () => { await this.init(); });
+    this.ctx.blockConcurrencyWhile(async () => { try { await this.init(); } catch (e) { this.initError = String((e && e.stack) || e).slice(0,500); this.core = null; } });
   }
   async init() {
     if (this.core) return;
@@ -310,6 +310,15 @@ export class PgaServer {
     }, 40);
   }
   async fetch(request) {
+    try { return await this.fetchInner(request); }
+    catch (e) {
+      const msg = String((e && e.stack) || e).slice(0, 600);
+      this.core = null;
+      return new Response(JSON.stringify({ error: 'Server error', detail: msg, initError: this.initError || '', dbMode: this.dbMode || '' }),
+        { status: 500, headers: { 'Content-Type': 'application/json' } });
+    }
+  }
+  async fetchInner(request) {
     await this.init();
     const url = new URL(request.url);
     if (url.pathname === '/api/push') return this.pushSocket(request, url);
@@ -573,6 +582,19 @@ function corsHeaders(origin) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/health') {
+      try {
+        const id = env.PGA_SERVER.idFromName('pga-esports-main-v2');
+        const r = await env.PGA_SERVER.get(id).fetch(new Request(new URL('/api/diag', url)));
+        const body = await r.text();
+        let diag; try { diag = JSON.parse(body); } catch (e) { diag = body.slice(0,300); }
+        return new Response(JSON.stringify({ ok: r.ok, status: r.status, at: new Date().toISOString(), diag }),
+          { status: r.ok ? 200 : 500, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: String((e && e.stack) || e).slice(0,600) }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } });
+      }
+    }
     if (url.pathname.startsWith('/api/')) {
       const origin = request.headers.get('Origin') || '';
       const allowed = CORS_ORIGINS.has(origin);
@@ -587,7 +609,9 @@ export default {
       if (request.headers.get('Upgrade') === 'websocket' && origin && !allowed && !sameOrigin)
         return new Response('origin allowed nahi', { status: 403 });
       const id = env.PGA_SERVER.idFromName('pga-esports-main-v2');
-      const res = await env.PGA_SERVER.get(id).fetch(request);
+      let res;
+      try { res = await env.PGA_SERVER.get(id).fetch(request); }
+      catch (e) { return new Response(JSON.stringify({ error: 'Server error', detail: String((e && e.stack) || e).slice(0,600) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); }
       // 101 WebSocket upgrade ko haath mat lagao (CORS header wahan chahiye bhi nahi)
       if (!allowed || res.status === 101) return res;
       const headers = new Headers(res.headers);
