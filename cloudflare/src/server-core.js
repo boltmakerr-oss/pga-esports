@@ -389,6 +389,20 @@ const allMatches=()=>db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_
 const isTestAcc=a=>!!a&&(String(a.uid)==='9900123456'||String(a.pgaid||'')==='#10003');
 const matchOpts=m=>{try{return JSON.parse((m&&m.opts)||'{}')}catch{return{}}};
 const isSilentMatch=m=>{const o=matchOpts(m);return !!(o.silent||o.test)||/\bTEST\b/i.test(String((m&&m.name)||''))};
+/* MATCH CONNECT CODE (Abdullah 2026-12-17): har match ka apna code, sirf
+   admin panel me dikhega, client ko kabhi nahi jayega (pubMatch me sirf
+   admin flag par). Live Broadcast me code paste = pura match connect:
+   mode pehchan kar saare slot, squad naam, har player, khaali slot sab. */
+const connectCodeOf=m=>String(matchOpts(m).connectCode||'');
+function genConnectCode(){const chars='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+ for(let t=0;t<60;t++){let c='PGA-';for(let i=0;i<6;i++)c+=chars[crypto.randomBytes(1)[0]%chars.length];
+  if(!allMatches().some(m=>connectCodeOf(m)===c))return c}
+ return 'PGA-'+crypto.randomBytes(4).toString('hex').toUpperCase()}
+function ensureConnectCode(m){if(!m)return '';const o=matchOpts(m);
+ if(o.connectCode)return String(o.connectCode);
+ o.connectCode=genConnectCode();
+ db.prepare('UPDATE matches SET opts=? WHERE id=?').run(JSON.stringify(o),m.id);
+ m.opts=JSON.stringify(o);return o.connectCode}
 const visibleMatches=a=>allMatches().filter(m=>!isSilentMatch(m)||isTestAcc(a));
 function isBooked(m,a){if(!m||!a)return null;let bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);
  if(!bk)bk=db.prepare('SELECT * FROM bookings WHERE match_id=?').all(m.id).find(x=>{try{return JSON.parse(x.players).some(pl=>String(pl.uid)===String(a.uid))}catch{return false}});
@@ -482,7 +496,7 @@ function pubMatch(m,a,admin){const md=MODES[m.mode]||MODES.squad;let o={};try{o=
  return{id:m.id,silent:isSilentMatch(m),title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,matchEndTime:o.endTime||null,bookingOpen:bookingOpen(m),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
  myBooking:mine?{slot:mine.slot,team:mine.team,players:JSON.parse(mine.players),rank:mine.rank||''}:null,
  room:vis?{roomId:m.room_id,password:m.room_pass,qr:m.room_qr||''}:null,roomLocked:!vis,roomNote:'Chaaro bande group me rehkar join karo — bina chaaro ke join nahi hoga, ye esports tournament hai, normal custom nahi.',
- ...(admin?{roomId:m.room_id||'',roomPass:m.room_pass||'',roomQr:m.room_qr||''}:{})}}
+ ...(admin?{connectCode:ensureConnectCode(m),roomId:m.room_id||'',roomPass:m.room_pass||'',roomQr:m.room_qr||''}:{})}}
 function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&existing.name)||'').trim().slice(0,60);
  if(!name)return{error:'Match name is required'};
  const type=['free','custom','paid'].includes(b.type)?b.type:(existing?existing.type:'free');
@@ -498,6 +512,7 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
  else if(o.endTime&&(!mt||new Date(o.endTime)<=mt))delete o.endTime; /* start badla to purana galat end auto par wapas */
  let roomQr=b.roomQr!==undefined?String(b.roomQr||''):(existing?existing.room_qr||'':'');
  if(roomQr&&(!roomQr.startsWith('data:image/')||roomQr.length>3000000))return{error:'Room QR photo chhoti image me bhejo (3MB se kam)'};
+ if(!o.connectCode)o.connectCode=genConnectCode(); /* naya match = naya connect code (admin only) */
  const vals=[name,type,mode,b.map||(existing&&existing.map)||'Bermuda',mt?mt.toISOString():null,
   b.roomId!=null?String(b.roomId):(existing?existing.room_id||'':''),b.roomPass!=null?String(b.roomPass):(existing?existing.room_pass||'':''),
   type==='free'?0:Math.max(0,parseInt(b.entryPrice??(existing?existing.entry_price:0))||0),
@@ -531,22 +546,60 @@ const lbDue=s=>{if(!s)return s;
  if(!due.length)return s;
  s.scheduled=s.scheduled.filter(x=>x.at>Date.now());
  const last=due[due.length-1];lbEvent(s,'say',last.text,last.voice);lbSave(s);return s};
+function lbSlots(m,old){
+ /* mode pehchan kar SAARA data pakdo: Solo 48x1 / Duo 24x2 / Squad 12x4,
+    har slot (khaali bhi), squad naam, har player naam+UID+PGAID+captain.
+    Wahi match dobara connect ho to kills/dead/elim/booyah bacha rahe,
+    nayi booking jud jaye — patchup pura. */
+ const md=MODES[m.mode]||MODES.squad;
+ const bks=db.prepare('SELECT bk.*,a.uid AS cap_uid,a.name AS cap_name,a.pgaid AS cap_pgaid FROM bookings bk LEFT JOIN accounts a ON a.id=bk.captain_id WHERE bk.match_id=? ORDER BY bk.slot').all(m.id);
+ const bySlot={};bks.forEach(bk=>bySlot[bk.slot]=bk);
+ const oldBy={};if(old&&old.matchId===m.id)(old.slots||[]).forEach(x=>oldBy[x.slot]=x);
+ const slots=[];
+ for(let n=1;n<=md.slots;n++){
+  const bk=bySlot[n],prev=oldBy[n];
+  if(!bk){slots.push({slot:n,team:'',empty:true,kills:0,elim:false,booyah:false,players:[]});continue}
+  let pl=[];try{pl=JSON.parse(bk.players||'[]')}catch(e){}
+  const players=[];
+  for(let i=0;i<md.perSlot;i++){
+   const raw=pl[i]||{};
+   const uid=String(raw.uid||'').replace(/\D/g,'');
+   const acc=uid?regAccByUid(uid):null;
+   const nm=String(raw.ign||raw.name||(acc&&acc.name)||('Player '+(i+1))).slice(0,40);
+   const prevPl=prev&&(prev.players||[]).find(x=>(uid&&String(x.uid||'')===uid)||x.name===nm);
+   players.push({name:nm,uid:uid,pgaid:acc?(acc.pgaid||''):'',captain:i===0,dead:!!(prevPl&&prevPl.dead)})}
+  slots.push({slot:n,team:String(bk.team||('SLOT '+n)).slice(0,60),empty:false,rank:bk.rank||'',
+   captainUid:bk.cap_uid||'',captainName:bk.cap_name||'',captainPgaid:bk.cap_pgaid||'',
+   kills:prev?(prev.kills||0):0,elim:!!(prev&&prev.elim),booyah:!!(prev&&prev.booyah),players})}
+ return slots}
+function lbTotals(slots){const booked=slots.filter(x=>!x.empty);
+ return{totalSlots:slots.length,bookedSlots:booked.length,emptySlots:slots.length-booked.length,
+  totalPlayers:booked.reduce((n,x)=>n+(x.players||[]).length,0)}}
+function lbPublic(s){if(!s)return s;const c=JSON.parse(JSON.stringify(s));
+ /* client ko player UID kabhi nahi — naam/PGAID hi dikhega */
+ (c.slots||[]).forEach(sl=>{delete sl.captainUid;(sl.players||[]).forEach(p=>delete p.uid)});
+ return c}
 function lbStart(matchId,videoUrl){
  const m=getMatch(matchId);if(!m)return{error:'Match not found'};
- const md=MODES[m.mode]||MODES.squad;
- const bks=db.prepare('SELECT slot,team,players FROM bookings WHERE match_id=? ORDER BY slot').all(m.id);
- let slots=bks.map(bk=>{let pl=[];try{pl=JSON.parse(bk.players||'[]')}catch(e){}
-  const players=[];for(let i=0;i<md.perSlot;i++)players.push({name:String((pl[i]&&(pl[i].ign||pl[i].name))||('Player '+(i+1))).slice(0,40),dead:false});
-  return{slot:bk.slot,team:String(bk.team||('SLOT '+bk.slot)).slice(0,60),kills:0,elim:false,booyah:false,players:players}});
- if(!slots.length){slots=[];for(let i=1;i<=md.slots;i++){const players=[];
-  for(let j=0;j<md.perSlot;j++)players.push({name:'Player '+(j+1),dead:false});
-  slots.push({slot:i,team:'SLOT '+i,kills:0,elim:false,booyah:false,players:players})}}
- const old=lbGet();
+ const old=lbGet();const slots=lbSlots(m,null);const tot=lbTotals(slots);
  const s={on:true,matchId:m.id,title:m.name,mode:m.mode,map:m.map||'Bermuda',
   videoUrl:String(videoUrl||(old&&old.videoUrl)||'').slice(0,500),
-  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:lbVoice(old&&old.voice),borderText:String((old&&old.borderText)||'').slice(0,60),rgbOn:!old||old.rgbOn!==false,scheduled:[],slots:slots,lastEvent:null};
+  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:lbVoice(old&&old.voice),borderText:String((old&&old.borderText)||'').slice(0,60),rgbOn:!old||old.rgbOn!==false,scheduled:[],slots:slots,lastEvent:null,
+  perSlot:(MODES[m.mode]||MODES.squad).perSlot,...tot};
  lbEvent(s,'start','Live match shuru ho gaya hai! '+m.name+' — sab squad ko all the best, BOOYAH kiska hoga?');
  lbSave(s);return{broadcast:s}}
+function lbConnect(m,videoUrl){
+ const old=lbGet();const same=old&&old.matchId===m.id;
+ const slots=lbSlots(m,old);const tot=lbTotals(slots);
+ const s={on:true,matchId:m.id,title:m.name,mode:m.mode,map:m.map||'Bermuda',
+  videoUrl:String(videoUrl||(old&&old.videoUrl)||'').slice(0,500),
+  startedAt:(same&&old.startedAt)||Date.now(),endedAt:null,seq:(old&&old.seq)||0,
+  voice:lbVoice(old&&old.voice),borderText:String((old&&old.borderText)||'').slice(0,60),
+  rgbOn:!old||old.rgbOn!==false,scheduled:same?(old.scheduled||[]):[],slots:slots,lastEvent:null,
+  connectedAt:Date.now(),perSlot:(MODES[m.mode]||MODES.squad).perSlot,...tot};
+ lbEvent(s,'start','Live match connect ho gaya hai! '+m.name+' — '+tot.bookedSlots+' squad, '+tot.totalPlayers+' players ready hain. BOOYAH kiska hoga?');
+ lbSave(s);
+ return{broadcast:s,connected:{matchId:m.id,name:m.name,mode:m.mode,map:s.map,perSlot:s.perSlot,...tot}}}
 const MIME={'.html':'text/html','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
 const __pgaHandler=async(req,res)=>{
  res.__req=req;
@@ -851,10 +904,16 @@ const __pgaHandler=async(req,res)=>{
       Data hi nahi bhejte dusro ko — sirf UI chhupana nahi hai. */
    const adm=adminAuth(req);const a=adm?null:authLite(req);
    const isDeadly=a&&(String(a.uid)==='8777611118'||a.pgaid==='#10001');
-   return send(res,200,{broadcast:(adm||isDeadly)?lbDue(lbGet()):null,canWatch:!!(adm||isDeadly),viewers:(adm||isDeadly)?(globalThis.__pgaLbViewers||0):0})}
+   return send(res,200,{broadcast:(adm||isDeadly)?(adm?lbDue(lbGet()):lbPublic(lbDue(lbGet()))):null,canWatch:!!(adm||isDeadly),viewers:(adm||isDeadly)?(globalThis.__pgaLbViewers||0):0})}
   if(p==='/api/admin/live-broadcast'&&req.method==='POST'){const adm=adminAuth(req);if(!adm)return send(res,401,{error:'Admin login required'});
    const act=String(b.action||'');
    if(act==='start'){const r=lbStart(b.matchId,b.videoUrl);if(r.error)return send(res,404,{error:r.error});return send(res,200,{ok:true,broadcast:r.broadcast})}
+   if(act==='connect'){const code=String(b.code||'').trim().toUpperCase().replace(/\s+/g,'');
+    if(!code)return send(res,400,{error:'Please paste the match code first.'});
+    const m=allMatches().find(x=>ensureConnectCode(x)===code);
+    if(!m)return send(res,404,{error:'Wrong match code. Please copy the correct code from the match box in the Admin Panel and try again.'});
+    const r=lbConnect(m,b.videoUrl);
+    return send(res,200,{ok:true,broadcast:r.broadcast,connected:r.connected})}
    let s=lbGet();
    if(act==='clear'){db.prepare('DELETE FROM settings WHERE k=?').run('live_broadcast');return send(res,200,{ok:true,broadcast:null})}
    if(!s)return send(res,400,{error:'Live broadcast shuru nahi hai — pehle START dabao'});
@@ -889,6 +948,7 @@ const __pgaHandler=async(req,res)=>{
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    const slot=s.slots.find(x=>x.slot===parseInt(b.slot));
    if(!slot)return send(res,404,{error:'Slot not found'});
+   if(slot.empty)return send(res,400,{error:'This slot is empty. No squad is booked on this slot yet.'});
    if(act==='kill'){const d=parseInt(b.delta)||1;slot.kills=Math.max(0,(slot.kills||0)+d);
     if(d>0)lbEvent(s,'kill',slot.team+' ka ek aur kill! Total '+slot.kills+' kills ho gaye hain. Kya baat hai!');
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
