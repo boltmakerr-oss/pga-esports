@@ -769,7 +769,13 @@ function isoPump() {
 }
 function isolateFetch(request, env, ctx) {
   const pth = new URL(request.url).pathname;
-  const fast = PGA_FAST.test(pth) || pth === '/api/session-check';
+  /* Abdullah 2026-12-18: client ke SAB function 1 second — home, live,
+     upcoming, leaderboard, board, slot, typing, chat, ID/password,
+     admin se jo aaye sab ek speed. Sirf analytics/ad-board/profile
+     bhaari peeche. */
+  const slow = /^\/api\/(analytics|ads|ad-board|admin\/analytics|admin\/ads)/.test(pth)
+    || pth.includes('proof') || pth.includes('clips');
+  const fast = !slow;
   return new Promise((res, rej) => {
     (fast ? isoFastQ : isoSlowQ).push({ run: () => isolateFetchInner(request, env, ctx), res, rej });
     isoPump();
