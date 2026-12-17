@@ -1598,6 +1598,33 @@ header.top .sub::after{background:linear-gradient(90deg,#ff2445,transparent)}
 .home-sec .sec-stripes{flex:none;width:74px;height:16px;border-radius:4px;opacity:.85;
   background:repeating-linear-gradient(115deg,#c40024 0 9px,transparent 9px 18px)}
 @media(max-width:460px){.home-sec .sec-stripes{display:none}}
+/* ---- MY BOOKING home section ---- */
+.myb-box{position:relative;border-radius:20px;padding:14px;cursor:pointer;overflow:hidden;
+  background:linear-gradient(145deg,rgba(255,20,50,.20),rgba(20,8,28,.92) 45%,rgba(0,180,255,.14));
+  border:1.5px solid rgba(255,45,80,.65);box-shadow:0 0 24px rgba(255,20,50,.35),inset 0 0 30px rgba(255,20,50,.08)}
+.myb-box:active{transform:scale(.995)}
+.myb-top{display:flex;align-items:center;gap:10px}
+.myb-top img{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;
+  border:2px solid rgba(255,200,60,.8);box-shadow:0 0 14px rgba(255,180,0,.55)}
+.myb-top .t{flex:1;min-width:0}
+.myb-top .t b{display:block;font-size:17px;letter-spacing:.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.myb-top .t small{display:block;color:#ffd76a;font-weight:700;font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.myb-arrow{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,20,50,.25);border:1px solid rgba(255,80,110,.7);color:#fff;font-weight:900;font-size:17px}
+.myb-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-top:10px;padding:11px 12px;
+  border-radius:14px;cursor:pointer;font-family:inherit;color:#fff;
+  background:rgba(10,10,24,.72);border:1px solid rgba(0,220,255,.45);box-shadow:0 0 12px rgba(0,180,255,.18)}
+.myb-row:active{transform:scale(.99)}
+.myb-slot{flex:none;background:linear-gradient(180deg,#ffe27a,#ffb300);color:#231300;font-weight:900;
+  font-size:12px;padding:6px 8px;border-radius:9px;letter-spacing:.4px;box-shadow:0 0 12px rgba(255,180,0,.5)}
+.myb-row .r{flex:1;min-width:0}
+.myb-row .r b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.myb-row .r small{display:block;color:#b9c6e8;font-weight:600;font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.myb-row .go{flex:none;color:#37e0ff;font-weight:900;font-size:16px}
+.myb-empty{margin-top:10px;color:#dbe4ff;font-weight:700;font-size:14px;line-height:1.45}
+body.day .myb-top .t b{color:#141b2e}
+body.day .myb-empty{color:#2a3350}
+
 
 /* ---- ALL MODES: 2x2 laal box, eagle left, LOCKED ribbon ---- */
 .modes{grid-template-columns:1fr 1fr;gap:11px}
@@ -2471,7 +2498,14 @@ body.day .chat-input input,body.day .ban-controls select{
       <button type="button" data-slide="2" aria-label="My booking slide"></button>
     </div>
 
-    <div id="homeFreeMatch"></div>
+        <div id="homeFreeMatch"></div>
+    <div class="home-sec">
+      <span class="sec-ic">🎟️</span>
+      <h2>MY <span>BOOKING</span></h2>
+      <span class="sec-stripes" aria-hidden="true"></span>
+      <button class="sec-link" type="button" data-action="goto-bookings">View All <b>→</b></button>
+    </div>
+    <div id="myBookingHome"></div>
     <section class="pga-badge-box" id="pgaBadgeBox" aria-label="PGA Badge criteria"></section>
     <div class="pga-ad-slot" data-ad-slot="home" style="display:none;margin:14px 0"></div>
 
@@ -4665,6 +4699,28 @@ function slotsHTML(pickMode,m){
   return html;
 }
 function renderLive(){renderMatchLists()}
+function renderMyBookingHome(){
+  var box=$("#myBookingHome");if(!box)return;
+  var mineList=sortedMatches(matches).map(function(m){
+    return {m:m,b:myBooking(m)}}).filter(function(x){return !!x.b});
+  if(!mineList.length){
+    box.innerHTML='<div class="myb-box" data-action="goto-bookings" role="button" tabindex="0" aria-label="My booking — no booking yet">'+
+      '<div class="myb-top"><img src="eagle.jpg" alt="PGA eagle"><div class="t"><b>🎟️ No booking yet</b>'+
+      '<small>Book a slot and your match will show here</small></div><span class="myb-arrow">→</span></div>'+
+      '<p class="myb-empty">No booking yet — tap here to see your bookings, or book a slot from Upcoming Matches. Your slot, squad name and Room ID timer will appear here.</p></div>';
+    return;
+  }
+  box.innerHTML='<div class="myb-box" data-action="goto-bookings" role="button" tabindex="0" aria-label="My booking — view all booked matches">'+
+    '<div class="myb-top"><img src="eagle.jpg" alt="PGA eagle"><div class="t"><b>🎟️ '+mineList.length+' match'+(mineList.length>1?'es':'')+' booked ✅</b>'+
+    '<small>Tap a match — seedha uska slot page khulega</small></div><span class="myb-arrow">→</span></div>'+
+    mineList.map(function(x){
+      var m=x.m,mine=x.b,mi=modeInfo(m);
+      return '<button class="myb-row" type="button" data-action="open-match" data-match="'+esc(m.id)+'" aria-label="Open '+esc(m.name)+' slot '+mine.slot+'">'+
+        '<span class="myb-slot">SLOT '+mine.slot+'</span><span class="r"><b>'+esc(m.name)+' · '+esc(mine.team)+'</b>'+
+        '<small>'+mi.icon+' '+mi.label+' · 🏝️ '+esc(mapLabel(m))+' · 🗓️ '+esc(fmtTime(m.matchTime))+' · '+esc(matchTimerText(m))+'</small></span>'+
+        '<span class="go">→</span></button>';
+    }).join("")+'</div>';
+}
 function renderBookings(){
   var box=$("#bookingBox");if(!box)return;
   var mineList=sortedMatches(matches).map(function(m){
@@ -4784,7 +4840,7 @@ function renderAll(force){
   checkPlayed();
   renderMatchLists();renderMatchDetail();
   renderHomeProfile();renderHomeFeatured();
-  renderModes();renderRankings();renderBookings();renderAccount();tickCountdown();
+  renderModes();renderRankings();renderBookings();renderMyBookingHome();renderAccount();tickCountdown();
 }
 /* countdown */
 function tickCountdown(){
