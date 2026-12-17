@@ -12885,7 +12885,12 @@ window.__pgaHealProfile=function(a){
       if(!__lp&&__st[String(a.uid)]&&__st[String(a.uid)].pfp)__lp=__st[String(a.uid)].pfp;}catch(_){}
     if(!__lp){try{var __av=document.getElementById("accAvatar");
       if(__av&&/^data:image\//.test(__av.src||""))__lp=__av.src;}catch(_){}}
-    if(a.pfp){window.__pgaHealKey=String(a.uid)+"|server-ok";return}
+    /* Lite jawab me pfp field gayab hota hai, pfpFlag sach batata hai.
+       Server par photo hai to heal dobara kabhi nahi — warna har poll par
+       wahi PFP toast baar-baar aata tha (2026-12-17 glitch). */
+    if(a.pfp||a.pfpFlag){window.__pgaHealKey=String(a.uid)+"|server-ok";__lp=""}
+    if(a.banner||a.bannerFlag)__lb="";
+    if(window.__pgaHealKey===String(a.uid)+"|server-ok"&&!__lp&&!__lb)return;
     if(!__lp&&!__lb)return;
     if(window.__pgaHealBusy&&Date.now()-(window.__pgaHealAt||0)<10000)return;
     var jobs=[];
@@ -12896,7 +12901,8 @@ window.__pgaHealProfile=function(a){
     window.__pgaHealBusy=true;window.__pgaHealAt=Date.now();
     Promise.all(jobs).then(function(){window.__pgaHealBusy=false;
       window.__pgaHealKey=String(a.uid)+"|server-ok";
-      try{toast("🖼️ PFP server par save ho gaya — dusre phone par bhi yahi dikhega 🦅")}catch(_){}
+      /* Heal background me chup-chaap — toast nahi, warna har account me
+         baar-baar green box atka dikhta tha. */
       if(window.__pgaMePoll)window.__pgaMePoll()})
     .catch(function(){window.__pgaHealBusy=false;/* fail = agle 900ms poll par dobara try, key band nahi */});
   }catch(e){}
