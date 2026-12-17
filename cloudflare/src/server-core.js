@@ -143,12 +143,46 @@ async function pushSnapshotToTurso(tables){
    const cols=Object.keys(row);if(!cols.length)continue;
    stmts.push({sql:'INSERT OR IGNORE INTO '+t+'('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')',args:cols.map(c=>row[c])});}
  for(let i=0;i<stmts.length;i+=100)await tursoExec(stmts.slice(i,i+100));}
+/* BACKUP MODE FIX (2026-12-17): isolate ki copy purani pad jati thi —
+   leaderboard/chat/call me dusre isolate ka data dikhta hi nahi tha.
+   refreshFromTurso diye gaye tables Turso se taaza lata hai (journal
+   pehle flush, taaki apna likha na khoye). Worker har request se pehle
+   zaroorat ke hisab se bulata hai. */
+let __refreshing=null;
+async function refreshFromTurso(list){
+ if(!TURSO_ON||!tursoRestoreOk)return false;
+ if(__refreshing)return __refreshing;
+ __refreshing=(async()=>{
+  await flushJournal().catch(()=>{});
+  const ts=(list&&list.length?list:TABLES).filter(t=>TABLES.includes(t));
+  const got=await tursoExec(ts.map(t=>({sql:'SELECT * FROM '+t})));
+  if(got.some(o=>o.error))throw new Error('refresh: '+got.find(o=>o.error).error);
+  db.exec('BEGIN');
+  try{
+   for(const t of [...ts].reverse())db.exec('DELETE FROM '+t);
+   ts.forEach((t,i)=>{
+    const allowed=new Set(rawPrepare('PRAGMA table_info('+t+')').all().map(c=>c.name));
+    for(const row of ((got[i]&&got[i].rows)||[])){
+     const cols=Object.keys(row).filter(c=>allowed.has(c));if(!cols.length)continue;
+     rawPrepare('INSERT OR IGNORE INTO '+t+'('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')').run(...cols.map(c=>row[c]));}});
+   db.exec('COMMIT');
+  }catch(e){try{db.exec('ROLLBACK')}catch(_){}throw e}
+  dataVersion++;global.__pubState=null;
+  return true;
+ })().finally(()=>{__refreshing=null});
+ return __refreshing;
+}
 async function initDb(){
  if(TURSO_ON){
   try{
-   await tursoExec(TURSO_SCHEMA.map(sql=>({sql})));
-   const counts=await tursoExec(TABLES.map(t=>({sql:'SELECT COUNT(*) c FROM '+t})));
-   const remoteTotal=counts.reduce((s,o)=>s+((o.rows&&o.rows[0]&&o.rows[0].c)||0),0);
+   /* FAST INIT: schema pehle se Turso par hai; backup isolate har cold start
+      par 70+ schema statement bhej raha tha, jawab 5-7 second leta tha.
+      Sirf push_tokens jaisi nayi table ka CREATE rakho, baki skip jab
+      PGA_FAST_INIT ho. Schema badle to DO wala asal server pura chalayega. */
+   if(process.env.PGA_FAST_INIT)await tursoExec([{sql:'CREATE TABLE IF NOT EXISTS push_tokens(token TEXT PRIMARY KEY,account_id INTEGER,admin_id INTEGER,updated TEXT)'}]);
+   else await tursoExec(TURSO_SCHEMA.map(sql=>({sql})));
+   const counts=process.env.PGA_FAST_INIT?null:await tursoExec(TABLES.map(t=>({sql:'SELECT COUNT(*) c FROM '+t})));
+   const remoteTotal=counts?counts.reduce((s,o)=>s+((o.rows&&o.rows[0]&&o.rows[0].c)||0),0):1;
    const local=localSnapshot();
    const localTotal=TABLES.reduce((s,t)=>s+local[t].length,0);
    if(remoteTotal>0){
@@ -1042,19 +1076,34 @@ const __pgaHandler=async(req,res)=>{
    global.__pgaCalls=global.__pgaCalls||new Map();
    global.__pgaAdminPresence=global.__pgaAdminPresence||new Map();
    const calls=global.__pgaCalls, nowMs=Date.now();
+   /* CALL PERSIST FIX (2026-12-17): signaling sirf memory me thi — backup
+      mode me offer ek isolate par, poll/answer dusre par gaya to call
+      1 second me kat jata tha. Ab har call settings table me save hoti
+      hai (Turso journal se permanent), koi bhi isolate/DO use padh sakta
+      hai. Presence bhi wahi. */
+   const saveCall=async c=>{try{c.rev=(c.rev||0)+1;setSet('call:'+c.id,JSON.stringify(c));await flushJournal()}catch(e){}};
+   const dropCall=async id=>{try{db.prepare('DELETE FROM settings WHERE k=?').run('call:'+id);await flushJournal()}catch(e){}};
+   try{for(const r of db.prepare("SELECT k,v FROM settings WHERE k LIKE 'call:%'").all()){
+     try{const c=JSON.parse(r.v);if(c&&c.id){const old=calls.get(c.id);
+       if(!old||(c.rev||0)>=(old.rev||0))calls.set(c.id,c)}}catch(e){}}}catch(e){}
+   try{const pr=JSON.parse(getSet('admin_presence','{}')||'{}');
+     for(const k of Object.keys(pr))if(nowMs-(pr[k].ts||0)<180000)global.__pgaAdminPresence.set(k,pr[k])}catch(e){}
+   const savePresence=async()=>{try{const o={};for(const[k,v]of global.__pgaAdminPresence)o[k]=v;
+     setSet('admin_presence',JSON.stringify(o));await flushJournal()}catch(e){}};
    const adminActiveNow=()=>{for(const v of global.__pgaAdminPresence.values()){const ts=typeof v==='number'?v:v.ts;if(nowMs-ts<180000)return true}return false}; /* v0.44 window 12s: dusre phone heartbeat late ho to bhi ring */
    const presKey=()=>adm?(adm.id+':'+crypto.createHash('sha256').update(String(req.headers.authorization||'')).digest('hex').slice(0,16)):''; /* har phone/session alag presence: ek phone band kare to dusra admin offline nahi hoga */
    for(const[id,c]of calls){/* v0.59 connected call 3 minute par signaling se delete NAHI hogi (pehle hoti thi) — sirf ringing 3min / connected 2ghante par safai */
     if((c.state==='ringing'&&nowMs-c.at>180000)||(c.state==='connected'&&nowMs-c.at>7200000)||(c.state==='ended'&&nowMs-c.at>180000)){if(c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
      if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
      else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,(c.fromBadge?'🦅 PGA BADGE SUPPORT CALL — MISSED CALL — ':'📞 MISSED CALL — ')+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
-    }catch(e){}try{db.prepare("UPDATE call_history SET status='missed',ended_at=? WHERE call_id=? AND status='ringing'").run(now(),id)}catch(e){}}calls.delete(id)}}
+    }catch(e){}try{db.prepare("UPDATE call_history SET status='missed',ended_at=? WHERE call_id=? AND status='ringing'").run(now(),id)}catch(e){}}calls.delete(id);dropCall(id)}}
    const adm=adminAuth(req), acc=adm?null:auth(req);
    if(!adm&&!acc)return send(res,401,{error:'Please log in first'});
    const meKey=adm?('admin:'+adm.id):('uid:'+acc.uid);
    if(p==='/api/call/presence'&&req.method==='POST'){
     if(!adm)return send(res,401,{error:'Admin login required'});
     if(b.active)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs});else global.__pgaAdminPresence.delete(presKey());
+    await savePresence();
     return send(res,200,{ok:true,adminActive:adminActiveNow()});}
    if(p==='/api/call/ice-servers'){/* v0.61 CALL CONNECT FIX: purana static openrelayproject/openrelayproject
       credential band ho chuka tha — TURN relay kabhi judta hi nahi tha, mobile CGNAT par
@@ -1077,7 +1126,7 @@ const __pgaHandler=async(req,res)=>{
    if(p==='/api/call/offer'&&req.method==='POST'){
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call start nahi hua — dobara try karo'});
     for(const c of calls.values())if(c.callerKey===meKey&&c.state==='connected')return send(res,409,{error:'Ek call pehle se chal raha hai'});
-    for(const c of calls.values())if(c.callerKey===meKey&&c.state==='ringing'){c.state='ended';c.endedBy=adm?'admin':'player';c.endAction='hangup';hist(c,'cancelled');setTimeout(()=>calls.delete(c.id),8000)} /* purani atki ringing nayi call ko block nahi karegi */
+    for(const c of calls.values())if(c.callerKey===meKey&&c.state==='ringing'){c.state='ended';c.endedBy=adm?'admin':'player';c.endAction='hangup';hist(c,'cancelled');await saveCall(c);setTimeout(()=>{calls.delete(c.id);dropCall(c.id)},8000)} /* purani atki ringing nayi call ko block nahi karegi */
     if(acc&&acc.block_call)return send(res,403,{error:'🚫 Your calls to the admin are blocked '+blockUntilText(acc.block_call_until)+'. You can only chat with the admin.',blockCall:true,blockCallUntil:acc.block_call_until?new Date(acc.block_call_until).getTime():null});
     /* v0.50 PGA BADGE CALL GATE: bina badge client call nahi kar sakta, sirf chat.
        Admin callback (adm) par ye gate nahi — admin kisi ko bhi call kar sakta hai. */
@@ -1094,12 +1143,15 @@ const __pgaHandler=async(req,res)=>{
     const id='call-'+crypto.randomBytes(6).toString('hex');
     const histUid=adm?toUid:acc.uid,histName=adm?toName:(acc.name||'Player'),histPgaid=adm?toPgaid:(acc.pgaid||'');
     try{db.prepare('INSERT INTO call_history(call_id,direction,uid,name,pgaid,status,started_at) VALUES(?,?,?,?,?,?,?)').run(id,adm?'admin_to_player':'player_to_admin',histUid,histName,histPgaid,'ringing',now())}catch(e){}
-    calls.set(id,{id,state:'ringing',fromAdmin:!!adm,fromBadge:adm?false:!!(acc.badge||acc.blue_tick),callerKey:meKey,calleeKey:adm?('uid:'+toUid):'admin:any',
+    const newCall={id,state:'ringing',fromAdmin:!!adm,fromBadge:adm?false:!!(acc.badge||acc.blue_tick),callerKey:meKey,calleeKey:adm?('uid:'+toUid):'admin:any',
      fromUid:adm?'ADMIN':acc.uid,fromName:adm?'👑 Admin':(acc.name||'Player'),fromPgaid:adm?'':(acc.pgaid||''),toUid:adm?toUid:'ADMIN',toName,toPgaid,
-     offer:sdp,answer:'',restartOffer:'',restartAnswer:'',iceCaller:[],iceCallee:[],at:nowMs});
+     offer:sdp,answer:'',restartOffer:'',restartAnswer:'',iceCaller:[],iceCallee:[],at:nowMs};
+    calls.set(id,newCall);await saveCall(newCall);
     return send(res,200,{ok:true,callId:id,toName});}
    if(p==='/api/call/poll'){
-    if(adm)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs}); /* v0.44 admin poll = heartbeat: dusre phone par admin login+page khula hai to incoming pakka show */
+    if(adm){const pk=presKey(),oldP=global.__pgaAdminPresence.get(pk);
+     global.__pgaAdminPresence.set(pk,{admId:adm.id,ts:nowMs});
+     if(!oldP||nowMs-oldP.ts>20000)await savePresence();} /* v0.44 admin poll = heartbeat: dusre phone par admin login+page khula hai to incoming pakka show */
     const mine=[],incoming=[];
     for(const c of calls.values()){
      /* v0.59 ICE splice NAHI, slice copy — splice se dusre token/phone ki poll ICE chura leti thi
@@ -1118,18 +1170,18 @@ const __pgaHandler=async(req,res)=>{
    if(p==='/api/call/answer'&&req.method==='POST'){
     if(!isCallee||c.state!=='ringing')return send(res,409,{error:'Call already receive/end ho gaya'});
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call connect nahi hua'});
-    c.answer=sdp;c.state='connected';c.calleeKey=meKey;c.answeredAt=Date.now();try{db.prepare("UPDATE call_history SET status='connected' WHERE call_id=?").run(c.id)}catch(e){}return send(res,200,{ok:true});}
+    c.answer=sdp;c.state='connected';c.calleeKey=meKey;c.answeredAt=Date.now();try{db.prepare("UPDATE call_history SET status='connected' WHERE call_id=?").run(c.id)}catch(e){}await saveCall(c);return send(res,200,{ok:true});}
    if(p==='/api/call/ice'&&req.method==='POST'){
     const cand=b.candidate;
     if(cand&&cand.candidate&&JSON.stringify(cand).length<2000){const arr=isCaller?c.iceCaller:c.iceCallee;
-     if(!arr.some(x=>x.candidate===cand.candidate&&x.sdpMid===cand.sdpMid))arr.push(cand)} /* v0.59 dedupe */
+     if(!arr.some(x=>x.candidate===cand.candidate&&x.sdpMid===cand.sdpMid)){arr.push(cand);await saveCall(c)}} /* v0.59 dedupe */
     return send(res,200,{ok:true});}
    if(p==='/api/call/restart'&&req.method==='POST'){/* v0.59 ICE restart: caller naya offer, callee naya answer — Connecting atke to relay se dobara judna */
     if(c.state!=='connected')return send(res,409,{error:'Call connect state me nahi hai'});
     const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call connect nahi hua'});
     if(isCaller){c.restartOffer=sdp;c.restartAnswer=''}else if(isCallee){c.restartAnswer=sdp}
     else return send(res,403,{error:'Ye call tumhara nahi hai'});
-    return send(res,200,{ok:true});}
+    await saveCall(c);return send(res,200,{ok:true});}
    if(p==='/api/call/end'&&req.method==='POST'){
     const act=String(b.action||'hangup');
     if(act==='missed'&&c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
@@ -1139,7 +1191,8 @@ const __pgaHandler=async(req,res)=>{
     const wasConnected=c.state==='connected';
     c.state='ended';c.endedBy=adm?'admin':'player';c.endAction=act;
     hist(c,wasConnected?'ended':(act==='missed'?'missed':(act==='reject'?'declined':'cancelled')));
-    setTimeout(()=>calls.delete(c.id),8000);
+    await saveCall(c);
+    setTimeout(()=>{calls.delete(c.id);dropCall(c.id)},8000);
     return send(res,200,{ok:true});}
    return send(res,404,{error:'Not found'});}
   if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp&&a.pfp_at&&a.pfp===String(b.pfp||''))return send(res,200,{ok:true,already:true,account:pub(a)});if(a.pfp&&a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);const saved=await flushJournal().catch(()=>false);const row=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);if(!row||row.pfp!==d)return send(res,500,{error:'PFP server par save nahi hua — dobara Save dabao'});return send(res,200,{ok:true,savedPermanent:!!saved||!TURSO_ON,account:pub(row)})}
@@ -1193,6 +1246,25 @@ const __pgaHandler=async(req,res)=>{
   }
   if(p.startsWith('/api/admin/')){
    const adm=adminAuth(req);if(!adm)return send(res,401,{error:'Please log in as admin'});
+   /* ADMIN BADGE SEEN SERVER PAR (Abdullah 2026-12-17): laal number dekh
+      lene par permanent seen — logout/login/dusra phone par wapas nahi.
+      Seen haal settings me admin-wise save, merge hamesha aage badhta hai
+      (purana seen kabhi peeche nahi hota). */
+   if(p==='/api/admin/seen'){
+     const key='admin_seen_'+adm.id;
+     let cur={};try{cur=JSON.parse(getSet(key,'{}')||'{}')}catch(e){}
+     if(req.method==='POST'&&b.seen&&typeof b.seen==='object'){
+       const inc=b.seen,uni=(a,x)=>[...new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(x)?x:[])].map(String))].slice(-500);
+       cur.notifSeen=uni(cur.notifSeen,inc.notifSeen);
+       cur.matchesSeen=uni(cur.matchesSeen,inc.matchesSeen);
+       cur.supportSeen=uni(cur.supportSeen,inc.supportSeen);
+       cur.badgeSeen=uni(cur.badgeSeen,inc.badgeSeen);
+       cur.lastNotif=Math.max(cur.lastNotif||0,parseInt(inc.lastNotif)||0);
+       cur.stat=cur.stat||{};for(const k of Object.keys(inc.stat||{}))
+         cur.stat[k]=Math.max(cur.stat[k]||0,parseInt(inc.stat[k])||0);
+       cur.at=Date.now();setSet(key,JSON.stringify(cur));await flushJournal();
+     }
+     return send(res,200,{ok:true,seen:cur});}
    if(p==='/api/admin/me'){const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;
      return send(res,200,{admin:pubAdmin(adm),main:!!adm.main,count:c,max:MAX_ADMINS})}
    if(p==='/api/admin/push/register'&&req.method==='POST'){
@@ -1727,5 +1799,5 @@ for(const sig of['SIGTERM','SIGINT'])process.on(sig,async()=>{
  try{await flushJournal()}catch(e){}
  process.exit(0);});
 
-return { handler: __pgaHandler, auth, adminAuth, flushJournal, db, initPromise: __pgaInitPromise };
+return { handler: __pgaHandler, auth, adminAuth, flushJournal, db, refreshFromTurso, initPromise: __pgaInitPromise };
 }

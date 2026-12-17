@@ -14289,7 +14289,7 @@ if(atok()){
  window.__pgaDeviceId=did;
  var of=window.fetch;window.fetch=function(u,o){try{if(typeof u==='string'&&/\/api\/(signup|login)/.test(u)&&o&&o.body){var b=JSON.parse(o.body);b.deviceId=did;o.body=JSON.stringify(b)}}catch(e){}return of.apply(this,arguments)};
  function tok(k){try{return localStorage.getItem(k)}catch(e){return null}}
- function syncState(){fetch('/api/public-state').then(r=>r.json()).then(j=>{if(j.winner)localStorage.setItem('pga_winner',JSON.stringify(j.winner));window.__pgaRankings=j.rankings||[];try{if(window.renderRankings)renderRankings()}catch(e){}try{if(window.renderHomeProfile)renderHomeProfile()}catch(e){}}).catch(()=>{})}
+ function syncState(){fetch('/api/public-state').then(r=>{if(!r.ok)throw new Error('state '+r.status);return r.json()}).then(j=>{if(j.winner)localStorage.setItem('pga_winner',JSON.stringify(j.winner));if(Array.isArray(j.rankings)&&j.rankings.length)window.__pgaRankings=j.rankings;try{if(window.renderRankings)renderRankings()}catch(e){}try{if(window.renderHomeProfile)renderHomeProfile()}catch(e){}}).catch(()=>{})} /* LEADERBOARD FIX: error jawab par purane naam kabhi mat mitao */
  syncState();window.__pgaPoll(function(){if(!document.hidden)syncState()},20000,120000);
  /* admin UID tabs + swipe reply + colors */
  var style=document.createElement('style');style.textContent='.pga-uid-tab{display:inline-block;margin:4px;padding:8px 12px;border-radius:999px;background:#2a0a12;color:#ffd84d;border:1px solid #ff2d55;font-weight:800;cursor:pointer}.pga-msg-red{color:#ff3b57!important;font-weight:800}.pga-uid-yellow{color:#ffd84d!important}';document.head.appendChild(style);
@@ -16696,6 +16696,10 @@ function poll(){presence();if(document.hidden&&!callId)return;
     to bhi admin incoming pakka milega (pehle galat token se call gayab thi) */
  var seen={};[atok(),tok()].forEach(function(t){if(t&&!seen[t]){seen[t]=1;pollOne(t)}})}
 window.__pgaPoll(poll,4000,90000);poll();document.addEventListener('pga-push-change',function(){poll()}); /* v0.43 decline/cut turant (<1s) dono side */
+/* BACKUP MODE CALL FAST (2026-12-17): push socket band ho to 4s poll par
+   ring/answer/ICE late milta tha, call kata jaisa lagta tha. Call chalu
+   ya ring ho raha ho tab 900ms poll, khali time par 4s hi (request limit). */
+setInterval(function(){if(callId||pendingOffer)poll()},900);
 /* Call symbol SIRF chat ke andar — alag box NAHI (Abdullah order, red circle mark).
    Dono side SAME jagah FIXED: Back bar ke NEECHE, right side (Admin heading ke bagal).
    Client PGA Chats + Admin Deadly/support chat — position:absolute top:68px right:16px. */
@@ -18743,6 +18747,143 @@ function reg(){
 setTimeout(reg,2500);
 setInterval(reg,15000);
 window.__pgaPushRegister=reg;
+})();
+</script>
+
+<script id="pga-admin-seen-server">
+/* ADMIN BADGE SEEN SERVER PAR (Abdullah 2026-12-17): laal number dekh lene
+   par permanent seen. Pehle seen sirf phone ke localStorage me tha —
+   logout/login, dusra phone ya storage saaf hote hi purane number
+   (5, 7, 45) wapas aa jate the, aur purane notification dobara push
+   hokar badge phir bhar dete the. Ab seen haal server par admin-wise
+   save hota hai; login par server wala seen pehle lagta hai, naya
+   registration 1 second me badge lata hai, dekh lene par hat jata hai
+   aur dobara kabhi nahi aata. */
+(function(){'use strict';
+function atok(){try{return localStorage.getItem('pga_admin_token')||''}catch(e){return ''}}
+function jget(k,d){try{return JSON.parse(localStorage.getItem(k)||'')}catch(e){return d}}
+function jset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var serverSeen=null,syncing=false,lastSent='';
+function localSeen(){
+ var stat=jget('pga_stat_seen',{})||{};
+ var out={matchesSeen:jget('pga_admin_matches_seen',[])||[],
+   lastNotif:parseInt(localStorage.getItem('pga_last_notif')||'0',10)||0,
+   stat:{},notifSeen:[],supportSeen:(stat.supportIds||[]).map(String),badgeSeen:[]};
+ ['ahAccounts','ahMatches','ahBookings'].forEach(function(k){if(stat[k])out.stat[k]=stat[k]});
+ try{(window.adminNotifs||[]).forEach(function(n){
+   if(n&&n.seen&&n.at)out.notifSeen.push((typeof notifKind==='function'?notifKind(n):'other')+':'+n.at);
+ })}catch(e){}
+ return out;
+}
+function applySeen(sv){
+ if(!sv)return;
+ /* matches seen union */
+ var ms=new Set((jget('pga_admin_matches_seen',[])||[]).map(String));
+ (sv.matchesSeen||[]).forEach(function(x){ms.add(String(x))});
+ jset('pga_admin_matches_seen',Array.from(ms));
+ /* stat dots: server wala bada number jeetega */
+ var stat=jget('pga_stat_seen',{})||{};
+ Object.keys(sv.stat||{}).forEach(function(k){stat[k]=Math.max(stat[k]||0,sv.stat[k]||0)});
+ if((sv.supportSeen||[]).length){
+   var ss=new Set((stat.supportIds||[]).map(String));
+   sv.supportSeen.forEach(function(x){ss.add(String(x))});
+   stat.supportIds=Array.from(ss);
+ }
+ jset('pga_stat_seen',stat);
+ /* notification cursor: purane dobara push nahi honge */
+ var ln=parseInt(localStorage.getItem('pga_last_notif')||'0',10)||0;
+ if((sv.lastNotif||0)>ln){try{localStorage.setItem('pga_last_notif',String(sv.lastNotif))}catch(e){}}
+ /* dekh liye gaye account/booking notification seen mark */
+ var marks={};
+ (sv.notifSeen||[]).forEach(function(x){var i=String(x).lastIndexOf(':');
+   if(i>0){var k=String(x).slice(0,i),t=parseInt(String(x).slice(i+1),10)||0;
+     if(t>(marks[k]||0))marks[k]=t}});
+ try{var changed=false;
+  (window.adminNotifs||[]).forEach(function(n){
+    if(n&&!n.seen&&n.at){var k=(typeof notifKind==='function'?notifKind(n):'other');
+      if(marks[k]&&n.at<=marks[k]){n.seen=true;changed=true}}});
+  if(changed&&typeof save==='function')save('pga_admin_notifs',window.adminNotifs);
+ }catch(e){}
+ if(window.updateAdminBadges)try{updateAdminBadges()}catch(e){}
+}
+function pushSeen(extra){
+ if(!atok())return;
+ var cur=localSeen();
+ if(extra){Object.keys(extra).forEach(function(k){
+   if(Array.isArray(extra[k]))cur[k]=(cur[k]||[]).concat(extra[k]);
+   else if(k==='stat'){Object.keys(extra.stat).forEach(function(x){
+     cur.stat[x]=Math.max(cur.stat[x]||0,extra.stat[x]||0)})}
+   else cur[k]=extra[k];});}
+ var body=JSON.stringify({seen:cur});
+ if(body===lastSent)return;lastSent=body;
+ fetch('/api/admin/seen',{method:'POST',
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+atok()},
+   body:body}).then(function(r){return r.ok?r.json():null})
+  .then(function(j){if(j&&j.seen){serverSeen=j.seen;applySeen(j.seen)}})
+  .catch(function(){lastSent=''});
+}
+function pullSeen(){
+ if(!atok()||syncing)return;syncing=true;
+ fetch('/api/admin/seen',{headers:{Authorization:'Bearer '+atok()}})
+  .then(function(r){return r.ok?r.json():null})
+  .then(function(j){
+    syncing=false;
+    if(!j)return;
+    serverSeen=j.seen||{};
+    var empty=!serverSeen.at&&!(serverSeen.lastNotif>0)
+      &&!(serverSeen.notifSeen||[]).length&&!(serverSeen.matchesSeen||[]).length;
+    applySeen(serverSeen);
+    /* pehli baar: phone par jo seen hai wahi server par chadha do */
+    if(empty)pushSeen();
+    else pushSeen(); /* local aage ho to merge ho jayega, peeche kabhi nahi */
+  }).catch(function(){syncing=false});
+}
+/* box khulna = us section ka seen server par permanent */
+document.addEventListener('click',function(e){
+ if(!atok())return;
+ var b=e.target.closest?e.target.closest('[data-admin-panel]'):null;
+ var stat=e.target.closest?e.target.closest('.ah-stat'):null;
+ var markAll=e.target.closest?e.target.closest('#ahMarkAll'):null;
+ setTimeout(function(){
+  var extra={notifSeen:[]};
+  var panel=b?b.dataset.adminPanel:'';
+  if(panel==='accounts')extra.notifSeen.push('account:'+Date.now());
+  if(panel==='bookings')extra.notifSeen.push('booking:'+Date.now());
+  if(panel==='badge'){try{extra.badgeSeen=(window.users||[])
+    .filter(function(u){return u.badgeRequest&&u.badgeRequest.status==='pending'})
+    .map(function(u){return String(u.uid)})}catch(_){}}
+  if(markAll){extra.notifSeen.push('account:'+Date.now(),'booking:'+Date.now(),'other:'+Date.now())}
+  pushSeen(extra);
+ },350);
+},true);
+/* badge pending number: dekh liya gaya pending dobara na gine */
+var origBadges=window.updateAdminBadges;
+if(typeof origBadges==='function'&&!origBadges.__seenSrv){
+ var wrapped=function(){
+  origBadges.apply(this,arguments);
+  try{
+   if(serverSeen&&(serverSeen.badgeSeen||[]).length){
+     var seenU=new Set(serverSeen.badgeSeen.map(String));
+     var n=(window.users||[]).filter(function(u){
+       return u.badgeRequest&&u.badgeRequest.status==='pending'&&!u.pgaBadge
+         &&!seenU.has(String(u.uid))}).length;
+     var el=document.getElementById('anavBadgeBadge');
+     if(el){el.textContent=n;el.classList.toggle('hidden',!n)}
+   }
+  }catch(e){}
+ };
+ wrapped.__seenSrv=true;window.updateAdminBadges=wrapped;
+}
+/* login ke baad turant, phir halka poll sirf jab admin token ho */
+var lastTok='';
+setInterval(function(){
+ var t=atok();
+ if(t&&t!==lastTok){lastTok=t;lastSent='';pullSeen()}
+ if(!t)lastTok='';
+},900);
+setTimeout(pullSeen,600);
+window.__pgaAdminSeenPull=pullSeen;
+window.__pgaAdminSeenPush=pushSeen;
 })();
 </script>
 </body>

@@ -330,6 +330,20 @@ export class PgaServer {
   }
   async fetchInner(request) {
     await this.init();
+    /* BACKUP->ASAL FIX: DO quota khatam hone par isolate ne Turso me jo
+       likha, DO wapas aane par uski purani memory copy wo nahi dikhati
+       thi (leaderboard/chat purana). Har kuch second me Turso se taaza
+       copy lo — call par aur jaldi. */
+    try {
+      const pth = new URL(request.url).pathname;
+      const need = pth.startsWith('/api/call/') ? 1000 : 8000;
+      if (this.core.refreshFromTurso && Date.now() - (this._lastRefresh || 0) > need) {
+        this._lastRefresh = Date.now();
+        await this.core.refreshFromTurso(pth.startsWith('/api/call/')
+          ? ['settings','accounts','sessions','admins','admin_sessions','call_history']
+          : null).catch(() => {});
+      }
+    } catch (e) {}
     const url = new URL(request.url);
     if (url.pathname === '/api/push') return this.pushSocket(request, url);
     if (url.pathname === '/api/call/audio') return this.audioSocket(request, url);
@@ -420,7 +434,9 @@ export class PgaServer {
     const adm = this.core.adminAuth(fake);
     const acc = adm ? null : this.core.auth(fake);
     const calls = globalThis.__pgaCalls || new Map();
-    const c = calls.get(callId);
+    let c = calls.get(callId);
+    if (!c) { try { const r = this.core.db.prepare('SELECT v FROM settings WHERE k=?').get('call:' + callId);
+      if (r) { c = JSON.parse(r.v); calls.set(callId, c); } } catch (e) {} }
     if ((!adm && !acc) || !c || (c.state !== 'connected' && c.state !== 'ringing'))
       return new Response('call nahi mila', { status: 403 });
     const meKey = adm ? ('admin:' + adm.id) : ('uid:' + acc.uid);
@@ -623,6 +639,7 @@ async function makeIsolateCore(env) {
       };
     }
   }
+  e2.PGA_FAST_INIT = '1';
   globalThis.__pgaDbMode = 'isolate-sqljs-fallback';
   globalThis.__pgaOnWrite = () => {};
   const core = createPgaServer({ http: makeHttpShim(), fs: fsShim, path: pathShim, crypto: nodeCrypto, zlib: nodeZlib, DatabaseSync, env: e2 });
@@ -631,13 +648,35 @@ async function makeIsolateCore(env) {
   await core.initPromise;
   return core;
 }
-async function isolateFetch(request, env, ctx) {
-  if (!isoCore || Date.now() - isoAt > 60000) {
-    if (!isoInit) isoInit = makeIsolateCore(env).then((c) => { isoCore = c; isoAt = Date.now(); isoInit = null; return c; })
+let isoQueue = Promise.resolve(), isoRefreshAt = 0;
+async function isolateFetchInner(request, env, ctx) {
+  if (!isoCore) {
+    if (!isoInit) isoInit = makeIsolateCore(env).then((c) => { isoCore = c; isoAt = Date.now(); isoRefreshAt = Date.now(); isoInit = null; return c; })
       .catch((e) => { isoInit = null; throw e; });
     await isoInit;
   }
   const url = new URL(request.url);
+  const pth = url.pathname;
+  /* BACKUP MODE FRESH FIX (2026-12-17): pehle isolate 60s purani copy par
+     chalta tha aur har POST us ghadi ko reset kar deta tha — busy isolate
+     hamesha purana data dikhata tha (leaderboard me naam gayab, call
+     dusre isolate par nahi mila). Ab core zinda rehta hai lekin request
+     se pehle Turso se taaza tables aate hain: call hamesha, baki thodi
+     der ke hisab se. Request ek-ek karke (mutex) taaki refresh beech me
+     data na badle. */
+  try {
+    const age = Date.now() - isoRefreshAt;
+    let tables = null, need = false;
+    if (pth.startsWith('/api/call/')) { tables = ['settings','accounts','sessions','admins','admin_sessions','call_history','notifications','tickets']; need = age > 700; }
+    else if (pth === '/api/admin/notifications' || pth === '/api/admin/seen') { tables = ['notifications','accounts','bookings','matches','tickets','settings','admins','admin_sessions']; need = age > 900; }
+    else if (request.method === 'POST' && !pth.startsWith('/api/analytics')) { need = age > 1200; }
+    else if (pth.startsWith('/api/admin/')) { tables = ['accounts','admins','admin_sessions','matches','bookings','notifications','tickets','proofs','settings','call_history','match_records']; need = age > 2500; }
+    else { tables = ['accounts','matches','bookings','settings','sessions','notifications','tickets']; need = age > 3500; }
+    if (need && isoCore.refreshFromTurso) {
+      await isoCore.refreshFromTurso(tables).catch(() => {});
+      isoRefreshAt = Date.now();
+    }
+  } catch (e) {}
   const bodyBuf = request.method === 'POST' ? Buffer.from(await request.arrayBuffer()) : null;
   const req = adaptRequest(request, bodyBuf);
   const { res, done } = adaptResponse();
@@ -645,10 +684,16 @@ async function isolateFetch(request, env, ctx) {
   req._emit();
   await p;
   const out = await done;
-  if (request.method === 'POST') { try { await isoCore.flushJournal(); } catch (e) {} isoAt = Date.now(); }
+  if (request.method === 'POST') { try { await isoCore.flushJournal(); } catch (e) {} }
   const headers = new Headers(out.headers);
   headers.set('X-PGA-Mode', 'isolate-fallback');
   return new Response(out.body, { status: out.status, headers });
+}
+function isolateFetch(request, env, ctx) {
+  const run = () => isolateFetchInner(request, env, ctx);
+  const out = isoQueue.then(run, run);
+  isoQueue = out.then(() => {}, () => {});
+  return out;
 }
 
 export default {
