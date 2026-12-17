@@ -17247,14 +17247,35 @@ function renderClient(){
    if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel();
    box.__html='';renderClient()};}
 }
+function speechText(t){
+ /* Roman Hinglish ko voice sahi padhe: aam shabdon ki awaaz theek karo */
+ var map={booyah:'boo yaah',eliminated:'eliminated',revival:'revival',kills:'kills',kill:'kill',
+  squad:'squad',shot:'shot',zone:'zone',headshot:'head shot',clutch:'clutch',rush:'rush',
+  kya:'kyaa',mara:'maara',bache:'bachey',hain:'hain',hai:'hai',gaya:'gayaa',gayi:'gayi',
+  ho:'ho',raha:'rahaa',rahi:'rahi',sirf:'sirf',last:'last',zabardast:'zabardast',
+  bhai:'bhaai',bhaiyo:'bhaaiyo',dekho:'dekho',aagaya:'aa gayaa',aagayi:'aa gayi'};
+ return String(t||'').replace(/[A-Za-z]+/g,function(w){
+  var k=w.toLowerCase();return map[k]||w})}
+function pickVoice(){
+ var vs=speechSynthesis.getVoices()||[];
+ var female=/female|heera|kalpana|priya|veena|lekha|swara|zira|samantha|google हिन्दी|google hindi/i;
+ var male=/male|hemant|ravi|madhur|prabhat|david|daniel/i;
+ function find(re,lang){return vs.find(function(x){return lang.test(x.lang)&&re.test(x.name)})}
+ return find(male,/^hi/i)||find(male,/en[-_]IN/i)
+  ||vs.find(function(x){return /en[-_]IN/i.test(x.lang)&&!female.test(x.name)})
+  ||vs.find(function(x){return /^hi/i.test(x.lang)&&!female.test(x.name)})
+  ||vs.find(function(x){return /en[-_]IN/i.test(x.lang)})
+  ||vs.find(function(x){return /^hi/i.test(x.lang)})||null}
+if(window.speechSynthesis){try{speechSynthesis.getVoices();
+ speechSynthesis.onvoiceschanged=function(){pickVoice()}}catch(e){}}
 function speak(text){
  if(!voiceOn||!window.speechSynthesis)return;
  var page=$('page-live');
- if(!page||!page.classList.contains('on')||document.hidden)return;
- try{var u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=1.05;u.pitch=1;
-  var vs=speechSynthesis.getVoices()||[];
-  var v=vs.find(function(x){return /^hi/i.test(x.lang)})||vs.find(function(x){return /en[-_]IN/i.test(x.lang)});
-  if(v)u.voice=v;
+ var watching=(page&&page.classList.contains('on'))||adminOpen();
+ if(!watching||document.hidden)return;
+ try{var u=new SpeechSynthesisUtterance(speechText(text));
+  var v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-IN';
+  u.rate=1.05;u.pitch=0.9; /* male esports awaaz */
   speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function applyState(s){
  state=s;
@@ -17310,9 +17331,6 @@ function renderAdmin(){
   +'<div class="field"><label>Live video link (YouTube live / video link)</label>'
   +'<input id="lbVideoInput" placeholder="https://youtube.com/live/…" value="'+esc(vidInput&&document.activeElement===vidInput?vidInput.value:(s?s.videoUrl||'':''))+'"></div>'
   +'<button type="button" class="btn btn-gold btn-sm" id="lbVideoBtn">📺 Video Link Lagao</button>'
-  +'<div class="field" style="margin-top:14px"><label>🎙️ Type Commentary — jo type karoge AI voice wahi bolegi</label>'
-  +'<textarea id="lbSayInput" rows="3" maxlength="300" placeholder="e.g. Kya shot mara hai! Last zone me sirf 2 squad bache hain!">'+esc(sayInput?sayInput.value:'')+'</textarea></div>'
-  +'<button type="button" class="lb-big" id="lbSayBtn" style="background:linear-gradient(180deg,#7c3aed,#5b21b6);color:#fff;width:100%">🎙️ AI SE BULWAO</button>'
   +'<p id="lbAdminMsg" style="font-weight:800;margin:10px 0 0">'
   +(s?(s.on?'🔴 LIVE chal raha hai — '+esc(s.title):'⏹ Live band hai — '+esc(s.title)):'Abhi live shuru nahi hai')+'</p>';
  if(head.__html!==headHtml&&!typing){head.__html=headHtml;head.innerHTML=headHtml;bindHead()}
@@ -17348,14 +17366,6 @@ function bindHead(){
  if(en)en.onclick=function(){post({action:'end'}).then(function(){msg('⏹ Live band kar diya')}).catch(function(e){msg('⚠️ '+e.message)})};
  if(cl)cl.onclick=function(){if(!confirm('Live broadcast pura saaf kar dun?'))return;
   post({action:'clear'}).then(function(){msg('🗑 Saaf ho gaya')}).catch(function(e){msg('⚠️ '+e.message)})};
- var sb=$('lbSayBtn');
- if(sb)sb.onclick=function(){var inp=$('lbSayInput');var text=inp?inp.value.trim():'';
-  if(!text){msg('⚠️ Pehle kuch type karo');return}
-  sb.disabled=true;
-  post({action:'say',text:text}).then(function(){msg('🎙️ AI bol raha hai: '+text);
-   var i2=$('lbSayInput');if(i2)i2.value=''})
-   .catch(function(e){msg('⚠️ '+e.message)})
-   .finally(function(){var b2=$('lbSayBtn');if(b2)b2.disabled=false})};
  if(vb)vb.onclick=function(){var vid=$('lbVideoInput');
   post({action:'video',videoUrl:vid?vid.value.trim():''})
    .then(function(){msg('📺 Video link lag gaya')})
@@ -17383,9 +17393,25 @@ setInterval(function(){
   +'<span class="admin-tile-name">Live Broadcast</span>'
   +'<span class="admin-tile-open">Open</span></button>'
   +'<section class="admin-panel" id="pgaLbAdminPanel" style="padding:12px 10px 4px">'
-  +'<div id="lbAdminHead"></div><div id="lbAdminRows" style="margin-top:14px"></div></section>';
+  +'<div id="lbAdminHead"></div>'
+  +'<div id="lbSayBox" style="margin-top:16px;border:2px solid #7c3aed;border-radius:18px;padding:14px;background:linear-gradient(165deg,rgba(76,29,149,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(124,58,237,.35)">'
+  +'<h3 style="margin:0 0 10px;letter-spacing:1px">🎙️ TYPE COMMENTARY</h3>'
+  +'<p style="opacity:.9;font-weight:700;margin:0 0 10px">Jo type karoge, AI male voice wahi bolegi — send karte hi fast bolne lagegi. Hinglish me likho, sahi padhegi.</p>'
+  +'<div class="field"><textarea id="lbSayInput" rows="3" maxlength="300" placeholder="e.g. Kya shot mara hai! Last zone me sirf 2 squad bache hain!"></textarea></div>'
+  +'<button type="button" class="lb-big" id="lbSayBtn" style="background:linear-gradient(180deg,#7c3aed,#5b21b6);color:#fff;width:100%">🎙️ AI SE BULWAO</button></div>'
+  +'<div id="lbAdminRows" style="margin-top:14px"></div></section>';
  boxes.appendChild(d);
  $('pgaLbAdminBtn').addEventListener('click',function(){setOpen(!openBox)});
+ var sb=$('lbSayBtn');
+ if(sb)sb.onclick=function(){var inp=$('lbSayInput');var text=inp?inp.value.trim():'';
+  var m=$('lbAdminMsg');
+  if(!text){if(m)m.textContent='⚠️ Pehle kuch type karo';return}
+  sb.disabled=true;
+  post({action:'say',text:text}).then(function(){
+   if(m)m.textContent='🎙️ AI bol raha hai: '+text;
+   var i2=$('lbSayInput');if(i2)i2.value=''})
+   .catch(function(e){if(m)m.textContent='⚠️ '+e.message})
+   .finally(function(){sb.disabled=false})};
  d.addEventListener('click',function(e){
   if(e.target.closest('#pgaLbAdminBtn'))return;
   var k=e.target.closest('[data-lb-kill]');
