@@ -14,6 +14,10 @@ const must = (from, to, label) => {
 // 1) Node requires -> factory params (shims worker.js deta hai)
 must("const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),zlib=require('zlib');\nconst {DatabaseSync}=require('node:sqlite');",
      '/* Cloudflare: http/fs/path/crypto/zlib/DatabaseSync shims factory se aate hain */', 'requires');
+// 1b) DO duration fix: ghante wala setInterval DO ko hibernate nahi hone
+// deta tha, free duration quota jal jati thi. Cleanup ab worker throttled bulata hai.
+must("setInterval(()=>{try{const cut7", "globalThis.__pgaCleanup=()=>{try{const cut7", 'cleanup interval hatao');
+must("},3600000).unref();", "};", 'cleanup interval band');
 // 2) public-state leak strip: blueTick/verified/block moderation keys bahar nahi
 must("delete r.blockCall;delete r.blockChat;if(r.pfp&&r.pfp.length>250000)r.pfp='';",
      "delete r.blockCall;delete r.blockChat;delete r.blueTick;delete r.verified;delete r.blockCallUntil;delete r.blockChatUntil;delete r.blockCallPermanent;delete r.blockChatPermanent;if(r.pfp&&r.pfp.length>120000)r.pfp='';",

@@ -1713,14 +1713,14 @@ server.on('upgrade',(req,socket)=>{
 });
 server.keepAliveTimeout=65000;server.headersTimeout=66000;server.requestTimeout=120000;
 /* ghante me ek baar: 7 din purani notification + rate-limit map saaf (poll par nahi) */
-setInterval(()=>{try{const cut7=new Date(Date.now()-7*86400000).toISOString();
+globalThis.__pgaCleanup=()=>{try{const cut7=new Date(Date.now()-7*86400000).toISOString();
   const cut24=new Date(Date.now()-86400000).toISOString();
   db.prepare("DELETE FROM notifications WHERE created<? AND (account_id IS NOT NULL OR kind IN ('admin','winner','client','broadcast','bot'))").run(cut24);
   db.prepare("DELETE FROM notifications WHERE created<?").run(cut7);
   db.prepare("DELETE FROM tickets WHERE COALESCE(replied_at,created)<?").run(cut7);
   db.prepare("DELETE FROM reset_requests WHERE created<?").run(cut7);}catch(e){}
  const t=Date.now();for(const[k,v]of attempts)if(!v.some(x=>t-x<600000))attempts.delete(k);
-},3600000).unref();
+};
 const __pgaInitPromise=initDb().catch(e=>console.error('initDb',e));__pgaInitPromise.finally(()=>{
  server.listen(PORT,()=>console.log('PGA ESPORTS running on port '+PORT+(TURSO_ON?' (permanent Turso DB ON)':' (local DB)')));});
 for(const sig of['SIGTERM','SIGINT'])process.on(sig,async()=>{

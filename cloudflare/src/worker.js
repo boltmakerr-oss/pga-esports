@@ -295,7 +295,17 @@ export class PgaServer {
     });
     // Turso restore pura hone tak ruko — aadha data par request nahi chalega
     await this.core.initPromise;
-    try { await this.ctx.storage.setAlarm(Date.now() + 60000); } catch (e) {}
+    try { await this.ctx.storage.setAlarm(Date.now() + this.alarmDelay()); } catch (e) {}
+  }
+  alarmDelay() {
+    try {
+      const nowMs = Date.now();
+      for (const m of this.core.db.prepare('SELECT match_time,opts FROM matches').all()) {
+        const start = m.match_time ? new Date(m.match_time).getTime() : 0;
+        if (start && start - nowMs < 15 * 60000 && nowMs < start + 2 * 3600000) return 60000;
+      }
+    } catch (e) {}
+    return 10 * 60000;
   }
   broadcastChange() {
     // SPEED: ek request ke kai writes ek hi push me jayein (40ms coalesce) —
@@ -556,7 +566,8 @@ export class PgaServer {
     // har minute: Turso journal flush (hibernation me setInterval nahi chalta)
     try { await this.init(); await this.core.flushJournal(); } catch (e) {}
     try { await this.matchPushEvents(); } catch (e) {}
-    try { await this.ctx.storage.setAlarm(Date.now() + 60000); } catch (e) {}
+    try { if (globalThis.__pgaCleanup) globalThis.__pgaCleanup(); } catch (e) {}
+    try { await this.ctx.storage.setAlarm(Date.now() + this.alarmDelay()); } catch (e) {}
   }
 }
 
@@ -579,8 +590,69 @@ function corsHeaders(origin) {
   };
 }
 
+// ---------- ISOLATE FALLBACK (DO quota khatam ho to bhi server zinda) ----------
+// DO duration/rows quota khatam hone par HTTP API Worker isolate me chalta hai:
+// memory DB Turso se restore, write Turso journal permanent. Push socket tab
+// band rehta hai, client poll fallback se data le leta hai. 60s se purana
+// isolate core fresh restore hota hai taaki dusre isolate ka data dikhe.
+let isoCore = null, isoAt = 0, isoInit = null;
+async function makeIsolateCore(env) {
+  const e2 = {};
+  for (const k of ['TURSO_DATABASE_URL','TURSO_AUTH_TOKEN','DATABASE_URL','DATABASE_AUTH_TOKEN',
+    'PGA_BREVO_API_KEY','BREVO_API_KEY','PGA_RESEND_API_KEY','RESEND_API_KEY',
+    'PGA_OTP_FROM','OTP_FROM','PGA_TURN_URLS','PGA_TURN_USERNAME','PGA_TURN_CREDENTIAL',
+    'PGA_OWNER_PASSWORD']) if (env[k]) e2[k] = env[k];
+  const SQL = await initSqlJs({
+    instantiateWasm: (imports, cb) => {
+      WebAssembly.instantiate(sqlWasmModule, imports).then((i) => cb(i)).catch(() => {});
+      return {};
+    },
+  });
+  const raw = new SQL.Database();
+  const bind = (a) => a.map((v) => v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : typeof v === 'bigint' ? Number(v) : v);
+  class DatabaseSync {
+    constructor() {}
+    exec(q) { raw.exec(String(q)); }
+    prepare(q) {
+      return {
+        get: (...args) => { const st = raw.prepare(q); try { st.bind(bind(args)); return st.step() ? st.getAsObject() : undefined; } finally { st.free(); } },
+        all: (...args) => { const st = raw.prepare(q); const rows = []; try { st.bind(bind(args)); while (st.step()) rows.push(st.getAsObject()); } finally { st.free(); } return rows; },
+        run: (...args) => { const st = raw.prepare(q); try { st.bind(bind(args)); st.step(); } finally { st.free(); }
+          let lastId = 0; try { lastId = raw.exec('SELECT last_insert_rowid() AS id')[0].values[0][0]; } catch (e) {}
+          return { changes: raw.getRowsModified(), lastInsertRowid: lastId }; },
+      };
+    }
+  }
+  globalThis.__pgaDbMode = 'isolate-sqljs-fallback';
+  globalThis.__pgaOnWrite = () => {};
+  const core = createPgaServer({ http: makeHttpShim(), fs: fsShim, path: pathShim, crypto: nodeCrypto, zlib: nodeZlib, DatabaseSync, env: e2 });
+  globalThis.__pgaPush = (targets, title, body) => { sendFcm(env, core.db, targets, title, body).catch(() => {}); };
+  globalThis.__pgaPushStatus = () => ({ configured: !!fcmServiceAccount(env), last: fcmLast });
+  await core.initPromise;
+  return core;
+}
+async function isolateFetch(request, env, ctx) {
+  if (!isoCore || Date.now() - isoAt > 60000) {
+    if (!isoInit) isoInit = makeIsolateCore(env).then((c) => { isoCore = c; isoAt = Date.now(); isoInit = null; return c; })
+      .catch((e) => { isoInit = null; throw e; });
+    await isoInit;
+  }
+  const url = new URL(request.url);
+  const bodyBuf = request.method === 'POST' ? Buffer.from(await request.arrayBuffer()) : null;
+  const req = adaptRequest(request, bodyBuf);
+  const { res, done } = adaptResponse();
+  const p = isoCore.handler(req, res);
+  req._emit();
+  await p;
+  const out = await done;
+  if (request.method === 'POST') { try { await isoCore.flushJournal(); } catch (e) {} isoAt = Date.now(); }
+  const headers = new Headers(out.headers);
+  headers.set('X-PGA-Mode', 'isolate-fallback');
+  return new Response(out.body, { status: out.status, headers });
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/health') {
       try {
@@ -610,8 +682,18 @@ export default {
         return new Response('origin allowed nahi', { status: 403 });
       const id = env.PGA_SERVER.idFromName('pga-esports-main-v2');
       let res;
-      try { res = await env.PGA_SERVER.get(id).fetch(request); }
-      catch (e) { return new Response(JSON.stringify({ error: 'Server error', detail: String((e && e.stack) || e).slice(0,600) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); }
+      try {
+        res = await env.PGA_SERVER.get(id).fetch(request.clone());
+        if (res.status === 500 && request.headers.get('Upgrade') !== 'websocket') {
+          const t = await res.clone().text();
+          if (/Exceeded allowed|duration|rows written/i.test(t)) throw new Error('DO quota: ' + t.slice(0,200));
+        }
+      } catch (e) {
+        if (request.headers.get('Upgrade') === 'websocket')
+          return new Response(JSON.stringify({ error: 'Server error', detail: String((e && e.stack) || e).slice(0,600) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+        try { res = await isolateFetch(request, env, ctx); }
+        catch (e2) { return new Response(JSON.stringify({ error: 'Server error', detail: String((e2 && e2.stack) || e2).slice(0,600), doError: String((e && e.message) || e).slice(0,200) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); }
+      }
       // 101 WebSocket upgrade ko haath mat lagao (CORS header wahan chahiye bhi nahi)
       if (!allowed || res.status === 101) return res;
       const headers = new Headers(res.headers);
