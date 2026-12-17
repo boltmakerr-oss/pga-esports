@@ -54,3 +54,20 @@ for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'ot
     console.log('decoded PGA-ESPORTS.apk');
   }
 }
+
+// sql.js WASM (binary push nahi hota, base64 tukdo se decode karke
+// src/sql-wasm.wasm banta hai — Worker use module ki tarah import karta hai,
+// Workers me bytes se WASM compile band hai isliye file zaroori hai)
+{
+  let b64 = '';
+  for (let i = 0; ; i++) {
+    const p = join(cloudflareDir, 'scripts',
+      'sql-wasm.wasm.b64.part' + String(i).padStart(2, '0'));
+    if (!existsSync(p)) break;
+    b64 += readFileSync(p, 'utf8').trim();
+  }
+  if (!b64) throw new Error('sql-wasm.wasm.b64 parts nahi mile');
+  writeFileSync(join(cloudflareDir, 'src', 'sql-wasm.wasm'),
+    Buffer.from(b64, 'base64'));
+  console.log('decoded src/sql-wasm.wasm');
+}

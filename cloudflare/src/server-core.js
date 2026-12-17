@@ -608,7 +608,7 @@ const __pgaHandler=async(req,res)=>{
  if(p.startsWith('/api/')){
   const b=req.method==='POST'?await body(req):{};
   if(b.__tooBig)return send(res,413,{error:'Proof file is too large. Send a smaller photo/clip.'});
-  if(p==='/api/diag'){const out={at:now(),dbMode:globalThis.__pgaDbMode||'unknown',turso:TURSO_ON,journalOn,restoreOk:tursoRestoreOk,tables:{}};
+  if(p==='/api/diag'){const out={at:now(),dbMode:globalThis.__pgaDbMode||'unknown',dbErr1:globalThis.__pgaDbErr1||'',dbErr2:globalThis.__pgaDbErr2||'',turso:TURSO_ON,journalOn,restoreOk:tursoRestoreOk,tables:{}};
    for(const t of TABLES){try{out.tables[t]=db.prepare('SELECT COUNT(*) c FROM '+t).get().c}catch(e){out.tables[t]='ERR: '+e.message}}
    try{out.appVer=pgaAppVer()}catch(e){out.appVer='ERR: '+e.message}
    try{out.matchCount=allMatches().length}catch(e){out.matchCount='ERR: '+e.message}

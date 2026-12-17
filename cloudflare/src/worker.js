@@ -2,7 +2,8 @@
 // Original v0.69 server.js ka pura logic server-core.js me waisa hi chalta hai;
 // yahan sirf Node shims + WebSocket push/audio relay + static assets routing hai.
 import { createPgaServer } from './server-core.js';
-import initSqlJs from './sql-asm.cjs';
+import initSqlJs from './sql-wasm.cjs';
+import sqlWasmModule from './sql-wasm.wasm';
 import nodeCrypto from 'node:crypto';
 import nodeZlib from 'node:zlib';
 import { Buffer } from 'node:buffer';
@@ -240,10 +241,21 @@ export class PgaServer {
       probe.exec('CREATE TABLE _probe(x)'); probe.exec('DROP TABLE _probe');
       this.dbMode = 'memory-sqlite';
     } catch (e) {
-      /* node:sqlite flag deploy rok raha tha — sql.js (pure JS SQLite)
-         memory me chalega, quota bilkul nahi lagega. Turso permanent. */
+      globalThis.__pgaDbErr1 = String((e && e.message) || e).slice(0, 200);
+      /* node:sqlite Workers me sirf stub hai — sql.js WASM memory me
+         chalega, quota bilkul nahi lagega. Turso permanent.
+         asm.js build Workers me fail hota hai (eval band hai) aur bytes
+         se WASM compile bhi band hai, isliye .wasm file module ki tarah
+         import karke instantiateWasm hook se dete hain. */
       try {
-        const SQL = await initSqlJs();
+        const SQL = await initSqlJs({
+          instantiateWasm: (imports, cb) => {
+            WebAssembly.instantiate(sqlWasmModule, imports)
+              .then((instance) => cb(instance))
+              .catch((err) => { globalThis.__pgaDbErr2 = String((err && err.message) || err).slice(0, 200); });
+            return {};
+          },
+        });
         const raw = new SQL.Database();
         const bind = (a) => a.map((v) => v === undefined ? null
           : typeof v === 'boolean' ? (v ? 1 : 0)
@@ -270,6 +282,7 @@ export class PgaServer {
         };
         this.dbMode = 'memory-sqljs';
       } catch (e2) {
+        globalThis.__pgaDbErr2 = String((e2 && e2.message) || e2).slice(0, 200);
         DatabaseSync = makeDatabaseSync(this.ctx.storage.sql);
         this.dbMode = 'do-sqlite-fallback';
       }
