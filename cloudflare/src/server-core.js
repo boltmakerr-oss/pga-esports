@@ -133,7 +133,7 @@ db.prepare=sql=>{let st=stmtCache.get(sql);if(st)return st;st=rawPrepare(sql);
     try{const tm=sql.match(/^\s*(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM|REPLACE INTO)\s+(\w+)/i);
      const tb=tm&&tm[1].toLowerCase();
      const key=tb==='settings'?String(args[0]||''):'';
-     if(['matches','bookings','notifications','tickets','accounts','settings','match_records','records','proofs','call_history','admins','clips','reset_requests'].includes(tb)
+     if(['matches','bookings','notifications','tickets','accounts','settings','match_records','records','proofs','call_history','admins','clips','reset_requests','sessions'].includes(tb)
         &&key!=='data_stamp'&&!/^(call:|live_mic_sig$|push_match_ev$|notif_hidden_)/.test(key)){
       const stamp=Date.now()+'-'+Math.random().toString(36).slice(2,8);
       const sq='INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v';
