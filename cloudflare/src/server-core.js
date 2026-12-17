@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS proofs(id INTEGER PRIMARY KEY,account_id INTEGER,uid 
 CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY,account_id INTEGER,code_hash TEXT,expires TEXT,attempts INTEGER DEFAULT 0,created TEXT);
 CREATE TABLE IF NOT EXISTS call_history(id INTEGER PRIMARY KEY,call_id TEXT,direction TEXT,uid TEXT,name TEXT,pgaid TEXT,status TEXT,started_at TEXT,ended_at TEXT,duration_sec INTEGER DEFAULT 0,ended_by TEXT);
 CREATE TABLE IF NOT EXISTS match_records(id INTEGER PRIMARY KEY,record_key TEXT UNIQUE,match_id TEXT,folder TEXT,title TEXT,type TEXT,mode TEXT,map TEXT,start_time TEXT,end_time TEXT,room_id TEXT,slots TEXT,entries TEXT,applied TEXT,status TEXT DEFAULT 'pending_kills',created TEXT,updated TEXT);
-CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);`);
+CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);
+CREATE TABLE IF NOT EXISTS push_tokens(token TEXT PRIMARY KEY,account_id INTEGER,admin_id INTEGER,updated TEXT);`);
 try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
 for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT','ALTER TABLE tickets ADD COLUMN reply_proof TEXT','ALTER TABLE accounts ADD COLUMN pgaid TEXT','ALTER TABLE accounts ADD COLUMN device_id TEXT','ALTER TABLE accounts ADD COLUMN pfp TEXT','ALTER TABLE accounts ADD COLUMN pfp_at TEXT','ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge_status TEXT','ALTER TABLE accounts ADD COLUMN banner TEXT','ALTER TABLE accounts ADD COLUMN banner_at TEXT','ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0','ALTER TABLE notifications ADD COLUMN account_id INTEGER','ALTER TABLE notifications ADD COLUMN kind TEXT','ALTER TABLE notifications ADD COLUMN title TEXT','ALTER TABLE tickets ADD COLUMN quote_text TEXT','ALTER TABLE tickets ADD COLUMN quote_who TEXT','ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_call INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_chat INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_call_until TEXT','ALTER TABLE accounts ADD COLUMN block_chat_until TEXT','ALTER TABLE sessions ADD COLUMN revoked TEXT','ALTER TABLE bookings ADD COLUMN counted INTEGER DEFAULT 0'])try{db.exec(q)}catch(e){}
 try{db.exec('ALTER TABLE bookings ADD COLUMN match_id TEXT')}catch(e){}
@@ -54,7 +55,7 @@ CREATE INDEX IF NOT EXISTS ix_acc_device ON accounts(device_id);
 CREATE INDEX IF NOT EXISTS ix_acc_pgaid ON accounts(pgaid);`)}catch(e){console.error('index',e)}
 let dataVersion=1; /* har write par badhta hai — cache turant fresh, ban/badge instant */
 /* ---------- FREE permanent DB: Turso (libSQL) mirror + journal ---------- */
-const TABLES=['match_records','call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes','analytics_daily','analytics_seen'];
+const TABLES=['match_records','call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes','analytics_daily','analytics_seen','push_tokens'];
 const ID_TABLES=new Set(['match_records','call_history','accounts','admins','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes']);
 const TURSO_URL=(process.env.TURSO_DATABASE_URL||(/^libsql:/.test(process.env.DATABASE_URL||'')?process.env.DATABASE_URL:'')).replace(/^libsql:\/\//,'https://').replace(/\/$/,'');
 const TURSO_TOKEN=process.env.TURSO_AUTH_TOKEN||process.env.DATABASE_AUTH_TOKEN||'';
@@ -78,7 +79,8 @@ const TURSO_SCHEMA=[
 `CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT,room_qr TEXT)`,
 `ALTER TABLE admins ADD COLUMN name TEXT`,`ALTER TABLE admins ADD COLUMN last_login TEXT`,`ALTER TABLE matches ADD COLUMN room_qr TEXT`,`ALTER TABLE tickets ADD COLUMN uid TEXT`,`ALTER TABLE tickets ADD COLUMN ign TEXT`,`ALTER TABLE tickets ADD COLUMN admin_reply TEXT`,`ALTER TABLE tickets ADD COLUMN replied_at TEXT`,`ALTER TABLE tickets ADD COLUMN reply_by TEXT`,`ALTER TABLE accounts ADD COLUMN pgaid TEXT`,`ALTER TABLE accounts ADD COLUMN device_id TEXT`,`ALTER TABLE accounts ADD COLUMN pfp TEXT`,`ALTER TABLE accounts ADD COLUMN pfp_at TEXT`,`ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge_status TEXT`,`ALTER TABLE accounts ADD COLUMN banner TEXT`,`ALTER TABLE accounts ADD COLUMN banner_at TEXT`,`ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0`,`ALTER TABLE notifications ADD COLUMN account_id INTEGER`,`ALTER TABLE notifications ADD COLUMN kind TEXT`,`ALTER TABLE notifications ADD COLUMN title TEXT`,`ALTER TABLE tickets ADD COLUMN quote_text TEXT`,`ALTER TABLE tickets ADD COLUMN quote_who TEXT`,`ALTER TABLE tickets ADD COLUMN reply_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_type TEXT`,`ALTER TABLE accounts ADD COLUMN ban_until TEXT`,`ALTER TABLE accounts ADD COLUMN last_login TEXT`,`ALTER TABLE accounts ADD COLUMN ban_reason TEXT`,`ALTER TABLE accounts ADD COLUMN ban_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_text TEXT`,`ALTER TABLE accounts ADD COLUMN warning_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_until TEXT`,`ALTER TABLE accounts ADD COLUMN edited_at TEXT`,`ALTER TABLE bookings ADD COLUMN rank TEXT`,`ALTER TABLE bookings ADD COLUMN mode TEXT`,`ALTER TABLE bookings ADD COLUMN match_id TEXT`,`ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0`,`ALTER TABLE sessions ADD COLUMN revoked TEXT`,`ALTER TABLE accounts ADD COLUMN block_call INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN block_chat INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN block_call_until TEXT`,`ALTER TABLE accounts ADD COLUMN block_chat_until TEXT`,`ALTER TABLE bookings ADD COLUMN counted INTEGER DEFAULT 0`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_uid ON accounts(uid)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_gmail ON accounts(gmail)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
-`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id)`];
+`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id)`,
+`CREATE TABLE IF NOT EXISTS push_tokens(token TEXT PRIMARY KEY,account_id INTEGER,admin_id INTEGER,updated TEXT)`];
 const encVal=v=>v==null?{type:'null'}:typeof v==='number'?(Number.isInteger(v)?{type:'integer',value:String(v)}:{type:'float',value:v}):typeof v==='bigint'?{type:'integer',value:String(v)}:{type:'text',value:String(v)};
 const decVal=v=>!v||v.type==='null'?null:v.type==='integer'||v.type==='float'?Number(v.value):v.value;
 async function tursoExec(stmts){
@@ -257,7 +259,12 @@ function seedOwnerAdmin(){
  }
  db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run('owner_pass_version',OWNER_PASS_VERSION);
 }
-const playerNotif=(accId,text,kind)=>{try{db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(String(text).slice(0,500),now(),accId,kind||'admin','PGA ESPORTS')}catch(e){}};
+/* FCM PUSH (Abdullah 2026-12-17): app band ho tab bhi phone notification
+   + 3 sec music. Asal bhejna Worker karta hai (globalThis.__pgaPush),
+   yahan sirf hook hai — secret kabhi code me nahi. */
+const pgaPush=(targets,title,body)=>{try{if(globalThis.__pgaPush)globalThis.__pgaPush(targets,String(title||'PGA ESPORTS').slice(0,120),String(body||'').slice(0,400))}catch(e){}};
+const playerNotif=(accId,text,kind)=>{try{db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(String(text).slice(0,500),now(),accId,kind||'admin','PGA ESPORTS')}catch(e){}
+ pgaPush({accountIds:[accId]},'PGA ESPORTS',text)};
 const pubAdmin=a=>a?{id:a.id,adminId:a.admin_id,name:a.name||(a.main?'PGA OWNER':a.admin_id),main:!!a.main,role:a.main?'owner':'admin',createdAt:a.created?new Date(a.created).getTime():null,lastLoginAt:a.last_login?new Date(a.last_login).getTime():null}:null;
 const getSet=(k,d='')=>{const r=db.prepare('SELECT v FROM settings WHERE k=?').get(k);return r?r.v:d};
 const setSet=(k,v)=>db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k,String(v));
@@ -598,6 +605,13 @@ const __pgaHandler=async(req,res)=>{
    const rv=tk?db.prepare('SELECT revoked FROM sessions WHERE token=?').get(tk):null;
    if(rv&&rv.revoked)return send(res,401,{error:OTHER_DEVICE_MSG,kicked:true,code:'OTHER_DEVICE'});
    return send(res,401,{error:'Please log in'})}
+  /* FCM token register (app se, login ke baad website bhejti hai) */
+  if(p==='/api/push/register'&&req.method==='POST'){
+   const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
+   const tk=String(b.token||'').trim().slice(0,300);
+   if(tk.length<20)return send(res,400,{error:'Push token missing'});
+   db.prepare('INSERT INTO push_tokens(token,account_id,admin_id,updated) VALUES(?,?,NULL,?) ON CONFLICT(token) DO UPDATE SET account_id=excluded.account_id,updated=excluded.updated').run(tk,a.id,now());
+   return send(res,200,{ok:true,push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null});}
   if(p==='/api/profile/edit'&&req.method==='POST'){
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
    if(a.edited_at&&Date.now()-new Date(a.edited_at).getTime()<7*86400000)return send(res,403,{error:'Profile can be edited once in 7 days'});
@@ -1107,6 +1121,15 @@ const __pgaHandler=async(req,res)=>{
    const adm=adminAuth(req);if(!adm)return send(res,401,{error:'Please log in as admin'});
    if(p==='/api/admin/me'){const c=db.prepare('SELECT COUNT(*) c FROM admins').get().c;
      return send(res,200,{admin:pubAdmin(adm),main:!!adm.main,count:c,max:MAX_ADMINS})}
+   if(p==='/api/admin/push/register'&&req.method==='POST'){
+     const tk=String(b.token||'').trim().slice(0,300);
+     if(tk.length<20)return send(res,400,{error:'Push token missing'});
+     db.prepare('INSERT INTO push_tokens(token,account_id,admin_id,updated) VALUES(?,NULL,?,?) ON CONFLICT(token) DO UPDATE SET admin_id=excluded.admin_id,updated=excluded.updated').run(tk,adm.id,now());
+     return send(res,200,{ok:true,push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null})}
+   if(p==='/api/admin/push/status'){
+     const c=db.prepare('SELECT COUNT(*) c,SUM(CASE WHEN account_id IS NOT NULL THEN 1 ELSE 0 END) players,SUM(CASE WHEN admin_id IS NOT NULL THEN 1 ELSE 0 END) admins FROM push_tokens').get();
+     return send(res,200,{ok:true,tokens:c.c||0,playerTokens:c.players||0,adminTokens:c.admins||0,
+       push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null})}
    if(p==='/api/admin/list'){
      const rows=db.prepare('SELECT * FROM admins ORDER BY main DESC,id').all();
      return send(res,200,{admins:rows.map(pubAdmin),count:rows.length,max:MAX_ADMINS,me:pubAdmin(adm)})}
@@ -1253,6 +1276,7 @@ const __pgaHandler=async(req,res)=>{
        db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('🏆 New match created: '+r.match.name,now());
        db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)')
          .run('🏆 New match: '+r.match.name+' — match box Home/Matches me aa gaya hai, slot book karo Warrior!',now(),null,'broadcast','PGA ESPORTS');
+       pgaPush({all:true},'🏆 New Match — '+r.match.name,'Slot booking is OPEN! Book your slot now, Warrior!');
      }
      return send(res,200,{ok:true,silent:isSilentMatch(r.match),match:pubMatch(r.match,null,true)})}
    if((p==='/api/admin/matches/update'||p==='/api/admin/match')&&req.method==='POST'){
@@ -1317,7 +1341,7 @@ const __pgaHandler=async(req,res)=>{
      if(!acc)return send(res,404,{error:'This PGAID/UID is not registered on the server. Check the ID and try again.'});
      const r=db.prepare("INSERT INTO tickets(account_id,msg,proof,created,uid,ign,admin_reply,replied_at,reply_by,status,reply_proof,quote_text,quote_who) VALUES(?,?,?,?,?,?,?,?,?,'replied',?,?,?)")
        .run(acc.id,'', '',now(),String(acc.uid),acc.name,message,now(),adm.admin_id,replyProof,String(b.quote||'').slice(0,300),String(b.quoteWho||'').slice(0,60));
-     db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(message,now(),acc.id,'admin','PGA ESPORTS');db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('👑 Admin message sent to '+acc.name+' (UID '+acc.uid+'): '+message.slice(0,100),now());
+     db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(message,now(),acc.id,'admin','PGA ESPORTS');pgaPush({accountIds:[acc.id]},'👑 Admin Message',message);db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('👑 Admin message sent to '+acc.name+' (UID '+acc.uid+'): '+message.slice(0,100),now());
      return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid:String(acc.uid),ign:acc.name,adminReply:message,replyProof});}
    if(p==='/api/admin/tickets'){
      try{const cut7=new Date(Date.now()-7*86400000).toISOString();
@@ -1425,10 +1449,12 @@ const __pgaHandler=async(req,res)=>{
      /* LOAD FIX: bina {name} wala sab-ko broadcast = EK shared row (1 lakh row nahi) */
      if(!b.uids&&!b.accountId&&!b.pgaid&&!b.uid&&b.target!=='booked'&&!/\{(name|ign|pgaid)\}/i.test(text)){
        db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(text,now(),null,kind,'PGA ESPORTS');
-       return send(res,200,{ok:true,sent:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,shared:true});}
+       pgaPush({all:true},'PGA ESPORTS',text);
+       return send(res,200,{ok:true,sent:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,shared:true,push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null});}
      let targets=[];if(Array.isArray(b.uids)&&b.uids.length){const seenU=new Set();for(const u of b.uids){const key=String(u);if(seenU.has(key))continue;seenU.add(key);const t=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(key,key);if(t)targets.push(t)}}else if(b.target==='booked')targets=db.prepare('SELECT DISTINCT a.* FROM accounts a JOIN bookings bk ON bk.captain_id=a.id').all();else if(b.accountId||b.pgaid||b.uid){const t=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(t)targets=[t]}else targets=db.prepare('SELECT * FROM accounts').all();
      db.exec('BEGIN');try{for(const t of targets){const msg=text.replace(/\{name\}/gi,t.ign||t.name||'Warrior').replace(/\{ign\}/gi,t.ign||t.name||'Warrior').replace(/\{pgaid\}/gi,t.pgaid||'');db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(msg,now(),t.id,kind,'PGA ESPORTS')}db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
-     return send(res,200,{ok:true,sent:targets.length})}
+     pgaPush({accountIds:targets.map(t=>t.id)},'PGA ESPORTS',text);
+     return send(res,200,{ok:true,sent:targets.length,push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null})}
    if(p==='/api/admin/winner'&&req.method==='POST'){const w=b.winner||b;const withRanking=b.withRanking!==false;const prevId=getSet('winnerId','');if(!w.id)w.id='w-'+crypto.createHash('sha256').update(JSON.stringify(w.players||[])+(w.team||'')).digest('hex').slice(0,16);const dup=withRanking&&String(w.id)===String(prevId);setSet('winner',JSON.stringify(w));if(withRanking&&!dup){setSet('winnerId',String(w.id));const seenPl=new Set();const players=(w.players||[]).filter(pl=>{const k=String(pl.uid||pl.pgaid||pl.name||'');if(seenPl.has(k))return false;seenPl.add(k);return true});db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run('🏆 BOOYAH! '+(w.team||'Winner squad')+' won the match — winner slide Home par live hai!',now(),null,'winner','PGA ESPORTS');for(const pl of players){if(pl.registered===false)continue;let a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||'').replace(/\D/g,'')||'x',String(pl.pgaid||''));if(!a&&pl.name){const nk=String(pl.name).toLowerCase().replace(/[^a-z0-9]/g,'');const cand=db.prepare("SELECT * FROM accounts WHERE status='active'").all().filter(x=>String(x.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk||String(x.ign||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk);if(cand.length===1)a=cand[0]}if(a){const k=Math.max(0,Math.min(60,parseInt(pl.kills)||0));db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id);const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);playerNotif(a.id,'🏆 BOOYAH winner! 🎯 '+k+' kills, +'+(100+k*10)+' XP. Total XP '+(after.xp||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner')}}}return send(res,200,{ok:true,winner:w,duplicate:!!dup})}
 if(p==='/api/admin/ranking-official'&&req.method==='POST'){
      /* OFFICIAL RANKING (Abdullah 2026-12-15): screenshot se 48 naam+kills.

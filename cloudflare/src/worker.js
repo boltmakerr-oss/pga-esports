@@ -93,11 +93,129 @@ function adaptResponse() {
   return { res, done };
 }
 
+
+// ---------- FCM PUSH (Abdullah 2026-12-17) ----------
+// App band ho tab bhi phone notification + 3 sec music. Service account
+// sirf Worker secret PGA_FCM_SERVICE_ACCOUNT me rehta hai (JSON string),
+// code/chat/file me kabhi nahi. Secret na ho to push chup-chaap band,
+// bell notification pehle jaisa chalta rahega.
+let fcmAccess = null; // {token, exp}
+let fcmLast = null;   // {at, sent, failed, error} — admin status ke liye
+function fcmServiceAccount(env) {
+  try {
+    const raw = env && env.PGA_FCM_SERVICE_ACCOUNT;
+    if (!raw) return null;
+    const j = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!j.client_email || !j.private_key || !j.project_id) return null;
+    return j;
+  } catch (e) { return null; }
+}
+function b64url(buf) {
+  let bin = '';
+  const bytes = new Uint8Array(buf);
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function fcmToken(env) {
+  if (fcmAccess && fcmAccess.exp > Date.now() + 60000) return fcmAccess.token;
+  const sa = fcmServiceAccount(env);
+  if (!sa) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const enc = new TextEncoder();
+  const head = b64url(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const claim = b64url(enc.encode(JSON.stringify({
+    iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token', iat: nowSec, exp: nowSec + 3600,
+  })));
+  const pem = String(sa.private_key).replace(/-----BEGIN PRIVATE KEY-----/, '')
+    .replace(/-----END PRIVATE KEY-----/, '').replace(/\s+/g, '');
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der.buffer,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key,
+    enc.encode(head + '.' + claim));
+  const jwt = head + '.' + claim + '.' + b64url(sig);
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')
+      + '&assertion=' + encodeURIComponent(jwt),
+  });
+  if (!r.ok) throw new Error('FCM auth HTTP ' + r.status);
+  const j = await r.json();
+  fcmAccess = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return fcmAccess.token;
+}
+async function sendFcm(env, db, targets, title, body) {
+  const sa = fcmServiceAccount(env);
+  if (!sa) { fcmLast = { at: Date.now(), sent: 0, failed: 0, error: 'secret-not-set' }; return fcmLast; }
+  let rows = [];
+  try {
+    if (targets && targets.all) rows = db.prepare(
+      'SELECT token FROM push_tokens WHERE account_id IS NOT NULL').all();
+    else if (targets && targets.admins) rows = db.prepare(
+      'SELECT token FROM push_tokens WHERE admin_id IS NOT NULL').all();
+    else if (targets && Array.isArray(targets.accountIds) && targets.accountIds.length) {
+      const ids = [...new Set(targets.accountIds.map(Number).filter(Boolean))];
+      if (!ids.length) return { sent: 0, failed: 0 };
+      rows = db.prepare('SELECT token FROM push_tokens WHERE account_id IN ('
+        + ids.map(() => '?').join(',') + ')').all(...ids);
+    }
+  } catch (e) { rows = []; }
+  const tokens = [...new Set(rows.map((r) => r.token).filter(Boolean))].slice(0, 500);
+  if (!tokens.length) { fcmLast = { at: Date.now(), sent: 0, failed: 0, error: 'no-tokens' }; return fcmLast; }
+  let access;
+  try { access = await fcmToken(env); } catch (e) {
+    fcmLast = { at: Date.now(), sent: 0, failed: tokens.length, error: String(e.message || e).slice(0, 120) };
+    return fcmLast;
+  }
+  let sent = 0, failed = 0;
+  await Promise.all(tokens.map(async (token) => {
+    try {
+      const r = await fetch('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: {
+          token,
+          notification: { title: String(title || 'PGA ESPORTS'), body: String(body || '') },
+          data: { title: String(title || 'PGA ESPORTS'), body: String(body || '') },
+          android: { priority: 'high', notification: {
+            channel_id: 'pga_match_alerts_v2', sound: 'pga_notif',
+            icon: 'ic_launcher', color: '#E10600', visibility: 'PUBLIC',
+            notification_priority: 'PRIORITY_HIGH',
+          } },
+        } }),
+      });
+      if (r.ok) sent++;
+      else {
+        failed++;
+        // purana/mara token saaf karo, warna har baar fail hoga
+        if (r.status === 404 || r.status === 400) {
+          try { db.prepare('DELETE FROM push_tokens WHERE token=?').run(token); } catch (e) {}
+        }
+      }
+    } catch (e) { failed++; }
+  }));
+  fcmLast = { at: Date.now(), sent, failed, error: failed ? 'some-failed' : '' };
+  return fcmLast;
+}
+
 export class PgaServer {
   constructor(ctx, env) {
     this.ctx = ctx; this.env = env;
     this.core = null; this.ready = null;
     globalThis.__pgaOnWrite = () => this.broadcastChange();
+    globalThis.__pgaPush = (targets, title, body) => {
+      try {
+        this.ctx.waitUntil((async () => {
+          await this.init();
+          await sendFcm(this.env, this.core.db, targets, title, body);
+        })().catch(() => {}));
+      } catch (e) {}
+    };
+    globalThis.__pgaPushStatus = () => ({
+      configured: !!fcmServiceAccount(this.env),
+      last: fcmLast,
+    });
     this.ctx.blockConcurrencyWhile(async () => { await this.init(); });
   }
   async init() {
@@ -298,9 +416,74 @@ export class PgaServer {
     }
   }
   webSocketError(ws) { this.webSocketClose(ws); }
+  async matchPushEvents() {
+    // Match schedule/start/end + Room unlock: server har minute check karta
+    // hai, app band ho tab bhi push jata hai. Test/silent match par kabhi
+    // nahi. Ek event ek hi baar (settings me state yaad rehta hai).
+    const db = this.core.db;
+    const getSet = (k, d) => { const r = db.prepare('SELECT v FROM settings WHERE k=?').get(k); return r ? r.v : d; };
+    const setSet = (k, v) => db.prepare(
+      'INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, String(v));
+    let state = {};
+    try { state = JSON.parse(getSet('push_match_ev', '{}')) || {}; } catch (e) {}
+    const first = !Object.keys(state).length;
+    const nowMs = Date.now();
+    const fmtCd = (ms) => {
+      if (ms < 0) ms = 0;
+      const s = Math.floor(ms / 1000), h = Math.floor(s / 3600),
+        m = Math.floor((s % 3600) / 60), x = s % 60;
+      const p = (n) => (n < 10 ? '0' : '') + n;
+      return p(h) + ':' + p(m) + ':' + p(x);
+    };
+    let changed = false;
+    const matches = db.prepare('SELECT * FROM matches').all();
+    for (const m of matches) {
+      let o = {}; try { o = JSON.parse(m.opts || '{}'); } catch (e) {}
+      if (o.silent || o.test || /\bTEST\b/i.test(String(m.name || ''))) continue;
+      const start = m.match_time ? new Date(m.match_time).getTime() : 0;
+      const end = start ? ((o.endTime && new Date(o.endTime).getTime() > start)
+        ? new Date(o.endTime).getTime() : start + 90 * 60000) : 0;
+      const st = !start ? 'notset' : nowMs < start ? 'upcoming'
+        : nowMs < end ? 'live' : 'finished';
+      const prev = state[m.id] || {};
+      if (!first && prev.st && prev.st !== st) {
+        if (st === 'upcoming')
+          await sendFcm(this.env, db, { all: true },
+            '🗓️ FREE MATCH Scheduled — ' + m.name,
+            'Slot booking is OPEN! Match starts in ' + fmtCd(start - nowMs));
+        else if (st === 'live')
+          await sendFcm(this.env, db, { all: true },
+            '🔴 Match Started — ' + m.name,
+            'The match is LIVE now! Ends in ' + fmtCd(end - nowMs)
+            + '. Booked players, join your slot now.');
+        else if (st === 'finished')
+          await sendFcm(this.env, db, { all: true },
+            '🏁 Match Ended — ' + m.name,
+            'The match is over. Check Rankings for the result.');
+      }
+      // Room unlock: match se 10 minute pehle, sirf booked captain ko
+      const unlockAt = start ? start - 10 * 60000 : 0;
+      const unlocked = !!(start && nowMs >= unlockAt && nowMs < end);
+      if (!first && unlocked && !prev.unlock && (m.room_id || m.room_pass || m.room_qr)) {
+        const booked = db.prepare(
+          'SELECT captain_id,slot FROM bookings WHERE match_id=?').all(m.id);
+        for (const bk of booked) {
+          await sendFcm(this.env, db, { accountIds: [bk.captain_id] },
+            '🔓 Room ID Unlocked — ' + m.name,
+            'Your Slot ' + bk.slot + ' Room ID / Password / QR is open now. '
+            + 'Match starts in ' + fmtCd(start - nowMs) + '. Join on time!');
+        }
+      }
+      if (prev.st !== st || prev.unlock !== unlocked) {
+        state[m.id] = { st, unlock: unlocked }; changed = true;
+      }
+    }
+    if (changed || first) setSet('push_match_ev', JSON.stringify(state));
+  }
   async alarm() {
     // har minute: Turso journal flush (hibernation me setInterval nahi chalta)
     try { await this.init(); await this.core.flushJournal(); } catch (e) {}
+    try { await this.matchPushEvents(); } catch (e) {}
     try { await this.ctx.storage.setAlarm(Date.now() + 60000); } catch (e) {}
   }
 }

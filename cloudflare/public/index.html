@@ -18512,5 +18512,43 @@ setInterval(function(){
 },1500);
 })();
 </script>
+<script id="pga-fcm-register">
+/* FCM PUSH TOKEN (Abdullah 2026-12-17): app band ho tab bhi notification
+   music ke saath aaye, isliye app ka push token login ke baad server ko
+   bhejta hai. Player aur admin dono. Token badle ya account badle to
+   dobara bhejta hai, warna chup rehta hai — server par load nahi. */
+(function(){'use strict';
+var lastKey='';
+function reg(){
+  try{
+    var A=window.PgaApp;
+    if(!A||typeof A.isApp!=='function'||!A.isApp())return;
+    if(typeof A.pushToken!=='function')return;
+    var tk='';try{tk=String(A.pushToken()||'')}catch(e){}
+    if(tk.length<20)return;
+    var pt='',at='';
+    try{pt=localStorage.getItem('pga_api_token')||''}catch(e){}
+    try{at=localStorage.getItem('pga_admin_token')||''}catch(e){}
+    if(!pt&&!at)return;
+    var key=tk+'|'+pt+'|'+at;
+    if(key===lastKey)return;
+    var base='';try{base=typeof window.base==='function'?window.base():''}catch(e){}
+    var jobs=[];
+    if(pt)jobs.push(fetch(base+'/api/push/register',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+pt},
+      body:JSON.stringify({token:tk})}));
+    if(at)jobs.push(fetch(base+'/api/admin/push/register',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+at},
+      body:JSON.stringify({token:tk})}));
+    Promise.all(jobs).then(function(rs){
+      if(rs.every(function(r){return r.ok}))lastKey=key;
+    }).catch(function(){});
+  }catch(e){}
+}
+setTimeout(reg,2500);
+setInterval(reg,15000);
+window.__pgaPushRegister=reg;
+})();
+</script>
 </body>
 </html>
