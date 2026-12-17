@@ -64,3 +64,13 @@ self.addEventListener('fetch', e => {
     return r || Response.error();
   }));
 });
+
+/* Phone notification tap: app/page kholo ya focus karo */
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(list => {
+      for (const c of list) { if ('focus' in c) return c.focus(); }
+      return clients.openWindow('/');
+    }));
+});

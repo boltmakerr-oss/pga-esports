@@ -18057,5 +18057,204 @@ try{
 }catch(e){}
 })();
 </script>
+<script id="pga-phone-notif">
+/* PHONE NOTIFICATION + 3 SECOND MUSIC (Abdullah 2026-12-17):
+   Asal phone notification (app me native bridge se, browser me service
+   worker se) English me timer ke saath — slot booking open, match
+   schedule, match start, match end, Room ID unlock. Notification aate
+   hi app ka music 3 second bajta hai, phir apne aap band.
+   Sach: ye tab chalega jab app/website khula ya background me hai.
+   App pura band ho to push server (FCM) chahiye — wo alag setup hai. */
+(function(){'use strict';
+var MUSIC_MS=3000,lastMusic=0;
+function inApp(){try{return !!(window.PgaApp&&PgaApp.isApp&&PgaApp.isApp())}catch(e){return false}}
+function callActive(){try{return !!(window.__pgaCallActive&&__pgaCallActive())}catch(e){return false}}
+function playMusic(){
+  var now=Date.now();if(now-lastMusic<4000)return;lastMusic=now;
+  if(callActive())return;
+  try{navigator.vibrate&&navigator.vibrate([90,50,90])}catch(e){}
+  try{
+    var bg=document.getElementById('bgMusic'),oldVol=null;
+    if(bg&&!bg.paused){oldVol=bg.volume;bg.volume=0.015}
+    var a=new Audio('welcome.mp3');a.volume=0.9;
+    var p=a.play();if(p&&p.catch)p.catch(function(){});
+    setTimeout(function(){try{a.pause();a.currentTime=0}catch(e){}
+      if(bg&&oldVol!==null)bg.volume=oldVol;},MUSIC_MS);
+  }catch(e){}
+}
+window.pgaNotifMusic=playMusic;
+function permState(){
+  if(inApp()&&PgaApp.notifState){try{return PgaApp.notifState()}catch(e){}}
+  if(window.Notification)return Notification.permission;
+  return 'unsupported';
+}
+window.pgaPhoneNotify=function(title,body,tag){
+  title=String(title||'PGA ESPORTS');body=String(body||'').slice(0,220);
+  if(callActive())return false;
+  /* App: native phone notification, channel sound = app music ~3 sec */
+  if(inApp()&&PgaApp.notify){
+    try{if(PgaApp.notify(title,body,String(tag||'pga'))){return true}}catch(e){}
+  }
+  playMusic();
+  if(window.Notification&&Notification.permission==='granted'){
+    var opts={body:body,icon:'eagle-640.jpg?v=2',badge:'icon-192.png',
+      tag:String(tag||'pga'),vibrate:[90,50,90],renotify:true};
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(function(reg){
+        if(reg&&reg.showNotification)reg.showNotification(title,opts);
+        else new Notification(title,opts);
+      }).catch(function(){try{new Notification(title,opts)}catch(e){}});
+    }else{try{new Notification(title,opts)}catch(e){}}
+    return true;
+  }
+  return false;
+};
+/* Permission button — notification panel ke andar sabse upar */
+function paintBtn(btn){
+  var st=permState();
+  if(st==='granted'){btn.textContent='✅ Phone Notifications ON — match alerts will come on your phone';
+    btn.style.background='linear-gradient(135deg,#0a3d1e,#062b14)';btn.style.color='#7dffb0';}
+  else if(st==='denied'){btn.textContent='🔕 Phone Notifications blocked — allow PGA ESPORTS in phone Settings';
+    btn.style.background='linear-gradient(135deg,#3b0714,#2a0510)';btn.style.color='#ff8296';}
+  else{btn.textContent='🔔 Turn ON Phone Notifications';
+    btn.style.background='linear-gradient(135deg,#ffb300,#ff7a00)';btn.style.color='#1a1200';}
+}
+function addBtn(){
+  var sheet=document.querySelector('#notifModal .sheet');
+  if(!sheet||document.getElementById('pgaPhoneNotifBtn'))return;
+  var btn=document.createElement('button');
+  btn.id='pgaPhoneNotifBtn';btn.type='button';
+  btn.style.cssText='display:block;width:calc(100% - 24px);margin:10px 12px 4px;'+
+    'border:none;border-radius:14px;padding:13px 14px;font-size:15px;font-weight:900;cursor:pointer';
+  paintBtn(btn);
+  btn.onclick=function(){
+    if(permState()==='granted'){
+      pgaPhoneNotify('🔔 PGA ESPORTS','Phone notifications are ON. Match alerts will come here.','pga-test');
+      return;
+    }
+    if(inApp()&&PgaApp.requestNotif){try{PgaApp.requestNotif()}catch(e){}
+      setTimeout(function(){paintBtn(btn);
+        if(permState()==='granted')pgaPhoneNotify('🔔 PGA ESPORTS',
+          'Phone notifications are ON. Match alerts will come here.','pga-test');},1200);
+      return;}
+    if(window.Notification&&Notification.requestPermission){
+      Notification.requestPermission().then(function(st){paintBtn(btn);
+        if(st==='granted')pgaPhoneNotify('🔔 PGA ESPORTS',
+          'Phone notifications are ON. Match alerts will come here.','pga-test');
+      }).catch(function(){paintBtn(btn)});
+    }
+  };
+  var head=sheet.querySelector('.sheet-head');
+  if(head&&head.nextSibling)sheet.insertBefore(btn,head.nextSibling);
+  else sheet.insertBefore(btn,sheet.firstChild);
+  setInterval(function(){paintBtn(btn)},3000);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addBtn);
+else addBtn();
+
+/* Naya in-app notification aaye to phone notification + music bhi.
+   Purana announceNewNotifs background (document.hidden) me ruk jata tha
+   aur sirf browser Notification deta tha — ab phone par bhi aayega. */
+window.announceNewNotifs=function(first){
+  if(typeof me!=='function'||!me())return;
+  var fresh=clientNotifications().filter(function(it){
+    return it.unread&&!announcedNotifs[it.id]&&
+      (Date.now()-(it.at||0)<86400000);
+  });
+  fresh.forEach(function(it){announcedNotifs[it.id]=1});
+  try{localStorage.setItem('pga_announced_notifs',
+    JSON.stringify(Object.keys(announcedNotifs).slice(-300)))}catch(e){}
+  if(__annFirst){__annFirst=false;paintClientNotifBadge();return}
+  if(!fresh.length)return;
+  var it=fresh[0];
+  if(!document.hidden)toast('🔔 '+it.title);
+  var body=String(it.text||'');
+  if(it.timerTo&&typeof fmtCountdown==='function')
+    body+='\n'+(it.timerLabel||'⏳ ')+fmtCountdown(it.timerTo-Date.now());
+  pgaPhoneNotify(it.title,body,'pga-'+it.id);
+  paintClientNotifBadge();
+};
+setInterval(function(){try{announceNewNotifs(false)}catch(e){}},2000);
+
+/* Match events: schedule / booking open / start / end / Room ID unlock.
+   Pehli baar baseline chup-chaap banta hai, purane event par spam nahi. */
+var evState=null;
+try{evState=JSON.parse(localStorage.getItem('pga_match_ev')||'null')}catch(e){}
+function saveEv(){try{localStorage.setItem('pga_match_ev',JSON.stringify(evState))}catch(e){}}
+function matchEvents(){
+  if(typeof matches==='undefined'||!Array.isArray(matches))return;
+  if(typeof me!=='function'||!me())return;
+  var first=!evState;if(first)evState={};
+  var now=Date.now(),changed=false;
+  matches.forEach(function(m){
+    if(!m||!m.id)return;
+    if(m.silent||/\bTEST\b/i.test(String(m.name||'')))return; /* test match: asal player ko phone notification nahi */
+    var st=matchStatus(m),prev=evState[m.id]||{};
+    var unlock=roomUnlocked(m)&&!!(typeof myBooking==='function'&&myBooking(m));
+    if(!first&&prev.st&&prev.st!==st){
+      var cd=function(t){return fmtCountdown(t-now)};
+      if(prev.st==='notset'&&st==='upcoming')
+        pgaPhoneNotify('🗓️ FREE MATCH Scheduled — '+m.name,
+          'Slot booking is OPEN! Match starts in '+cd(m.matchTime)+
+          ' · '+fmtTime(m.matchTime),'pga-ev-'+m.id+'-sched');
+      else if(st==='live')
+        pgaPhoneNotify('🔴 Match Started — '+m.name,
+          'The match is LIVE now! Ends in '+cd(matchEndAt(m))+
+          '. Booked players, join your slot now.','pga-ev-'+m.id+'-live');
+      else if(st==='finished')
+        pgaPhoneNotify('🏁 Match Ended — '+m.name,
+          'The match is over. Check Rankings for the result.',
+          'pga-ev-'+m.id+'-end');
+      else if(st==='upcoming'&&prev.st==='finished')
+        pgaPhoneNotify('🗓️ FREE MATCH Scheduled — '+m.name,
+          'Slot booking is OPEN! Match starts in '+cd(m.matchTime)+
+          ' · '+fmtTime(m.matchTime),'pga-ev-'+m.id+'-sched2');
+    }
+    if(!first&&unlock&&!prev.unlock&&(st==='upcoming'||st==='live')){
+      var mine=myBooking(m);
+      pgaPhoneNotify('🔓 Room ID Unlocked — '+m.name,
+        'Your Slot '+(mine?mine.slot:'')+' Room ID / Password / QR is open now. '+
+        'Match starts in '+fmtCountdown(m.matchTime-now)+'. Join on time!',
+        'pga-ev-'+m.id+'-room');
+    }
+    if(prev.st!==st||prev.unlock!==unlock){evState[m.id]={st:st,unlock:unlock};changed=true}
+  });
+  if(changed||first)saveEv();
+}
+setInterval(function(){try{matchEvents()}catch(e){}},2000);
+setTimeout(function(){try{matchEvents()}catch(e){}},2500);
+})();
+</script>
+<style id="pga-pfp-circle-fix">
+/* PFP PERFECT CIRCLE (Abdullah 2026-12-17): har jagah PFP circle pura
+   bhare, na chhota na kata — rankings/home/profile/slot/admin sab. */
+.hp-ava,.rank-ava,.player-pfp,.avatar,.slot .slot-eagle,
+.ava-badge-wrap>img:first-child,#pfpPreview img,.support-head img,
+.notif img,.client-notif img,.story-ring img{
+  object-fit:cover!important;object-position:center!important;
+  padding:0!important;background:#0a0a1a;aspect-ratio:1/1}
+.hp-ava,.rank-ava,.player-pfp{border-radius:50%!important}
+#pfpPreview img{width:120px;height:120px;border-radius:50%}
+</style>
+<script id="pga-test-silent-client">
+/* TEST NOTIFICATION CHHUPAO (Abdullah 2026-12-17): test match ki
+   notification asal players ke panel me kabhi na dikhe, sirf test
+   account ko dikhe. Server par bhi broadcast band + purani saaf. */
+(function(){'use strict';
+function isTestMe(){try{var u=typeof me==='function'?me():null;
+  return !!u&&(String(u.uid)==='9900123456'||String(u.pgaid||u.tag||'')==='#10003')}catch(e){return false}}
+var TESTRE=/TEST CHECK|PFP TEST|XP TEST|SPEED SQUAD/i;
+if(typeof clientNotifications==='function'&&!window.__pgaTestFilter){
+  window.__pgaTestFilter=true;
+  var orig=clientNotifications;
+  window.clientNotifications=function(){
+    var items=orig();
+    if(isTestMe())return items;
+    return items.filter(function(it){
+      return !TESTRE.test(String((it.title||'')+' '+(it.text||'')))});
+  };
+}
+})();
+</script>
 </body>
 </html>

@@ -365,6 +365,13 @@ function factoryReset(force){
 /* seedMatch() initDb() me restore ke baad chalta hai */
 const getMatch=id=>id?db.prepare('SELECT * FROM matches WHERE id=?').get(String(id)):db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_time IS NULL THEN 1 ELSE 0 END,match_time,created').get();
 const allMatches=()=>db.prepare('SELECT * FROM matches ORDER BY CASE WHEN match_time IS NULL THEN 1 ELSE 0 END,match_time,created').all();
+/* TEST MATCH SILENT (Abdullah 2026-12-17): test real hoga lekin test ki
+   notification asal players ko bilkul nahi jayegi. Silent/test match
+   sirf test account (#10003) aur admin ko dikhega, broadcast band. */
+const isTestAcc=a=>!!a&&(String(a.uid)==='9900123456'||String(a.pgaid||'')==='#10003');
+const matchOpts=m=>{try{return JSON.parse((m&&m.opts)||'{}')}catch{return{}}};
+const isSilentMatch=m=>{const o=matchOpts(m);return !!(o.silent||o.test)||/\bTEST\b/i.test(String((m&&m.name)||''))};
+const visibleMatches=a=>allMatches().filter(m=>!isSilentMatch(m)||isTestAcc(a));
 function isBooked(m,a){if(!m||!a)return null;let bk=db.prepare('SELECT * FROM bookings WHERE match_id=? AND captain_id=?').get(m.id,a.id);
  if(!bk)bk=db.prepare('SELECT * FROM bookings WHERE match_id=?').all(m.id).find(x=>{try{return JSON.parse(x.players).some(pl=>String(pl.uid)===String(a.uid))}catch{return false}});
  return bk||null}
@@ -454,7 +461,7 @@ function settleEndedBookings(){const t=Date.now();if(t-__settleAt<4000)return;__
 function pubMatch(m,a,admin){const md=MODES[m.mode]||MODES.squad;let o={};try{o=JSON.parse(m.opts||'{}')}catch{}
  const booked=db.prepare('SELECT bk.slot,bk.team,a.pfp AS cap_pfp FROM bookings bk LEFT JOIN accounts a ON a.id=bk.captain_id WHERE bk.match_id=? ORDER BY bk.slot').all(m.id).map(x=>({slot:x.slot,team:x.team,captainPfp:(x.cap_pfp&&String(x.cap_pfp).startsWith('data:image/')&&x.cap_pfp.length<=200000)?x.cap_pfp:''})); /* SLOT PFP (Abdullah 2026-12-17): booked slot par captain ki PFP, na ho to client eagle dikhayega */
  const mine=a?isBooked(m,a):null,vis=roomVisible(m)&&(admin||!!mine);
- return{id:m.id,title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,matchEndTime:o.endTime||null,bookingOpen:bookingOpen(m),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
+ return{id:m.id,silent:isSilentMatch(m),title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,matchEndTime:o.endTime||null,bookingOpen:bookingOpen(m),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
  myBooking:mine?{slot:mine.slot,team:mine.team,players:JSON.parse(mine.players),rank:mine.rank||''}:null,
  room:vis?{roomId:m.room_id,password:m.room_pass,qr:m.room_qr||''}:null,roomLocked:!vis,roomNote:'Chaaro bande group me rehkar join karo — bina chaaro ke join nahi hoga, ye esports tournament hai, normal custom nahi.',
  ...(admin?{roomId:m.room_id||'',roomPass:m.room_pass||'',roomQr:m.room_qr||''}:{})}}
@@ -467,6 +474,8 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
  let o={};try{o=JSON.parse((existing&&existing.opts)||'{}')}catch{}
  for(const[k,src]of[['minRank','minRank'],['perspective','perspective'],['charSkill','charSkill'],['gunAttr','gunAttr'],['headshotOnly','headshotOnly'],['airdrop','airdrop'],['roomType','roomType']])if(b[src]!=null)o[k]=b[src];
  if(Array.isArray(b.extraRules))o.extraRules=b.extraRules.slice(0,20);
+ if(b.silent===true||b.test===true||/\bTEST\b/i.test(name))o.silent=true;
+ else if(b.silent===false&&!/\bTEST\b/i.test(name))delete o.silent;
  if(b.matchEndTime!==undefined){if(b.matchEndTime){const et=new Date(b.matchEndTime);if(isNaN(et))return{error:'Set a valid Live End date and time'};if(!mt)return{error:'Live End ke liye pehle Live Start date/time set karo'};if(et<=mt)return{error:'Live End, Live Start ke baad ka hona chahiye'};o.endTime=et.toISOString()}else delete o.endTime}
  else if(o.endTime&&(!mt||new Date(o.endTime)<=mt))delete o.endTime; /* start badla to purana galat end auto par wapas */
  let roomQr=b.roomQr!==undefined?String(b.roomQr||''):(existing?existing.room_qr||'':'');
@@ -585,11 +594,11 @@ const __pgaHandler=async(req,res)=>{
    db.prepare('UPDATE accounts SET name=?,real_name=?,edited_at=? WHERE id=?').run(name,String(b.realName??a.real_name??''),now(),a.id);
    return send(res,200,{account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))});
   }
-  if(p==='/api/matches'){settleEndedBookings();const a=auth(req);return send(res,200,{matches:allMatches().map(m=>pubMatch(m,a))})}
-  if(p==='/api/match'){const m=getMatch(u.searchParams.get('id'));if(!m)return send(res,404,{error:'Match not found'});return send(res,200,pubMatch(m,auth(req)))}
+  if(p==='/api/matches'){settleEndedBookings();const a=auth(req);return send(res,200,{matches:visibleMatches(a).map(m=>pubMatch(m,a))})}
+  if(p==='/api/match'){const m=getMatch(u.searchParams.get('id'));const a=auth(req);if(!m||(isSilentMatch(m)&&!isTestAcc(a)))return send(res,404,{error:'Match not found'});return send(res,200,pubMatch(m,a))}
   if(p==='/api/book'&&req.method==='POST'){
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
-   const m=getMatch(b.matchId);if(!m)return send(res,404,{error:'Match not found'});
+   const m=getMatch(b.matchId);if(!m||(isSilentMatch(m)&&!isTestAcc(a)))return send(res,404,{error:'Match not found'});
    if(!bookingOpen(m))return send(res,403,{error:'Slot booking is not open yet for '+m.name+'. Wait for the match announcement.'});
    const slot=parseInt(b.slot),players=b.players||[],md=MODES[m.mode]||MODES.squad;
    if(!(slot>=1&&slot<=md.slots))return send(res,400,{error:'Choose a slot from 1 to '+md.slots});
@@ -1210,10 +1219,12 @@ const __pgaHandler=async(req,res)=>{
    if(p==='/api/admin/matches'&&req.method==='GET')return send(res,200,{matches:allMatches().map(m=>pubMatch(m,null,true))});
    if(p==='/api/admin/matches'&&req.method==='POST'){const r=saveMatch(b,null);if(r.error)return send(res,400,{error:r.error});
      db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match created',r.match.name+' at '+(r.match.match_time||'time not set'),now());
-     db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('🏆 New match created: '+r.match.name,now());
-     db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)')
-       .run('🏆 New match: '+r.match.name+' — match box Home/Matches me aa gaya hai, slot book karo Warrior!',now(),null,'broadcast','PGA ESPORTS');
-     return send(res,200,{ok:true,match:pubMatch(r.match,null,true)})}
+     if(!isSilentMatch(r.match)){
+       db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('🏆 New match created: '+r.match.name,now());
+       db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)')
+         .run('🏆 New match: '+r.match.name+' — match box Home/Matches me aa gaya hai, slot book karo Warrior!',now(),null,'broadcast','PGA ESPORTS');
+     }
+     return send(res,200,{ok:true,silent:isSilentMatch(r.match),match:pubMatch(r.match,null,true)})}
    if((p==='/api/admin/matches/update'||p==='/api/admin/match')&&req.method==='POST'){
      const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
      if(b.fresh){db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);b.roomId='';b.roomPass='';b.roomQr='';b.matchTime=null;b.matchEndTime=null}
@@ -1373,7 +1384,11 @@ const __pgaHandler=async(req,res)=>{
    if(p==='/api/admin/clips'&&req.method==='GET')return send(res,200,{clips:db.prepare('SELECT * FROM clips ORDER BY id DESC').all()});
    if(p==='/api/admin/clips'&&req.method==='POST'){if(!['edit','drop'].includes(b.folder)||!b.title)return send(res,400,{error:'Choose folder and title'});db.prepare('INSERT INTO clips(folder,title,url,note,created) VALUES(?,?,?,?,?)').run(b.folder,b.title,b.url||'',b.note||'',now());return send(res,200,{ok:true})}
    if(p==='/api/admin/clips/delete'&&req.method==='POST'){db.prepare('DELETE FROM clips WHERE id=?').run(b.id);return send(res,200,{ok:true})}
-   if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id DESC LIMIT 50').all(since).reverse()})}
+   if(p==='/api/admin/notifications/cleanup-test'&&req.method==='POST'){
+     /* Purani test notification sab ke panel se hatao (Abdullah 2026-12-17) */
+     const del=db.prepare("DELETE FROM notifications WHERE text LIKE '%TEST CHECK%' OR text LIKE '%PFP TEST%' OR text LIKE '%XP TEST%' OR text LIKE '%SPEED SQUAD%'").run();
+     return send(res,200,{ok:true,deleted:del.changes})}
+  if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id DESC LIMIT 50').all(since).reverse()})}
 
    if(p==='/api/admin/broadcast'&&req.method==='POST'){const text=String(b.text||b.message||'').trim().slice(0,500);if(!text)return send(res,400,{error:'Write a notification first'});
      const kind=b.kind==='bot'?'bot':'broadcast';
