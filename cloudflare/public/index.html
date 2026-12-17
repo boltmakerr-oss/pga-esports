@@ -18369,7 +18369,8 @@ function render(){
   if(!old||!dl){removeGate();return}
   var left=dl-Date.now();
   var blocked=left<=0;
-  if(!blocked&&dismissed){removeGate();return}
+  if(!blocked&&dismissed){var gg=gateEl();if(gg)gg.remove();
+    if(!tickTimer)tickTimer=setInterval(render,1000);return}
   var g=gateEl();
   if(!g){
     g=document.createElement('div');g.id='pgaVerGate';
@@ -18404,7 +18405,8 @@ function render(){
       'font-weight:800;font-size:14px;cursor:pointer">Later</button></div>';
     document.body.appendChild(g);
     document.getElementById('pgaVerLater').onclick=function(){
-      dismissed=true;removeGate()};
+      dismissed=true;var gg=gateEl();if(gg)gg.remove();
+      if(!tickTimer)tickTimer=setInterval(render,1000)};
   }
   var title=document.getElementById('pgaVerTitle');
   var text=document.getElementById('pgaVerText');

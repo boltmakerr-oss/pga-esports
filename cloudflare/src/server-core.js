@@ -908,13 +908,14 @@ const __pgaHandler=async(req,res)=>{
    const version=String(b.version||'').trim();
    const code=parseInt(b.code)||0;
    const hours=Math.max(1,Math.min(720,Number(b.hours)||24));
+   const minutes=Math.max(0,Math.min(43200,Number(b.minutes)||0)); /* test ke liye 1 minute timer bhi chalega */
    const url=String(b.updateUrl||'').trim().slice(0,500);
    if(!/^\d+(\.\d+){0,3}$/.test(version))return send(res,400,{error:'Version sahi likho, jaise 1.5'});
    if(code<1||code>9999)return send(res,400,{error:'Version code number likho, jaise 6'});
    if(url&&!/^https:\/\//.test(url))return send(res,400,{error:'Install link https:// se shuru hona chahiye'});
    setSet('app_latest_version',version);setSet('app_latest_code',String(code));
    setSet('app_update_url',url);
-   setSet('app_update_deadline',String(Date.now()+Math.round(hours*3600000)));
+   setSet('app_update_deadline',String(Date.now()+(minutes>0?Math.round(minutes*60000):Math.round(hours*3600000))));
    return send(res,200,{ok:true,...pgaAppVer()})}
   if(p==='/api/public-state'){settleEndedBookings();
    /* LOAD FIX: rankings/winner 8s cache — har phone ka poll DB nahi marega */
