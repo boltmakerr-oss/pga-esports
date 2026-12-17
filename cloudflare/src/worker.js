@@ -158,12 +158,56 @@ export class PgaServer {
     }
     return new Response(out.body, { status: out.status, headers });
   }
+  lbViewerCount(exclude) {
+    // ek phone/device = ek viewer (do tab khule hon to bhi ek hi gina jayega)
+    const keys = new Set();
+    for (const ws of this.ctx.getWebSockets('push')) {
+      if (ws === exclude) continue;
+      const att = ws.deserializeAttachment() || {};
+      if (att.viewing && att.viewerKey) keys.add(att.viewerKey);
+    }
+    return keys.size;
+  }
+  broadcastViewers(exclude) {
+    const n = this.lbViewerCount(exclude);
+    globalThis.__pgaLbViewers = n;
+    const msg = JSON.stringify({ type: 'lb-viewers', viewers: n });
+    for (const ws of this.ctx.getWebSockets('push')) {
+      if (ws === exclude) continue;
+      const att = ws.deserializeAttachment() || {};
+      // count sirf admin / Deadly / dekhne wale ko — dusro ko live ka data nahi
+      if (att.admin || att.deadly || att.viewing) {
+        try { ws.send(msg); } catch (e) {}
+      }
+    }
+  }
+  lbAuth(att, j) {
+    // login ke baad purana socket bhi sahi pehchana jaye, isliye signal ke
+    // saath aaya token yahin check hota hai (token kahin save nahi hota)
+    let adm = !!att.admin, deadly = !!att.deadly;
+    try {
+      if (j.a) adm = !!this.core.adminAuth({ headers: { authorization: 'Bearer ' + j.a } });
+    } catch (e) {}
+    try {
+      if (j.t && !adm) {
+        const acc = this.core.auth({ headers: { authorization: 'Bearer ' + j.t } });
+        deadly = !!(acc && (String(acc.uid) === '8777611118' || acc.pgaid === '#10001'));
+      }
+    } catch (e) {}
+    return { adm, deadly };
+  }
   pushSocket(request, url) {
     if (request.headers.get('Upgrade') !== 'websocket')
       return new Response('websocket chahiye', { status: 426 });
     const pair = new WebSocketPair();
+    const { adm, deadly } = this.lbAuth({}, {
+      t: url.searchParams.get('t') || '', a: url.searchParams.get('a') || '',
+    });
     this.ctx.acceptWebSocket(pair[1], ['push']);
-    pair[1].serializeAttachment({ kind: 'push' });
+    pair[1].serializeAttachment({ kind: 'push', admin: adm, deadly, viewing: false, viewerKey: '' });
+    if (adm || deadly) {
+      try { pair[1].send(JSON.stringify({ type: 'lb-viewers', viewers: this.lbViewerCount() })); } catch (e) {}
+    }
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   audioSocket(request, url) {
@@ -200,6 +244,29 @@ export class PgaServer {
   webSocketMessage(ws, message) {
     const att = ws.deserializeAttachment() || {};
     if (att.kind === 'push') {
+      let j = null;
+      try { j = JSON.parse(message); } catch (e) {}
+      if (j && (j.type === 'lb-view' || j.type === 'lb-sub')) {
+        const { adm, deadly } = this.lbAuth(att, j);
+        if (!adm && !deadly) {
+          if (att.viewing) {
+            att.viewing = false;
+            try { ws.serializeAttachment(att); } catch (e) {}
+            this.broadcastViewers();
+          }
+          return;
+        }
+        att.admin = adm; att.deadly = deadly;
+        if (j.type === 'lb-view') {
+          att.viewing = !!j.on;
+          att.viewerKey = String(j.key || '').slice(0, 80) || att.viewerKey || '';
+        }
+        try { ws.serializeAttachment(att); } catch (e) {}
+        if (j.type === 'lb-sub') {
+          try { ws.send(JSON.stringify({ type: 'lb-viewers', viewers: this.lbViewerCount() })); } catch (e) {}
+        } else this.broadcastViewers();
+        return;
+      }
       if (typeof message === 'string' && message.includes('ping'))
         try { ws.send(JSON.stringify({ type: 'pong' })); } catch (e) {}
       return;
@@ -214,6 +281,15 @@ export class PgaServer {
   }
   webSocketClose(ws) {
     const att = ws.deserializeAttachment() || {};
+    if (att.kind === 'push') {
+      // dekhne wala gaya — count turant ghate, admin ko push se naya number
+      if (att.viewing) {
+        att.viewing = false;
+        try { ws.serializeAttachment(att); } catch (e) {}
+        this.broadcastViewers(ws);
+      }
+      return;
+    }
     if (att.kind !== 'audio') return;
     for (const peer of this.ctx.getWebSockets('audio:' + att.callId)) {
       const pa = peer.deserializeAttachment() || {};
