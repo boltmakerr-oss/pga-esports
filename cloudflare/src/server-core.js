@@ -852,7 +852,13 @@ const __pgaHandler=async(req,res)=>{
    if(act==='player'){const i=parseInt(b.index);const pl=slot.players[i];
     if(!pl)return send(res,404,{error:'Player not found'});
     pl.dead=b.dead!==undefined?!!b.dead:!pl.dead;
-    lbEvent(s,pl.dead?'dead':'revival',pl.dead?(slot.team+' ke '+pl.name+' down ho gaye hain! Team ko sambhalna hoga.'):(pl.name+' wapas zinda! '+slot.team+' ka revival ho gaya hai!'));
+    /* chaaro dead = squad apne aap ELIMINATED, revival par eliminated hat jaye */
+    const allDead=slot.players.length>0&&slot.players.every(x=>x.dead);
+    if(allDead&&!slot.elim){slot.elim=true;
+     lbEvent(s,'elim',slot.team+' eliminated ho gayi hai! '+slot.kills+' kills ke saath unka safar yahin khatam.');}
+    else if(!pl.dead&&slot.elim){slot.elim=false;
+     lbEvent(s,'revival',pl.name+' wapas zinda! '+slot.team+' ka revival ho gaya hai, squad match me wapas hai!');}
+    else lbEvent(s,pl.dead?'dead':'revival',pl.dead?(slot.team+' ke '+pl.name+' down ho gaye hain! Team ko sambhalna hoga.'):(pl.name+' wapas zinda! '+slot.team+' ka revival ho gaya hai!'));
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='elim'){slot.elim=b.on!==undefined?!!b.on:!slot.elim;
     if(slot.elim){slot.players.forEach(pl=>pl.dead=true);
