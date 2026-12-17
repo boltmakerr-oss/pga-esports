@@ -4,7 +4,7 @@
 name = "pgaesports-api"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
-compatibility_flags = ["nodejs_compat", "enable_nodejs_sqlite_module"]
+compatibility_flags = ["nodejs_compat"]
 
 # Static index.html/assets — unlimited bandwidth free
 [assets]
