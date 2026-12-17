@@ -594,6 +594,7 @@ const __pgaHandler=async(req,res)=>{
    const slot=parseInt(b.slot),players=b.players||[],md=MODES[m.mode]||MODES.squad;
    if(!(slot>=1&&slot<=md.slots))return send(res,400,{error:'Choose a slot from 1 to '+md.slots});
    if(!b.team||players.length!==md.perSlot||players.some(x=>!(x.name||x.ign)))return send(res,400,{error:'Team name and all '+md.perSlot+' player UID(s)/name(s) are required'});
+   if(String(b.team).trim().length>14)return send(res,400,{error:'Team name is too long — maximum 14 characters allowed. Please shorten your team name.'});
    const norm=players.map(x=>({name:x.name||x.ign,uid:String(x.uid).replace(/\D/g,'')}));
    if(norm.some(x=>!/^\d{4,20}$/.test(x.uid)))return send(res,400,{error:'Enter valid numeric UID for every player'});
    if(new Set(norm.map(x=>x.uid)).size!==md.perSlot)return send(res,400,{error:'All player UIDs must be different'});

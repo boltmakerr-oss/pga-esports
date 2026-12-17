@@ -2303,6 +2303,16 @@ body.day .chat-input input,body.day .ban-controls select{
 .admin-box>h3{font-size:clamp(14.5px,4.2vw,17px);letter-spacing:.6px;line-height:1.25}
 .home-sec h2{font-size:clamp(18px,5.4vw,27px)}
 .slot .team{font-size:clamp(13px,3.8vw,16px);line-height:1.25}
+/* TEAM NAME 14 (Abdullah 2026-12-17): team naam slot ke andar border me
+   hi rahe, bahar kabhi na nikle, lamba naam par font chhota */
+.slot{overflow:hidden}
+.slot .team{max-width:100%;padding:0 2px;box-sizing:border-box;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}
+.slot .team.tn-long{font-size:12.5px}
+.slot .team.tn-xlong{font-size:11px;letter-spacing:0}
+.bk-count{font-size:12px;font-weight:800;color:var(--muted);margin-top:4px;text-align:right}
+.bk-count.full{color:#ff8296}
+
 /* SLOT EAGLE FIX (Abdullah 2026-12-17): eagle upar beech me apni alag
    jagah par, SLOT number uske neeche — number kabhi nahi chhupega,
    naye slot (Solo 48 tak) bane to bhi yahi rule chalega */
@@ -2829,7 +2839,7 @@ body.day .chat-input input,body.day .ban-controls select{
     <p id="bookSub" style="color:var(--muted);font-weight:700;margin:2px 0 14px">FREE MATCH — Bermuda · Squad (4 players) · Pick a slot and fill team details.</p>
     <div class="slots" id="pickSlots" style="margin-bottom:16px"></div>
     <form id="bookForm" novalidate>
-      <div class="field"><label id="bkTeamLabel">Team Name</label><input id="bkTeam" placeholder="e.g. TEAM PGA" required></div>
+      <div class="field"><label id="bkTeamLabel">Team Name (max 14 characters)</label><input id="bkTeam" placeholder="e.g. TEAM PGA" maxlength="14" autocomplete="off" required><div class="bk-count" id="bkTeamCount">0 / 14</div></div>
       <div class="field"><label>Captain IGN</label><input id="bkCapIgn" placeholder="Captain IGN" required></div>
       <div class="field"><label>Captain UID</label><input id="bkCapUid" placeholder="Captain UID" inputmode="numeric" required></div>
       <div class="grid2">
@@ -4681,6 +4691,15 @@ function roomHTML(m){
   return '<div class="room-grid">'+out+'</div>'+note+
     '<p style="color:#ff8296;font-weight:700;margin:10px 0 0;font-size:14.5px;text-align:center">⚠️ Do not give the Room ID/Password/QR to any unregistered player — kick + ban will follow.</p>';
 }
+function teamNameClass(t){var n=String(t||"").length;return n>11?" team tn-xlong":(n>8?" team tn-long":" team")}
+function teamNameOk(t){return String(t||"").trim().length<=14}
+document.addEventListener("input",function(e){
+  if(e.target&&e.target.id==="bkTeam"){
+    if(e.target.value.length>14)e.target.value=e.target.value.slice(0,14);
+    var c=$("#bkTeamCount");if(c){c.textContent=e.target.value.length+" / 14";
+      c.classList.toggle("full",e.target.value.length>=14);}
+  }
+});
 function slotsHTML(pickMode,m){
   m=m||settings;
   var html="",total=slotCount(m),open=bookingOpen(m);
@@ -4691,7 +4710,7 @@ function slotsHTML(pickMode,m){
       (pickMode?'data-pick="'+n+'" role="button" tabindex="0"':"")+'>'+
       '<img class="slot-eagle" src="eagle.jpg" alt="">'+
       '<b>SLOT '+n+'</b>'+
-      (b?'<div class="team">'+esc(b.team)+'</div><div class="st">'+(mine?"✅ Your team":"🔴 Booked")+'</div>'
+      (b?'<div class="'+teamNameClass(b.team).trim()+'">'+esc(b.team)+'</div><div class="st">'+(mine?"✅ Your team":"🔴 Booked")+'</div>'
         :(open?'<div class="team" style="color:var(--green)">OPEN</div><div class="st">'+perSlot(m)+(perSlot(m)===1?" player":" players")+'</div>'
           :'<div class="team" style="color:var(--muted)">CLOSED</div><div class="st">'+(matchTimeSet(m)?"Match started":"Match time not set yet")+'</div>'))+
       '</div>';
@@ -4910,7 +4929,7 @@ function openBooking(matchId){
     " ("+mi.slots+" slots × "+mi.per+(mi.per===1?" player":" players")+
     ") · Pick a slot and fill "+(mi.per===1?"your details.":"team details.");
   var tl=$("#bkTeamLabel");
-  if(tl)tl.textContent=mi.per===1?"Player / IGN Name":"Team Name";
+  if(tl)tl.textContent=mi.per===1?"Player / IGN Name (max 14 characters)":"Team Name (max 14 characters)";
   $("#bkTeam").placeholder=mi.per===1?"e.g. PGA HEADSHOT":"e.g. TEAM PGA";
   if(mi.per===1&&u&&!$("#bkTeam").value)$("#bkTeam").value=u.ign;
   [2,3,4].forEach(function(n){
@@ -4953,6 +4972,7 @@ $("#bookForm").addEventListener("submit",function(e){e.preventDefault();
   var players=allPlayers.slice(0,mi.per);
   var bookedTeam=$("#bkTeam").value.trim()||players[0].ign;
   if(!bookedTeam){err.textContent=mi.per===1?"⚠️ Enter your player / IGN name.":"⚠️ Enter your team name.";return}
+  if(!teamNameOk(bookedTeam)){err.textContent="⚠️ Team name is too long — maximum 14 characters allowed. Please shorten your team name.";return}
   var seen={};
   for(var i=0;i<players.length;i++){
     if(!players[i].ign){err.textContent="⚠️ "+(i===0?"Captain":"Player "+(i+1))+" IGN is required.";return}
@@ -5725,7 +5745,7 @@ function adminSlotsHTML(m){
     html+='<div class="slot '+(b?"taken":"")+'">'+
       '<img class="slot-eagle" src="eagle.jpg" alt="">'+
       '<b>SLOT '+n+'</b>'+
-      (b?'<div class="team">'+esc(b.team)+'</div><div class="st">👑 '+
+      (b?'<div class="'+teamNameClass(b.team).trim()+'">'+esc(b.team)+'</div><div class="st">👑 '+
           esc((b.players&&b.players[0]&&b.players[0].ign)||"Captain")+
           ' · '+(b.players||[]).length+'/'+perSlot(m)+' players</div>'
         :'<div class="team" style="color:'+(bookingOpen(m)?"var(--green)":"var(--muted)")+'">'+
@@ -13391,6 +13411,7 @@ cap("bookForm",function(){
   var players=all.slice(0,mi.per),team=$("#bkTeam").value.trim()||players[0].name;
   if(!team||players.some(function(p){return !p.name||!/^\d{4,20}$/.test(p.uid)})){
     err.textContent="⚠️ Fill team name and every player's IGN + valid UID.";return}
+  if(!teamNameOk(team)){err.textContent="⚠️ Team name is too long — maximum 14 characters allowed. Please shorten your team name.";return}
   if(new Set(players.map(function(p){return p.uid})).size!==players.length){
     err.textContent="⚠️ Every player needs a different UID.";return}
   api("/api/book","POST",{matchId:settings.id,slot:pickedSlot,team:team,players:players,rank:rank})
