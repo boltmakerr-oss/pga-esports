@@ -17420,7 +17420,7 @@ function videoHtml(url){
  var id=ytId(url);
  if(id)return '<div class="lb-video"><iframe src="https://www.youtube.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="PGA ESPORTS Live"></iframe></div>';
  if(/\.(mp4|webm)(\?|$)/i.test(url))return '<div class="lb-video"><video src="'+esc(url)+'" controls autoplay muted playsinline></video></div>';
- return '<div class="lb-novid"><a class="btn btn-gold btn-sm" href="'+esc(url)+'" target="_blank" rel="noopener">▶️ Live Video Kholo</a></div>'}
+ return '<div class="lb-novid"><a class="btn btn-gold btn-sm" href="'+esc(url)+'" target="_blank" rel="noopener">▶️ Open Live Video</a></div>'}
 function marksHtml(players){
  return '<span class="lb-marks" aria-label="players alive">'+(players||[]).map(function(p){
   return p.dead?'<span class="dead">/</span>':'<span class="alive">|</span>'}).join('')+'</span>'}
@@ -17432,11 +17432,8 @@ function renderClient(){
   var hero=page.querySelector('.page-hero');
   page.insertBefore(box,hero||$('liveMatchCount')||page.firstChild)}
  if(!state){ /* live band hai — jagah phir bhi dikhe, Abdullah ko mile */
-  var ph='<div class="lb-head"><span class="lb-live">🔴 LIVE MATCH</span>'
-   +'<span class="lb-title">Yahan dikhega</span></div>'
-   +'<div class="lb-novid">📺 Live video yahan chalega<br>'
-   +'<span style="font-size:12.5px;font-weight:700">Admin LIVE START karega to video upar, '
-   +'neeche slot · kill · eliminated board aayega</span></div>';
+  var ph='<div class="lb-head"><span class="lb-live">🔴 LIVE MATCH</span></div>'
+   +'<div class="lb-novid">📺 Official FREE MATCH live will play here.</div>';
   if(box.__html!==ph){box.__html=ph;box.className='lb-wrap';box.innerHTML=ph}
   return}
  var slots=(state.slots||[]).slice().sort(function(a,b){
@@ -17452,11 +17449,11 @@ function renderClient(){
  box.className='lb-wrap'+(state.rgbOn===false?' rgb-off':(evFlash?' rgb-event rgb-'+evFlash.kind:''));
  var bnLong=borderText.length>22;
  var html=(borderText?'<div class="lb-border-name'+(bnLong?' long':'')+(evFlash&&state.rgbOn!==false?' ev-'+evFlash.kind:'')+'"><span class="lb-bn-in">'+esc(borderText)+(bnLong?'&nbsp;&nbsp;•&nbsp;&nbsp;'+esc(borderText):'')+'</span></div>':'')
-  +'<div class="lb-head"><span class="lb-live">'+(state.on?'🔴 LIVE':'⏹ LIVE KHATAM')+'</span>'
+  +'<div class="lb-head"><span class="lb-live">'+(state.on?'🔴 LIVE':'⏹ LIVE ENDED')+'</span>'
   +'<span class="lb-title">'+esc(state.title||'LIVE MATCH')+'</span>'
   +'<span style="font-weight:800;color:var(--muted)">'+alive+' squad bache</span>'
   +'<button type="button" class="lb-voice" id="lbVoiceBtn" aria-label="Voice on off" title="Voice on/off">'+(voiceOn?'🔊':'🔇')+'</button></div>'
-  +(state.on?videoHtml(state.videoUrl):'<div class="lb-novid">📺 Live khatam — result board neeche hai</div>')
+  +(state.on?videoHtml(state.videoUrl):'<div class="lb-novid">📺 Live ended — result board is below</div>')
   +'<div class="lb-rows">'+slots.map(function(s){
    var fl=state.rgbOn!==false&&flashMap[s.slot]&&flashMap[s.slot].until>Date.now()?' flash-'+flashMap[s.slot].kind:'';
    return '<div class="lb-row'+(s.elim?' elim':'')+(s.booyah?' booyah':'')+fl+'">'
