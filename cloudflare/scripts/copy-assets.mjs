@@ -41,9 +41,14 @@ for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'ot
 }
 
 // Latest APK (binary push nahi hota, base64 tukdo se jod kar decode)
+// Tukdo ki ginti PGA-ESPORTS.apk.parts.txt me hai — purane bache hue
+// tukde jud kar APK kharab na karein (2026-12-17 ko yahi glitch hua tha).
 {
   let b64 = '';
-  for (let i = 0; ; i++) {
+  const countFile = join(cloudflareDir, 'scripts', 'PGA-ESPORTS.apk.parts.txt');
+  const maxParts = existsSync(countFile)
+    ? parseInt(readFileSync(countFile, 'utf8').trim(), 10) || 0 : 999;
+  for (let i = 0; i < maxParts; i++) {
     const p = join(cloudflareDir, 'scripts',
       'PGA-ESPORTS.apk.b64.part' + String(i).padStart(2, '0'));
     if (!existsSync(p)) break;
