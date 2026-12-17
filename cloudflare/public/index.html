@@ -2,7 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="preload" as="image" href="eagle-640.jpg" fetchpriority="high">
+<script id="pga-img-fallback">
+/* Eagle/arena image kabhi fail ho (purani tooti cache) to dusri copy apne aap
+   load karo, logo kabhi gayab na dikhe. */
+document.addEventListener('error',function(e){
+  var t=e.target;
+  if(!t||t.tagName!=='IMG')return;
+  var src=t.getAttribute('src')||'';
+  var tries=+(t.dataset.pgaImgTry||0);
+  if(src.indexOf('eagle')>-1&&tries<2){
+    t.dataset.pgaImgTry=tries+1;
+    t.src=(tries===0?'eagle.jpg':'eagle-640.jpg')+'?r='+Date.now();
+  }else if(src.indexOf('arena')>-1&&tries<2){
+    t.dataset.pgaImgTry=tries+1;
+    t.src=(tries===0?'arena.webp':'arena-1024.webp')+'?r='+Date.now();
+  }
+},true);
+</script>
+
+<link rel="preload" as="image" href="eagle-640.jpg?v=2" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script id="pga-smart-poll">
 /* SMART POLL (Cloudflare free limit bachao): WebSocket push connected hai to
@@ -340,16 +358,16 @@ header.top .sub{color:var(--cyan);font-family:Orbitron;font-size:10px;letter-spa
   padding:12px 20px;border-radius:99px;box-shadow:0 0 22px rgba(45,255,143,.4);max-width:92vw;text-align:center}
 
 /* ===== FINAL UPGRADE: eagle bg, gameplay animation, profile, icons ===== */
-body::before{content:"";position:fixed;inset:0;z-index:0;background:url(eagle-640.jpg) center/cover no-repeat;opacity:.17;pointer-events:none}
+body::before{content:"";position:fixed;inset:0;z-index:0;background:url(eagle-640.jpg?v=2) center/cover no-repeat;opacity:.17;pointer-events:none}
 #authView,#appView{position:relative;z-index:1}
-#splash{background:linear-gradient(180deg,rgba(4,6,15,.55),rgba(4,6,15,.88)),url(eagle-640.jpg) center/cover no-repeat}
+#splash{background:linear-gradient(180deg,rgba(4,6,15,.55),rgba(4,6,15,.88)),url(eagle-640.jpg?v=2) center/cover no-repeat}
 #authView{overflow:hidden}
 .auth-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .auth-bg .zone{position:absolute;left:50%;top:46%;width:120vmax;height:120vmax;border:3px solid rgba(0,229,255,.5);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 60px rgba(0,229,255,.35),inset 0 0 80px rgba(0,229,255,.12);animation:zoneShrink 9s ease-in-out infinite alternate}
 @keyframes zoneShrink{from{width:125vmax;height:125vmax;opacity:.55}to{width:62vmax;height:62vmax;opacity:1}}
 .auth-bg .gridfloor{position:absolute;left:-20%;right:-20%;bottom:-6%;height:42%;background:repeating-linear-gradient(90deg,rgba(0,229,255,.22) 0 2px,transparent 2px 64px),repeating-linear-gradient(0deg,rgba(255,197,49,.2) 0 2px,transparent 2px 44px);transform:perspective(420px) rotateX(62deg);animation:floorMove 1.6s linear infinite}
 @keyframes floorMove{from{background-position:0 0,0 0}to{background-position:0 0,0 44px}}
-.auth-bg .clip{position:absolute;inset:-6%;background:url(arena-1024.webp) center/cover no-repeat;animation:clipPan 14s ease-in-out infinite alternate;filter:saturate(1.25) contrast(1.08)}
+.auth-bg .clip{position:absolute;inset:-6%;background:url(arena-1024.webp?v=2) center/cover no-repeat;animation:clipPan 14s ease-in-out infinite alternate;filter:saturate(1.25) contrast(1.08)}
 @keyframes clipPan{0%{transform:scale(1.02) translate(0,0)}35%{transform:scale(1.16) translate(-2.5%,-1.5%)}70%{transform:scale(1.1) translate(2%,1%)}100%{transform:scale(1.22) translate(3.5%,-2%)}}
 .auth-bg .clipshade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,6,16,.62),rgba(3,6,16,.28) 45%,rgba(3,6,16,.88))}
 .auth-bg .hud{position:absolute;width:54px;height:54px;border:3px solid rgba(0,229,255,.75);filter:drop-shadow(0 0 8px rgba(0,229,255,.7))}
@@ -519,7 +537,7 @@ body.perf-lite .card{box-shadow:0 6px 16px rgba(0,0,0,.4)}
 #authView{min-height:100dvh}
 .auth-bg{position:fixed;inset:0;height:100dvh;z-index:0}
 .auth-bg .clip{inset:-4%;background-position:center center;background-size:cover}
-.auth-bg .eagle{position:absolute;inset:0;background:url(eagle-640.jpg) center 14%/min(94vw,540px) no-repeat;
+.auth-bg .eagle{position:absolute;inset:0;background:url(eagle-640.jpg?v=2) center 14%/min(94vw,540px) no-repeat;
   opacity:.24;mix-blend-mode:screen;animation:eagleFloat 7s ease-in-out infinite alternate;will-change:transform}
 @keyframes eagleFloat{from{transform:translateY(-8px) scale(1)}to{transform:translateY(10px) scale(1.045)}}
 .auth-bg .vignette{position:absolute;inset:0;background:radial-gradient(90% 70% at 50% 42%,transparent 40%,rgba(2,4,10,.72) 100%)}
@@ -580,7 +598,7 @@ body::before{opacity:.26;filter:saturate(1.15)}
 #authView,#appView{width:var(--frame-w);margin:0 auto;position:relative;z-index:1;
   border-left:1.5px solid rgba(255,197,49,.4);border-right:1.5px solid rgba(0,229,255,.4);
   box-shadow:0 0 70px rgba(0,0,0,.85)}
-#appView{min-height:100dvh;background:linear-gradient(180deg,rgba(5,9,20,.90),rgba(5,9,20,.94)),url(eagle-640.jpg) center 18%/cover no-repeat;background-attachment:fixed}
+#appView{min-height:100dvh;background:linear-gradient(180deg,rgba(5,9,20,.90),rgba(5,9,20,.94)),url(eagle-640.jpg?v=2) center 18%/cover no-repeat;background-attachment:fixed}
 #authView{min-height:100dvh;min-height:100svh;overflow:hidden}
 .auth-bg{left:50%;right:auto;width:var(--frame-w);transform:translateX(-50%)}
 .auth-card{width:min(440px,100%);background:linear-gradient(180deg,rgba(17,31,66,.88),rgba(9,15,34,.93))}
@@ -593,7 +611,7 @@ header.top .logo{width:62px;height:62px;border:1.5px solid rgba(255,197,49,.65);
 .tab-eagle{width:30px;height:30px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(255,197,49,.8);box-shadow:var(--glow-gold)}
 .page-title{display:flex;align-items:center;gap:10px}
 .page-title::before{content:"";width:34px;height:34px;flex:none;border-radius:10px;
-  background:url(eagle-640.jpg) center/cover no-repeat;border:1.5px solid rgba(255,197,49,.7);box-shadow:var(--glow-gold)}
+  background:url(eagle-640.jpg?v=2) center/cover no-repeat;border:1.5px solid rgba(255,197,49,.7);box-shadow:var(--glow-gold)}
 /* ---- login ke peeche animation: typing / perf-lite me bhi chalti rahe ---- */
 .auth-bg .clip{animation:clipPan 11s ease-in-out infinite alternate}
 .auth-bg .eagle{opacity:.36}
@@ -630,7 +648,7 @@ body.perf-lite .auth-bg .tracer{animation:tracerFly 3.4s linear infinite!importa
 /* ---- admin: pura takeover, login/app peeche bilkul nahi ---- */
 #adminModal{background:#03050d;align-items:stretch;z-index:320}
 #adminModal .sheet{width:var(--frame-w);max-height:none;height:100dvh;border-radius:0;border-bottom:1.5px solid var(--line);
-  background:linear-gradient(180deg,rgba(13,23,48,.94),rgba(5,9,20,.97)),url(eagle-640.jpg) center top/cover no-repeat;
+  background:linear-gradient(180deg,rgba(13,23,48,.94),rgba(5,9,20,.97)),url(eagle-640.jpg?v=2) center top/cover no-repeat;
   padding-top:calc(18px + env(safe-area-inset-top,0px));animation:adminIn .4s cubic-bezier(.2,1.15,.3,1) both}
 @keyframes adminIn{from{opacity:0;transform:perspective(900px) rotateX(5deg) translateY(34px)}to{opacity:1;transform:none}}
 body:has(#adminModal:not(.hidden)) #authView,body:has(#adminModal:not(.hidden)) #appView,
@@ -645,14 +663,14 @@ body:has(#adminModal:not(.hidden)) #chatPanel{visibility:hidden}
 .sheet-head img{width:56px;height:56px;border-radius:14px;object-fit:cover;border:2px solid rgba(255,197,49,.85);box-shadow:var(--glow-gold)}
 /* ---- slot booking 3D rendering ---- */
 .modal .sheet{width:var(--frame-w)}
-#bookModal .sheet{background:linear-gradient(180deg,rgba(17,31,66,.96),rgba(8,15,36,.98)),url(eagle-640.jpg) center top/cover no-repeat;
+#bookModal .sheet{background:linear-gradient(180deg,rgba(17,31,66,.96),rgba(8,15,36,.98)),url(eagle-640.jpg?v=2) center top/cover no-repeat;
   animation:bookIn .45s cubic-bezier(.2,1.2,.3,1) both;transform-origin:50% 100%}
 @keyframes bookIn{from{opacity:0;transform:perspective(900px) rotateX(14deg) translateY(70px)}to{opacity:1;transform:none}}
 .book-eagle{animation:eagleCoin 3.6s ease-in-out infinite;transform-style:preserve-3d}
 @keyframes eagleCoin{0%,100%{transform:perspective(600px) rotateY(-16deg) translateY(0)}50%{transform:perspective(600px) rotateY(16deg) translateY(-5px)}}
 .slots{perspective:950px}
 .slot{position:relative;overflow:hidden;transform-style:preserve-3d;
-  background:linear-gradient(160deg,rgba(22,38,90,.92),rgba(10,19,48,.94)),url(eagle-640.jpg) right top/72px no-repeat;
+  background:linear-gradient(160deg,rgba(22,38,90,.92),rgba(10,19,48,.94)),url(eagle-640.jpg?v=2) right top/72px no-repeat;
   box-shadow:0 10px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14);
   animation:slotIn3d .55s cubic-bezier(.2,1.25,.3,1) both;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
 @keyframes slotIn3d{from{opacity:0;transform:rotateY(-72deg) rotateX(10deg) translateY(18px) scale(.9)}to{opacity:1;transform:none}}
@@ -661,7 +679,7 @@ body:has(#adminModal:not(.hidden)) #chatPanel{visibility:hidden}
 .slot.pick:hover,.slot.pick:focus-visible{transform:perspective(700px) rotateY(-8deg) rotateX(4deg) translateY(-4px) scale(1.03);border-color:rgba(255,197,49,.75)}
 .slot.pick:active{transform:perspective(700px) rotateY(6deg) scale(.97)}
 .slot.sel{transform:perspective(700px) rotateY(-6deg) translateY(-4px) scale(1.05);
-  background:linear-gradient(160deg,rgba(90,62,4,.95),rgba(40,28,2,.96)),url(eagle-640.jpg) right top/72px no-repeat}
+  background:linear-gradient(160deg,rgba(90,62,4,.95),rgba(40,28,2,.96)),url(eagle-640.jpg?v=2) right top/72px no-repeat}
 .slot.mine{animation:slotIn3d .55s cubic-bezier(.2,1.25,.3,1) both,minePulse 2s ease-in-out .6s infinite}
 @keyframes minePulse{0%,100%{box-shadow:0 0 14px rgba(45,255,143,.35)}50%{box-shadow:0 0 30px rgba(45,255,143,.65)}}
 body.perf-lite .slot{animation:slotIn3d .4s ease both!important}
@@ -676,14 +694,14 @@ body.perf-lite .slot{animation:slotIn3d .4s ease both!important}
 #bookSuccess b{display:block;font-family:Orbitron;font-size:23px;letter-spacing:2px;margin-top:14px;color:var(--gold)}
 #bookSuccess span{color:#d7e4ff;font-weight:800}
 /* ---- eagle watermark har card / room box / mode me ---- */
-.roombox{background:linear-gradient(180deg,rgba(7,13,32,.93),rgba(7,13,32,.96)),url(eagle-640.jpg) center/cover no-repeat}
+.roombox{background:linear-gradient(180deg,rgba(7,13,32,.93),rgba(7,13,32,.96)),url(eagle-640.jpg?v=2) center/cover no-repeat}
 .room-eagle{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,197,49,.8);box-shadow:var(--glow-gold);margin-bottom:6px}
 .mode .eagle-ov{position:absolute;top:84px;right:10px;width:40px;height:40px;object-fit:cover;border-radius:11px;
   border:1.5px solid rgba(255,197,49,.75);box-shadow:var(--glow-gold);z-index:2}
 .empty-eagle{width:74px;height:74px;border-radius:18px;object-fit:cover;border:2px solid rgba(255,197,49,.75);box-shadow:var(--glow-gold)}
 .toast{display:flex;align-items:center;gap:9px;border-radius:18px;width:max-content}
 .toast::before{content:"";width:26px;height:26px;flex:none;border-radius:50%;
-  background:url(eagle-640.jpg) center/cover no-repeat;border:1.5px solid rgba(255,197,49,.85)}
+  background:url(eagle-640.jpg?v=2) center/cover no-repeat;border:1.5px solid rgba(255,197,49,.85)}
 .auth-bg .killfeed{top:64px;right:14px;max-width:calc(100% - 28px);z-index:3}
 .auth-bg .arena-tag{max-width:calc(100% - 28px)}
 /* ---- admin booking notification ---- */
@@ -1318,7 +1336,7 @@ body.perf-lite .match-box .mb-img img.bg,body.perf-lite .splash-eagle-wrap::befo
 .admin-section-box>.admin-nav-btn{flex-direction:column;align-items:flex-start;justify-content:flex-start;
   gap:7px;min-height:152px;padding:14px 14px 13px;text-align:left;color:#fff;
   background:linear-gradient(165deg,var(--accSoft),rgba(7,13,32,.93) 64%),
-    url(arena-1024.webp) center/cover no-repeat}
+    url(arena-1024.webp?v=2) center/cover no-repeat}
 .admin-section-box[data-section="matches"]>.admin-nav-btn{min-height:158px}
 .admin-section-box>.admin-nav-btn svg{width:48px;height:48px;padding:11px;border-radius:15px;
   color:var(--acc);background:rgba(3,6,16,.62);border:1.5px solid var(--acc);
@@ -1340,7 +1358,7 @@ body.perf-lite .match-box .mb-img img.bg,body.perf-lite .splash-eagle-wrap::befo
 .admin-section-box.open .admin-section-chev{transform:rotate(180deg)}
 .admin-section-box>.admin-nav-btn.on{color:#fff;transform:none;
   background:linear-gradient(120deg,var(--accSoft),rgba(7,13,32,.94) 58%),
-    url(arena-1024.webp) center/cover no-repeat}
+    url(arena-1024.webp?v=2) center/cover no-repeat}
 .admin-section-box.open>.admin-nav-btn{flex-direction:row;align-items:center;flex-wrap:wrap;
   min-height:82px;padding:13px 52px 13px 15px;gap:6px 13px}
 .admin-section-box.open>.admin-nav-btn svg{width:52px;height:52px}
@@ -1420,7 +1438,7 @@ details.notif:has(.newdot)>summary{padding-right:68px}
   radial-gradient(520px 380px at -12% 26%,rgba(255,20,50,.16),transparent 60%),
   radial-gradient(600px 420px at 110% 78%,rgba(120,0,30,.28),transparent 62%),
   linear-gradient(180deg,rgba(8,4,10,.94),rgba(3,2,6,.97)),
-  url(eagle-640.jpg) center 12%/cover no-repeat;
+  url(eagle-640.jpg?v=2) center 12%/cover no-repeat;
   padding-bottom:calc(156px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 #appView .card{background:linear-gradient(165deg,rgba(34,8,18,.92),rgba(10,6,14,.96));
   border-color:rgba(255,45,80,.34)}
@@ -1479,7 +1497,7 @@ header.top .sub::after{background:linear-gradient(90deg,#ff2445,transparent)}
   gap:12px;align-items:stretch;border-radius:22px;padding:16px 14px 15px;margin:4px 0 16px;
   border:1.5px solid rgba(255,45,80,.65);overflow:hidden;
   background:linear-gradient(90deg,rgba(16,3,10,.97) 0%,rgba(26,4,14,.92) 48%,rgba(26,4,14,.38) 78%,rgba(16,3,10,.55)),
-    url(eagle-640.jpg) right center/cover no-repeat;
+    url(eagle-640.jpg?v=2) right center/cover no-repeat;
   box-shadow:0 0 26px rgba(255,20,50,.38),0 18px 38px rgba(0,0,0,.6)}
 .hp-main{display:flex;gap:13px;align-items:flex-start;min-width:0}
 .hp-ava-wrap{position:relative;flex:none;margin-bottom:9px}
@@ -1768,7 +1786,7 @@ html:has(body.day){background:#eef2f9}
 body.day::before{opacity:.06}
 body.day #appView{background:radial-gradient(560px 340px at 88% -4%,rgba(255,45,80,.18),transparent 62%),
   linear-gradient(180deg,rgba(255,255,255,.94),rgba(232,238,248,.96)),
-  url(eagle-640.jpg) center 12%/cover no-repeat}
+  url(eagle-640.jpg?v=2) center 12%/cover no-repeat}
 body.day #appView .card,body.day .card,body.day .admin-box,body.day .match-box,
 body.day .rank-row,body.day .auth-card,body.day .modal .sheet,body.day #chatPanel,
 body.day .support-thread,body.day .complaint-row,body.day .player-row,
@@ -1778,7 +1796,7 @@ body.day .admin-match-box,body.day .admin-section-box,body.day .broadcast-box{
 body.day .admin-section-box>.admin-nav-btn,body.day .admin-box-head,
 body.day .admin-subbox-head{color:var(--text);
   background:linear-gradient(165deg,rgba(255,45,80,.14),rgba(255,255,255,.94) 68%),
-    url(arena-1024.webp) center/cover no-repeat}
+    url(arena-1024.webp?v=2) center/cover no-repeat}
 body.day .admin-tile-name{color:#141b2e;text-shadow:0 1px 8px #fff}
 body.day .admin-tile-sub{color:#33415e;text-shadow:0 1px 6px #fff}
 body.day .field label,body.day .field input,body.day .field select,
@@ -1823,7 +1841,7 @@ body.day .rules li{color:#26324e}
 body.day .kv{border-bottom-color:rgba(82,97,127,.22)}
 body.day #adminModal{background:#e8eef8}
 body.day #adminModal .sheet{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(232,238,248,.98)),
-  url(eagle-640.jpg) center top/cover no-repeat}
+  url(eagle-640.jpg?v=2) center top/cover no-repeat}
 body.day .notif-body{background:rgba(255,255,255,.75)}
 body.day details.notif .notif-sub{color:#26324e}
 body.day .ai-answer{background:rgba(0,150,220,.09)}
@@ -2236,7 +2254,7 @@ body.day{--bg:#d9e3f2;--bg2:#e8eff9;--card:#f4f8ff;--card2:#e6eef9;
 html:has(body.day){background:#d9e3f2}
 body.day #appView{background:radial-gradient(560px 340px at 88% -4%,rgba(255,45,80,.14),transparent 62%),
   linear-gradient(180deg,rgba(238,244,252,.96),rgba(205,219,238,.97)),
-  url(eagle-640.jpg) center 12%/cover no-repeat}
+  url(eagle-640.jpg?v=2) center 12%/cover no-repeat}
 body.day #appView .card,body.day .card,body.day .admin-box,body.day .match-box,
 body.day .rank-row,body.day .auth-card,body.day .modal .sheet,body.day #chatPanel,
 body.day .support-thread,body.day .complaint-row,body.day .player-row,
@@ -2245,14 +2263,14 @@ body.day .admin-match-box,body.day .admin-section-box,body.day .broadcast-box{
   border-color:rgba(25,45,95,.22);box-shadow:0 12px 28px rgba(20,35,70,.22)}
 body.day #adminModal{background:#c3d2e8}
 body.day #adminModal .sheet{background:linear-gradient(180deg,rgba(244,248,255,.98),rgba(214,227,244,.98)),
-  url(eagle-640.jpg) center top/cover no-repeat}
+  url(eagle-640.jpg?v=2) center top/cover no-repeat}
 body.day .admin-head h2{background:linear-gradient(180deg,#7a4d00,#b97a00 55%,#7a3d00);
   -webkit-background-clip:text;background-clip:text;color:transparent}
 body.day .admin-head .sub{color:#005f73;font-weight:900}
 body.day .admin-section-box>.admin-nav-btn,body.day .admin-box-head,
 body.day .admin-subbox-head{
   background:linear-gradient(165deg,rgba(255,45,80,.10),rgba(238,244,252,.82) 68%),
-    url(arena-1024.webp) center/cover no-repeat}
+    url(arena-1024.webp?v=2) center/cover no-repeat}
 body.day .field input,body.day .field select,body.day .field textarea,
 body.day .chat-input input,body.day .ban-controls select{
   background:#fbfdff;border-color:rgba(61,79,115,.55)}
@@ -2376,7 +2394,7 @@ body.day .chat-input input,body.day .ban-controls select{
 <div id="splash">
   <div class="splash-eagle-wrap">
     <div class="ring r2"></div><div class="ring"></div>
-    <img id="splashLogo" class="logo-tap" draggable="false" role="button" tabindex="0" aria-label="PGA logo" src="eagle-640.jpg" alt="PGA Esports eagle logo">
+    <img id="splashLogo" class="logo-tap" draggable="false" role="button" tabindex="0" aria-label="PGA logo" src="eagle-640.jpg?v=2" alt="PGA Esports eagle logo">
   </div>
   <div id="splashTitle" class="brand-tap">PGA ESPORTS</div>
   <div id="splashSub">FREE FIRE TOURNAMENTS</div>
@@ -2392,7 +2410,7 @@ body.day .chat-input input,body.day .ban-controls select{
 <div class="cross"><i></i></div><div class="scan"></div><div class="gridfloor"></div><div class="tracer" style="top:18%"></div><div class="tracer" style="top:34%;animation-delay:1.1s"></div><div class="tracer" style="top:64%;animation-delay:1.9s"></div><div class="hill" style="left:-8%"></div><div class="hill" style="right:-14%;transform:scaleX(-1)"></div></div>
   <div class="auth-card">
     <div class="brand-tap" id="authBrand" role="button" tabindex="0" aria-label="PGA Esports">
-    <img class="logo logo-tap" id="authLogo" draggable="false" src="eagle-640.jpg" alt="PGA Esports eagle logo">
+    <img class="logo logo-tap" id="authLogo" draggable="false" src="eagle-640.jpg?v=2" alt="PGA Esports eagle logo">
     <h1>PGA ESPORTS</h1>
     </div>
     <div class="tag">WELCOME, WARRIOR</div>
@@ -2447,7 +2465,7 @@ body.day .chat-input input,body.day .ban-controls select{
     <!-- NEW PASSWORD POPUP (Gmail OTP verify ke baad) -->
     <div class="modal hidden" id="newPassModal" style="z-index:280">
       <div class="sheet">
-        <div class="sheet-head" style="justify-content:center"><img src="eagle-640.jpg" alt="PGA eagle logo"><h2>🔑 ENTER YOUR NEW PASSWORD</h2></div>
+        <div class="sheet-head" style="justify-content:center"><img src="eagle-640.jpg?v=2" alt="PGA eagle logo"><h2>🔑 ENTER YOUR NEW PASSWORD</h2></div>
         <p style="color:var(--muted);font-weight:700;margin:0 0 12px">✅ Gmail code verified. Now set your new password — after this, only the <b style="color:var(--gold)">new password</b> will open your account, the old one will stop working.</p>
         <div class="field"><label>New Password</label><div class="pw-wrap"><input id="fgNewPass" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter new password"><button class="pw-eye" type="button" data-eye="fgNewPass" aria-label="Show password">👁️</button></div></div>
         <div class="field"><label>Confirm New Password</label><div class="pw-wrap"><input id="fgNewPass2" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter new password again"><button class="pw-eye" type="button" data-eye="fgNewPass2" aria-label="Show password">👁️</button></div></div>
@@ -2492,14 +2510,14 @@ body.day .chat-input input,body.day .ban-controls select{
 <div id="appView" class="hidden">
   <header class="top">
     <div class="brand-tap" id="headerBrand" role="button" tabindex="0" aria-label="PGA Esports" style="display:flex;align-items:center;gap:12px">
-    <img class="logo logo-tap" id="headerLogo" draggable="false" src="eagle-640.jpg" alt="PGA Esports eagle logo">
+    <img class="logo logo-tap" id="headerLogo" draggable="false" src="eagle-640.jpg?v=2" alt="PGA Esports eagle logo">
     <div><h1>PGA <span>ESPORTS</span></h1><div class="sub">FREE FIRE ARENA</div></div>
     </div>
     <div class="top-actions">
       <button class="head-iconbtn" id="bellBtn" type="button" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.6 3.2H4.4z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg><span id="bellBadge" class="hidden">0</span></button>
       <button class="head-iconbtn" id="themeBtn" type="button" aria-label="Day / Night background" title="Day / Night">☀️</button>
       <button class="head-iconbtn" id="settingsBtn" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button>
-      <button class="iconbtn sound-logo-btn" id="musicBtn" type="button" aria-label="Sound on/off" title="Sound on/off"><img src="eagle-640.jpg" alt="PGA eagle — sound on/off"><span id="musicState">🔊</span></button>
+      <button class="iconbtn sound-logo-btn" id="musicBtn" type="button" aria-label="Sound on/off" title="Sound on/off"><img src="eagle-640.jpg?v=2" alt="PGA eagle — sound on/off"><span id="musicState">🔊</span></button>
     </div>
   </header>
 
@@ -2566,7 +2584,7 @@ body.day .chat-input input,body.day .ban-controls select{
   <!-- UPCOMING -->
   <section class="tabpage" id="page-upcoming">
     <h2 class="page-title">🗓️ UPCOMING <span>MATCHES</span></h2>
-    <div class="page-hero tilt"><img src="arena-1024.webp" alt="Bermuda map"><div class="shade"></div><img class="eagle-ov" src="eagle-640.jpg" alt=""><div class="cap"><b>BERMUDA BATTLE</b><div>Next match, new victory — book your slot first</div></div></div>
+    <div class="page-hero tilt"><img src="arena-1024.webp?v=2" alt="Bermuda map"><div class="shade"></div><img class="eagle-ov" src="eagle-640.jpg?v=2" alt=""><div class="cap"><b>BERMUDA BATTLE</b><div>Next match, new victory — book your slot first</div></div></div>
     <p class="list-count" id="upcomingMatchCount"></p>
     <div class="match-grid" id="matchListUpcoming"></div>
     <div class="pga-ad-slot" data-ad-slot="upcoming" style="display:none;margin:14px 0"></div>
@@ -2579,7 +2597,7 @@ body.day .chat-input input,body.day .ban-controls select{
   <!-- LIVE -->
   <section class="tabpage" id="page-live">
     <h2 class="page-title">🔴 LIVE <span>ARENA</span></h2>
-    <div class="page-hero tilt"><img src="arena-1024.webp" alt="Bermuda live arena"><div class="shade"></div><img class="eagle-ov" src="eagle-640.jpg" alt=""><div class="cap"><b>LIVE ARENA</b><div>One arena, one Booyah — who survives till the end?</div></div></div>
+    <div class="page-hero tilt"><img src="arena-1024.webp?v=2" alt="Bermuda live arena"><div class="shade"></div><img class="eagle-ov" src="eagle-640.jpg?v=2" alt=""><div class="cap"><b>LIVE ARENA</b><div>One arena, one Booyah — who survives till the end?</div></div></div>
     <p class="list-count" id="liveMatchCount"></p>
     <div class="match-grid" id="matchListLive"></div>
     <div class="pga-ad-slot" data-ad-slot="live" style="display:none;margin:14px 0"></div>
@@ -2607,7 +2625,7 @@ body.day .chat-input input,body.day .ban-controls select{
   <!-- BOOKINGS -->
   <section class="tabpage" id="page-bookings">
     <h2 class="page-title">🎟️ MY <span>BOOKINGS</span></h2>
-    <div class="page-hero tilt"><img src="eagle-640.jpg" alt="PGA eagle"><div class="shade"></div><div class="cap"><b>YOUR SLOT, YOUR WAR</b><div>Your booked team and Room ID will appear here</div></div></div>
+    <div class="page-hero tilt"><img src="eagle-640.jpg?v=2" alt="PGA eagle"><div class="shade"></div><div class="cap"><b>YOUR SLOT, YOUR WAR</b><div>Your booked team and Room ID will appear here</div></div></div>
     <div id="bookingBox"></div>
   </section>
 
@@ -2617,7 +2635,7 @@ body.day .chat-input input,body.day .ban-controls select{
       <h2 class="page-title">PGA <span>SOCIAL</span></h2>
       <button class="btn btn-cyan btn-sm" id="dmOpenBtn" type="button" style="min-height:48px">💬 DM<span id="dmBadge" class="hidden">0</span></button>
     </div>
-    <div class="page-hero tilt"><img src="arena-1024.webp" alt="PGA reels arena"><div class="shade"></div><img class="eagle-ov" src="eagle-640.jpg" alt=""><div class="cap"><b>PGA REELS</b><div>Post clips, add stories, become a warrior</div></div></div>
+    <div class="page-hero tilt"><img src="arena-1024.webp?v=2" alt="PGA reels arena"><div class="shade"></div><img class="eagle-ov" src="eagle-640.jpg?v=2" alt=""><div class="cap"><b>PGA REELS</b><div>Post clips, add stories, become a warrior</div></div></div>
 
     <div class="card" style="padding:14px 16px">
       <h3 style="letter-spacing:1px">⭕ PGA STORY</h3>
@@ -2674,9 +2692,9 @@ body.day .chat-input input,body.day .ban-controls select{
   <section class="tabpage" id="page-account">
     <h2 class="page-title">MY <span>PROFILE</span></h2>
     <div class="card glow">
-      <img class="banner-img" id="accBanner" src="eagle-640.jpg" alt="PGA Esports eagle">
+      <img class="banner-img" id="accBanner" src="eagle-640.jpg?v=2" alt="PGA Esports eagle">
       <div class="profile-head">
-        <span class="ava-badge-wrap"><img class="avatar" id="accAvatar" src="eagle-640.jpg" alt="Profile PFP"><img class="pga-badge-corner hidden" id="accBadgeCorner" src="eagle-640.jpg" alt="PGA Badge" title="PGA Badge"></span>
+        <span class="ava-badge-wrap"><img class="avatar" id="accAvatar" src="eagle-640.jpg?v=2" alt="Profile PFP"><img class="pga-badge-corner hidden" id="accBadgeCorner" src="eagle-640.jpg?v=2" alt="PGA Badge" title="PGA Badge"></span>
         <div style="min-width:0">
           <h3 id="accName" style="font-size:20px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;max-width:100%">—</h3>
           <div id="accIgn" style="color:var(--gold);font-weight:800">—</div>
@@ -2806,17 +2824,17 @@ body.day .chat-input input,body.day .ban-controls select{
   <div class="inner">
     <button class="tab on" data-tab="all" type="button"><span class="tic"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9.5h11V10"/><path d="M10 19.5v-5h4v5"/></svg></span>Home</button>
     <button class="tab" data-tab="upcoming" type="button"><span class="tic"><svg viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2.8-2.2 5-5 5-1.4 0-2.4-.6-3.2-1.5H10.2C9.4 17.4 8.4 18 7 18c-2.8 0-5-2.2-5-5a5 5 0 0 1 5-5z"/><path d="M7.5 11v4M5.5 13h4"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18.2" cy="14" r=".6"/></svg></span>Matches</button>
-    <button class="tab tab-center" data-tab="live" type="button" aria-label="Live Arena" title="Live Arena"><span class="tic"><img src="eagle-640.jpg" alt=""></span>Live</button>
+    <button class="tab tab-center" data-tab="live" type="button" aria-label="Live Arena" title="Live Arena"><span class="tic"><img src="eagle-640.jpg?v=2" alt=""></span>Live</button>
     <button class="tab" data-tab="rankings" type="button"><span class="tic"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5a3 3 0 0 0 3.2 4M16 5h3a3 3 0 0 1-3.2 4M12 13v4M8.5 20h7M12 17l-1.8 3h3.6z"/></svg></span>Rankings</button>
     <button class="tab" data-tab="account" type="button"><span class="tic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.6-3.6 4.4-5.4 7.5-5.4s5.9 1.8 7.5 5.4"/></svg></span>Profile</button>
   </div>
 </nav>
 
 <!-- AI SUPPORT -->
-<button id="chatFab" type="button" aria-label="PGA AI Support — tap the eagle to chat"><img src="eagle-640.jpg" alt="PGA eagle — AI Support"><span class="ai-badge">AI</span></button>
+<button id="chatFab" type="button" aria-label="PGA AI Support — tap the eagle to chat"><img src="eagle-640.jpg?v=2" alt="PGA eagle — AI Support"><span class="ai-badge">AI</span></button>
 <div id="chatPanel" class="hidden">
   <div class="chead">
-    <img src="eagle-640.jpg" alt="">
+    <img src="eagle-640.jpg?v=2" alt="">
     <div style="flex:1"><b style="font-family:Orbitron;letter-spacing:1px">PGA AI SUPPORT</b>
       <div id="chatStatus" style="color:var(--green);font-weight:700;font-size:13.5px">● Online — instant replies</div></div>
     <button class="iconbtn" id="chatClose" type="button" aria-label="Close chat">✕</button>
@@ -2843,7 +2861,7 @@ body.day .chat-input input,body.day .ban-controls select{
 <div class="modal hidden" id="bookModal">
   <div class="sheet">
     <button class="iconbtn x" id="bookClose" type="button" aria-label="Close">✕</button>
-    <div class="sheet-head"><img class="book-eagle" src="eagle-640.jpg" alt="PGA eagle logo"><h2>🎟️ BOOK YOUR SLOT</h2></div>
+    <div class="sheet-head"><img class="book-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle logo"><h2>🎟️ BOOK YOUR SLOT</h2></div>
     <p id="bookSub" style="color:var(--muted);font-weight:700;margin:2px 0 14px">FREE MATCH — Bermuda · Squad (4 players) · Pick a slot and fill team details.</p>
     <div class="slots" id="pickSlots" style="margin-bottom:16px"></div>
     <form id="bookForm" novalidate>
@@ -2874,8 +2892,8 @@ body.day .chat-input input,body.day .ban-controls select{
 <div class="modal hidden" id="adminModal">
   <div class="sheet">
     <button class="iconbtn x" id="adminClose" type="button" aria-label="Close">✕</button>
-    <div class="admin-head"><div class="circle3d"><img src="eagle-640.jpg" alt="PGA eagle logo"></div><div><h2>👑 ADMIN PANEL</h2><div class="sub" id="adminHeadSub">PGA ESPORTS · OWNER ONLY</div></div></div>
-    <div id="adminPinBox" class="admin-box goldbox" style="text-align:center;padding-top:24px"><div class="circle3d big"><img src="eagle-640.jpg" alt="PGA eagle logo"></div>
+    <div class="admin-head"><div class="circle3d"><img src="eagle-640.jpg?v=2" alt="PGA eagle logo"></div><div><h2>👑 ADMIN PANEL</h2><div class="sub" id="adminHeadSub">PGA ESPORTS · OWNER ONLY</div></div></div>
+    <div id="adminPinBox" class="admin-box goldbox" style="text-align:center;padding-top:24px"><div class="circle3d big"><img src="eagle-640.jpg?v=2" alt="PGA eagle logo"></div>
       <p style="color:var(--muted);font-weight:700" id="adminPinHint">Enter Admin UID + Password. Ek baar is device par login ho gaya to update/refresh ke baad bhi login rahega — logout tak dobara nahi mangega.</p>
       <div class="field"><label>Admin UID</label><input id="adminUid" autocomplete="username" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Enter Admin UID"></div>
       <div class="field"><label>Admin Password</label><div class="pw-wrap"><input id="adminPin" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter Admin Password"><button class="pw-eye" type="button" data-eye="adminPin" aria-label="Show password">👁️</button></div></div>
@@ -2883,7 +2901,7 @@ body.day .chat-input input,body.day .ban-controls select{
       <button class="btn btn-gold" id="adminPinBtn" type="button">🔓 Open Admin Panel</button>
     </div>
     <div id="adminBody" class="hidden">
-      <div class="admin-toprow"><span class="admin-who"><img src="eagle-640.jpg" alt=""><span id="adminWho">👑 OWNER</span></span>
+      <div class="admin-toprow"><span class="admin-who"><img src="eagle-640.jpg?v=2" alt=""><span id="adminWho">👑 OWNER</span></span>
       <button class="btn btn-ghost btn-sm" id="adminLogoutTop" type="button" style="margin-left:auto">🚪 Admin Logout</button>
 </div>
       <div id="adminHero"><h3>🦅 PGA ESPORTS — OWNER HOME</h3><p class="ah-sub">Sab control yahin hai broo — neeche jis box par tap karoge, sirf wahi khulega. Page hilega nahi, typing gayab nahi hogi.</p>
@@ -3222,7 +3240,7 @@ body.day .chat-input input,body.day .ban-controls select{
       <section class="admin-panel" data-panel="profile">
 
       <div class="admin-box goldbox admin-profile-card">
-        <div class="circle3d big"><img src="eagle-640.jpg" alt="PGA eagle — admin profile"></div>
+        <div class="circle3d big"><img src="eagle-640.jpg?v=2" alt="PGA eagle — admin profile"></div>
         <div class="admin-profile-name" id="admProfileName">PGA OWNER</div>
         <div><span class="admin-role" id="admProfileRole">👑 OWNER ADMIN</span></div>
         <div class="pstats">
@@ -3427,12 +3445,12 @@ body.day .chat-input input,body.day .ban-controls select{
   </div>
 </div>
 
-<div id="bookSuccess" class="hidden" aria-hidden="true"><div class="bs-card"><img src="eagle-640.jpg" alt="PGA eagle logo"><b id="bookSuccessTitle">SLOT BOOKED!</b><span>+50 XP boost earned 🦅</span></div></div>
+<div id="bookSuccess" class="hidden" aria-hidden="true"><div class="bs-card"><img src="eagle-640.jpg?v=2" alt="PGA eagle logo"><b id="bookSuccessTitle">SLOT BOOKED!</b><span>+50 XP boost earned 🦅</span></div></div>
 
 <!-- BAN SCREEN (admin ban = turant message + auto logout + timer) -->
 <div id="banScreen" class="hidden" role="alertdialog" aria-label="Account banned">
   <div class="ban-card">
-    <div class="circle3d big"><img src="eagle-640.jpg" alt="PGA eagle"></div>
+    <div class="circle3d big"><img src="eagle-640.jpg?v=2" alt="PGA eagle"></div>
     <div class="ban-title" id="banTitle">🚫 This account is banned</div>
     <p class="ban-sub" id="banText">This account is banned temporarily.</p>
     <div class="ban-timer hidden" id="banTimerBox"><span id="banTimer">0d 00:00:00</span><span>TIME LEFT — DAYS / HOURS / MINUTES / SECONDS</span></div>
@@ -3447,7 +3465,7 @@ body.day .chat-input input,body.day .ban-controls select{
 <!-- ADMIN WARNING (1 din, English note, refresh par bhi dikhega) -->
 <div id="warnScreen" class="hidden" role="alertdialog" aria-label="Admin warning">
   <div class="warn-card">
-    <div class="circle3d big"><img src="eagle-640.jpg" alt="PGA eagle"></div>
+    <div class="circle3d big"><img src="eagle-640.jpg?v=2" alt="PGA eagle"></div>
     <div class="warn-title">⚠️ ADMIN WARNING</div>
     <p class="warn-note" id="warnNote">Hack / panel gameplay is strictly prohibited.</p>
     <div class="warn-left" id="warnLeft"></div>
@@ -3479,7 +3497,7 @@ body.day .chat-input input,body.day .ban-controls select{
 <div class="modal hidden" id="notifModal" role="dialog" aria-label="Notifications">
   <div class="sheet">
     <button class="iconbtn x" id="notifClose" type="button" aria-label="Close notifications">✕</button>
-    <div class="sheet-head"><img class="book-eagle" src="eagle-640.jpg" alt="PGA eagle logo"><h2>🔔 NOTIFICATION</h2></div>
+    <div class="sheet-head"><img class="book-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle logo"><h2>🔔 NOTIFICATION</h2></div>
     <div id="notifList"></div>
   </div>
 </div>
@@ -4379,9 +4397,9 @@ function matchCardHTML(m,i,featured,freeBig){
   return '<button type="button" class="match-box'+(featured?" featured":"")+(freeBig?" free-big":"")+' is-'+st+(mine?" is-mine":"")+
     '" style="animation-delay:'+Math.min((i||0)*60,420)+'ms" data-action="open-match" data-match="'+
     esc(m.id)+'" aria-label="Open match '+esc(m.name)+'">'+
-    '<span class="mb-img" style="display:block"><img class="bg" src="arena-1024.webp" alt="" loading="lazy" decoding="async">'+
+    '<span class="mb-img" style="display:block"><img class="bg" src="arena-1024.webp?v=2" alt="" loading="lazy" decoding="async">'+
     '<span class="shade"></span>'+badge+
-    '<img class="mb-eagle" src="eagle-640.jpg" alt="">'+
+    '<img class="mb-eagle" src="eagle-640.jpg?v=2" alt="">'+
     (mine?'<span class="mb-mine">✅ SLOT '+mine.slot+' BOOKED</span>':"")+'</span>'+
     '<span class="mb-body" style="display:block">'+
     '<span class="mb-name" style="display:block">'+esc(m.name)+'</span>'+
@@ -4400,7 +4418,7 @@ function matchCardHTML(m,i,featured,freeBig){
 }
 function emptyMatchHTML(title,text,btnAction,btnText){
   return '<div class="card" style="grid-column:1/-1;text-align:center">'+
-    '<img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+    '<img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
     '<h3 style="letter-spacing:1px;margin-top:10px">'+title+'</h3>'+
     '<p style="color:var(--muted);font-weight:700;margin:8px 0 14px">'+text+'</p>'+
     (btnAction?'<button class="btn btn-gold" data-action="'+btnAction+
@@ -4469,8 +4487,8 @@ function matchDetailHTML(m){
     return '<div class="cd"><b data-cd-part="'+part+'" data-cd-for="'+esc(m.id)+'">--</b><span>'+label+'</span></div>';
   }
   return '<div class="card glow">'+
-    '<div class="free-hero"><img src="arena-1024.webp" alt="'+esc(mapLabel(m))+' map">'+
-    '<div class="shade"></div><img class="eagle-ov" src="eagle-640.jpg" alt="PGA eagle"><div class="cap">'+
+    '<div class="free-hero"><img src="arena-1024.webp?v=2" alt="'+esc(mapLabel(m))+' map">'+
+    '<div class="shade"></div><img class="eagle-ov" src="eagle-640.jpg?v=2" alt="PGA eagle"><div class="cap">'+
     matchBadgeHTML(m)+
     '<h2>'+esc(m.name)+'</h2><div class="meta">'+esc(matchScheduleText(m))+
     ' · '+mi.icon+' '+mi.label+' · 🏝️ '+esc(mapLabel(m))+
@@ -4536,7 +4554,7 @@ function renderModes(){
     return '<button type="button" class="mode '+(open||(mm&&matchStatus(mm)==="live")?"open":"locked")+
       '" data-action="open-mode" data-modekey="'+esc(m.key||"clash")+
       '" data-modename="'+esc(m.name)+'" aria-label="'+esc(m.name)+' mode">'+
-      '<img class="mode-eagle" src="eagle-640.jpg" alt="">'+
+      '<img class="mode-eagle" src="eagle-640.jpg?v=2" alt="">'+
       '<span class="mode-txt"><h3>'+m.name+'</h3><p>'+m.desc+'</p>'+status+'</span>'+
       '<span class="mode-arrow" aria-hidden="true">›</span></button>';
   }).join("");
@@ -4550,8 +4568,8 @@ function renderHomeProfile(){
   var pct=next>cur?Math.min(100,Math.round((u.xp-cur)/(next-cur)*100)):0;
   box.innerHTML=
     '<div class="hp-main">'+
-      '<div class="hp-ava-wrap"><img class="hp-ava" src="'+esc(u.pfp||"eagle-640.jpg")+'" alt="Player PFP">'+
-      (u.pgaBadge?'<img class="pga-badge-corner" src="eagle-640.jpg" alt="PGA Badge" title="PGA Badge">':"")+
+      '<div class="hp-ava-wrap"><img class="hp-ava" src="'+esc(u.pfp||"eagle-640.jpg?v=2")+'" alt="Player PFP">'+
+      (u.pgaBadge?'<img class="pga-badge-corner" src="eagle-640.jpg?v=2" alt="PGA Badge" title="PGA Badge">':"")+
       '<span class="hp-lv">★ Lv.'+lvl+'</span></div>'+
       '<div class="hp-info">'+
         '<div class="hp-name">'+esc(u.ign||u.name)+'</div>'+
@@ -4618,7 +4636,7 @@ function renderRankings(){
     }).slice(0,20);
   if(!list.length){
     box.innerHTML='<div class="card" style="text-align:center">'+
-      '<img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+      '<img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
       '<p style="color:var(--muted);font-weight:700">No warrior is in the rankings yet.<br>Play matches, earn XP, reach the top 🏆</p></div>';
     return;
   }
@@ -4626,8 +4644,8 @@ function renderRankings(){
     var isMe=u&&String(x.uid)===String(u.uid);
     return '<div class="rank-row'+(isMe?" me":"")+'">'+
       '<span class="rank-num'+(i<3?" r"+(i+1):"")+'">'+(i+1)+'</span>'+
-      '<span class="rank-ava-wrap"><img class="rank-ava" src="'+esc(x.pfp||"eagle-640.jpg")+'" alt="">'+
-      (x.pgaBadge?'<img class="pga-badge-corner" src="eagle-640.jpg" alt="PGA Badge" title="PGA Badge">':"")+'</span>'+
+      '<span class="rank-ava-wrap"><img class="rank-ava" src="'+esc(x.pfp||"eagle-640.jpg?v=2")+'" alt="">'+
+      (x.pgaBadge?'<img class="pga-badge-corner" src="eagle-640.jpg?v=2" alt="PGA Badge" title="PGA Badge">':"")+'</span>'+
       '<div class="rank-info"><div class="rank-name">'+esc(x.ign||x.name)+
         (isMe?'<span class="you">YOU</span>':"")+'</div>'+
       '<div class="rank-meta">'+esc(pgaIdText(x))+' · Level '+levelOf(x.xp)+' · 🎯 '+(x.kills||0)+' kills · 🏆 '+(x.wins||0)+' Booyah · '+(x.matches||0)+' matches</div></div>'+
@@ -4646,7 +4664,7 @@ function roomHTML(m){
   var hasRoom=!!(m.roomId||m.roomPass),hasQr=!!m.roomQr;
   /* L hamesha neeche: ROOM ID / LOCKED alag line, QR / LOCKED alag line */
   if(!mine)return '<div class="room-grid">'+
-    '<div class="roombox lockedbox"><img class="room-eagle" src="eagle-640.jpg" alt="PGA eagle"><div class="lockbig">🔒</div>'+
+    '<div class="roombox lockedbox"><img class="room-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle"><div class="lockbig">🔒</div>'+
     '<div class="rid lock-title">ROOM ID<br>LOCKED</div>'+
     '<p style="color:var(--muted);font-weight:700;margin:6px 0 0">Room ID + Password <b style="color:var(--gold)">and/or QR Code</b> (whichever is set) is shown only to <b style="color:var(--gold)">booked players</b> — it unlocks <b style="color:var(--gold)">10 minutes before</b> <b style="color:var(--gold)">'+esc(m.name)+'</b>.<br>'+(matchTimeSet(m)?"Book your slot first 🎟️":"Slot booking is <b style=\"color:#ff8296\">closed</b> — match time not set yet ⏳")+'</p></div>'+
     '<div class="roombox lockedbox qrbox"><div class="rlabel">📷 ROOM QR CODE</div><div class="lockbig">🔒</div>'+
@@ -4721,8 +4739,8 @@ function slotPfpSrc(b){
 }
 function slotImgHTML(b){
   var src=slotPfpSrc(b);
-  return '<img class="slot-eagle'+(src!=="eagle-640.jpg"?" slot-pfp":"")+'" src="'+esc(src)+
-    '" alt="" onerror="this.onerror=null;this.src=\'eagle-640.jpg\'">';
+  return '<img class="slot-eagle'+(src!=="eagle-640.jpg?v=2"?" slot-pfp":"")+'" src="'+esc(src)+
+    '" alt="" onerror="this.onerror=null;this.src=\'eagle-640.jpg?v=2\'">';
 }
 function slotsHTML(pickMode,m){
   m=m||settings;
@@ -4748,13 +4766,13 @@ function renderMyBookingHome(){
     return {m:m,b:myBooking(m)}}).filter(function(x){return !!x.b});
   if(!mineList.length){
     box.innerHTML='<div class="myb-box" data-action="goto-bookings" role="button" tabindex="0" aria-label="My booking — no booking yet">'+
-      '<div class="myb-top"><img src="eagle-640.jpg" alt="PGA eagle"><div class="t"><b>🎟️ No booking yet</b>'+
+      '<div class="myb-top"><img src="eagle-640.jpg?v=2" alt="PGA eagle"><div class="t"><b>🎟️ No booking yet</b>'+
       '<small>Book a slot and your match will show here</small></div><span class="myb-arrow">→</span></div>'+
       '<p class="myb-empty">No booking yet — tap here to see your bookings, or book a slot from Upcoming Matches. Your slot, squad name and Room ID timer will appear here.</p></div>';
     return;
   }
   box.innerHTML='<div class="myb-box" data-action="goto-bookings" role="button" tabindex="0" aria-label="My booking — view all booked matches">'+
-    '<div class="myb-top"><img src="eagle-640.jpg" alt="PGA eagle"><div class="t"><b>🎟️ '+mineList.length+' match'+(mineList.length>1?'es':'')+' booked ✅</b>'+
+    '<div class="myb-top"><img src="eagle-640.jpg?v=2" alt="PGA eagle"><div class="t"><b>🎟️ '+mineList.length+' match'+(mineList.length>1?'es':'')+' booked ✅</b>'+
     '<small>Tap a match — seedha uska slot page khulega</small></div><span class="myb-arrow">→</span></div>'+
     mineList.map(function(x){
       var m=x.m,mine=x.b,mi=modeInfo(m);
@@ -4769,7 +4787,7 @@ function renderBookings(){
   var mineList=sortedMatches(matches).map(function(m){
     return {m:m,b:myBooking(m)}}).filter(function(x){return !!x.b});
   if(!mineList.length){
-    box.innerHTML='<div class="card"><div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+    box.innerHTML='<div class="card"><div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
       '<p>No booking yet.<br>Tap an upcoming match box and book your slot — your Room ID will appear here.</p>'+
       '<button class="btn btn-gold" data-action="goto-upcoming" type="button" style="width:auto">🗓️ See Upcoming Matches</button>'+
       '</div></div>';
@@ -5122,7 +5140,7 @@ function renderClips(){
                  .sort(function(a,b){return b.at-a.at});
     if(!list.length){$("#clipList").innerHTML='<div class="empty">Folder is empty.<br>Upload a clip above.</div>';return}
     $("#clipList").innerHTML=list.map(function(c){
-      return '<div class="clip"><img class="thumb" src="eagle-640.jpg" alt=""><div class="cinfo">'+
+      return '<div class="clip"><img class="thumb" src="eagle-640.jpg?v=2" alt=""><div class="cinfo">'+
         '<div class="cname">'+esc(c.name)+'</div>'+
         '<div class="cmeta">'+fmtSize(c.size)+' · '+new Date(c.at).toLocaleDateString("en-IN")+'</div>'+
         '<div style="display:flex;gap:7px;margin-top:8px;flex-wrap:wrap">'+
@@ -5173,7 +5191,7 @@ function addMsg(text,who){
   var d=document.createElement("div");d.className="msg "+who;d.textContent=text;
   if(who==="bot"){ /* har AI reply ke saath cheel wala eagle avatar */
     var row=document.createElement("div");row.className="msg-row";
-    var av=document.createElement("img");av.className="eagle-avatar";av.src="eagle-640.jpg";av.alt="PGA AI eagle";
+    var av=document.createElement("img");av.className="eagle-avatar";av.src="eagle-640.jpg?v=2";av.alt="PGA AI eagle";
     row.appendChild(av);row.appendChild(d);$("#chatMsgs").appendChild(row);
   }else $("#chatMsgs").appendChild(d);
   scrollChatBottom();
@@ -5523,7 +5541,7 @@ function pushAdminNotif(text,slot,team,extra){
   try{ if(window.Notification&&Notification.permission==="granted"&&kind!=="client"&&!(window.__pgaCallActive&&__pgaCallActive()))
     extra.silent?null:new Notification(kind==="booking"?"PGA ESPORTS — New Slot Booked!"
       :"PGA ESPORTS — New Account Created!",
-      {body:text,icon:"eagle-640.jpg"}); }catch(e){}
+      {body:text,icon:"eagle-640.jpg?v=2"}); }catch(e){}
 }
 /* saare matches ki asli bookings — notification inhi se banta hai,
    isliye Bookings me sirf sach-much book hua slot hi dikhta hai */
@@ -5639,7 +5657,7 @@ function renderAdminNotifs(){
       }).join(""):'<div class="notif-player"><span>👑 Captain</span><b>'+
         esc(it.captainIgn||it.team)+'<small>UID '+esc(it.captainUid||"—")+'</small></b></div>';
       return '<details class="notif notif-booking"><summary>'+
-        '<img src="eagle-640.jpg" alt="PGA eagle"><div style="min-width:0;flex:1">'+
+        '<img src="eagle-640.jpg?v=2" alt="PGA eagle"><div style="min-width:0;flex:1">'+
         (it.seen?"":'<span class="newdot">NEW</span>')+
         '<div class="notif-title">🎟️ SLOT '+esc(it.slot||"—")+' BOOKED — '+esc(it.team)+'</div>'+
         '<div class="notif-sub">🛡️ Squad: <b>'+esc(it.team)+'</b><br>'+
@@ -5649,7 +5667,7 @@ function renderAdminNotifs(){
         '<div class="nt">🕐 '+esc(fmtTime(it.at))+'</div>'+
         '<span class="tap-hint">👆 TAP — '+(players.length>1?"CHAAARO BANDE KE NAAM":"PLAYER DETAIL")+'</span>'+
         '</div></summary><div class="notif-body">'+rows+'</div></details>';
-    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle"><p>Abhi koi slot book nahi hua. Jaise hi koi squad slot book karega, yahan <b>squad naam + captain UID</b> ke saath message aayega — tap karte hi chaaro bande ke naam khulenge.</p></div>';
+    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle"><p>Abhi koi slot book nahi hua. Jaise hi koi squad slot book karega, yahan <b>squad naam + captain UID</b> ke saath message aayega — tap karte hi chaaro bande ke naam khulenge.</p></div>';
   }
   /* --- Accounts: sirf naya account / account action --- */
   var abox=$("#adAccountNotifs");
@@ -5669,7 +5687,7 @@ function renderAdminNotifs(){
         (it.text?'<div class="notif-player"><span>Message</span><b>'+esc(it.text)+'</b></div>':"");
       return '<details class="notif notif-account" data-acc-at="'+esc(it.at||0)+'" data-acc-key="'+esc(accNotifKey(it))+'"><summary>'+
         '<button type="button" data-acc-dismiss="'+esc(accNotifKey(it))+'" title="Notification hatao" style="float:right;background:#3b0714;color:#ff8296;border:1.5px solid #ff2d55;border-radius:10px;width:38px;height:38px;font-size:18px;font-weight:900;cursor:pointer;z-index:2;position:relative">✕</button>'+
-        '<img src="eagle-640.jpg" alt="PGA eagle"><div style="min-width:0;flex:1">'+
+        '<img src="eagle-640.jpg?v=2" alt="PGA eagle"><div style="min-width:0;flex:1">'+
         (it.seen?"":'<span class="newdot">NEW</span>')+
         '<div class="notif-title">'+title+'</div>'+
         '<div class="notif-sub">'+(it.action?esc(it.text)
@@ -5679,7 +5697,7 @@ function renderAdminNotifs(){
         '</div></summary><div class="notif-body">'+
         (detail||'<div class="notif-player"><span>Detail</span><b>—</b></div>')+
         '</div></details>';
-    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle"><p>Abhi koi naya account notification nahi hai. Naya account bante hi naam + PGAID + UID yahan aayega, <b>2 minute baad khud saaf</b> ho jayega — account Account History me permanent rahega.</p></div>';
+    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle"><p>Abhi koi naya account notification nahi hai. Naya account bante hi naam + PGAID + UID yahan aayega, <b>2 minute baad khud saaf</b> ho jayega — account Account History me permanent rahega.</p></div>';
   }
 }
 window.renderAdminBookings=function(){
@@ -5703,7 +5721,7 @@ window.renderAdminBookings=function(){
         (b.at?' · 🕐 Booked '+esc(fmtTime(b.at)):"")+'</div>'+
         (b.players||[]).map(function(pl,i){return '<div class="kv"><span>'+(i===0?"👑 Captain":"Player "+(i+1))+'</span><b>'+esc(pl.ign)+' · '+esc(pl.uid)+'</b></div>'}).join("")+
         '<button class="btn btn-red btn-sm" data-del-booking="'+b.slot+'" data-del-match-booking="'+esc(m.id)+'" type="button" style="margin-top:10px">🗑 Remove this booking</button></div>';
-    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle"><p>Is match me abhi koi slot book nahi hua. Booking aate hi slot isi box ke andar dikhega.</p></div>';
+    }).join(""):'<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle"><p>Is match me abhi koi slot book nahi hua. Booking aate hi slot isi box ke andar dikhega.</p></div>';
     return '<div class="admin-match-box">'+
       matchBadgeHTML(m)+
       '<h3 style="letter-spacing:.6px;margin:9px 0 4px">'+esc(m.name)+'</h3>'+
@@ -5787,9 +5805,9 @@ function renderAdminFrontMatch(){
   wrap.innerHTML='<div class="admin-front-label">⭐ FRONT MATCH — SABSE PEHLA BOX</div>'+
     '<button type="button" class="match-box featured admin-front-match is-'+matchStatus(m)+
     '" data-edit-match="'+esc(m.id)+'" aria-label="Edit front match '+esc(m.name)+'">'+
-    '<span class="mb-img" style="display:block"><img class="bg" src="arena-1024.webp" alt="" loading="lazy" decoding="async">'+
+    '<span class="mb-img" style="display:block"><img class="bg" src="arena-1024.webp?v=2" alt="" loading="lazy" decoding="async">'+
     '<span class="shade"></span>'+matchBadgeHTML(m)+
-    '<img class="mb-eagle" src="eagle-640.jpg" alt=""></span>'+
+    '<img class="mb-eagle" src="eagle-640.jpg?v=2" alt=""></span>'+
     '<span class="mb-body" style="display:block">'+
     '<span class="mb-name" style="display:block">'+esc(m.name)+'</span>'+
     '<span class="mb-when" style="display:block">'+esc(matchScheduleText(m))+'</span>'+
@@ -6371,8 +6389,8 @@ window.renderAdminPlayers=function(){
     var status=ban?ban.text:"✅ Account is active";
     return '<div class="player-row'+(ban?" banned":"")+'">'+
       '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">'+
-      '<span class="ava-badge-wrap"><img class="player-pfp" src="'+esc(u.pfp||"eagle-640.jpg")+'" alt="">'+
-      (u.pgaBadge?'<img class="pga-badge-corner" style="width:17px;height:17px;right:-3px;top:-3px" src="eagle-640.jpg" alt="PGA Badge" title="PGA Badge">':"")+'</span>'+
+      '<span class="ava-badge-wrap"><img class="player-pfp" src="'+esc(u.pfp||"eagle-640.jpg?v=2")+'" alt="">'+
+      (u.pgaBadge?'<img class="pga-badge-corner" style="width:17px;height:17px;right:-3px;top:-3px" src="eagle-640.jpg?v=2" alt="PGA Badge" title="PGA Badge">':"")+'</span>'+
       '<b style="font-size:19px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.name)+'</b>'+
       '<button class="pgaid-chip" data-history-id="'+esc(u.uid)+'" type="button" style="border:1.5px solid #c9f6ff;cursor:pointer">🦅 '+esc(pgaIdText(u))+'</button></div>'+
       '<div class="kv"><span>PGAID</span><b style="color:var(--cyan)">'+esc(pgaIdText(u))+'</b></div>'+
@@ -7126,7 +7144,7 @@ function renderStories(){
       var s=byUser[uid],u=userByUid(uid)||{ign:s.ign,handle:uid};
       return '<button class="story-item" data-story="'+esc(uid)+'" type="button">'+
         '<span class="story-ring'+(seen.indexOf(s.id)>=0?" seen":"")+'" style="display:block">'+
-        '<img src="eagle-640.jpg" alt=""></span>'+
+        '<img src="eagle-640.jpg?v=2" alt=""></span>'+
         esc(String(u.ign).slice(0,12))+tickMark(u)+'</button>';
     }).join(""):'<p class="privacy-note">No stories yet. Add the first PGA Story ⭕</p>';
   });
@@ -7247,7 +7265,7 @@ window.renderSocial=function(){
       var myU=me(),following=myU&&(myU.following||[]).indexOf(String(p.uid))>=0;
       return '<div class="card post">'+
         '<div style="display:flex;gap:11px;align-items:center;margin-bottom:10px">'+
-        '<img class="avatar" style="width:48px;height:48px;border-radius:13px" src="eagle-640.jpg" alt="">'+
+        '<img class="avatar" style="width:48px;height:48px;border-radius:13px" src="eagle-640.jpg?v=2" alt="">'+
         '<div style="min-width:0;flex:1"><b style="font-size:18px">'+esc(author.ign||p.ign)+tickMark(author)+'</b>'+
         '<div style="color:var(--muted);font-weight:700;font-size:13.5px">@'+esc(author.handle||p.uid)+' · UID '+esc(p.uid)+' · '+
         new Date(p.at).toLocaleDateString("en-IN")+' · 👁️ '+(p.views||0)+' views</div></div>'+
@@ -7302,7 +7320,7 @@ function watermarkDownload(post,btn){
     var url=URL.createObjectURL(post.blob);
     var vid=document.createElement("video");
     vid.src=url;vid.muted=true;vid.playsInline=true;
-    var eagle=new Image();eagle.src="eagle-640.jpg";
+    var eagle=new Image();eagle.src="eagle-640.jpg?v=2";
     vid.onloadedmetadata=function(){
       var W=Math.min(720,vid.videoWidth||720),H=Math.round(W*(vid.videoHeight||720)/(vid.videoWidth||720));
       if(H%2)H++;
@@ -7847,7 +7865,7 @@ window.renderAdminProfile=function(){
       createdAt:a.createdAt,lastLoginAt:a.lastLoginAt}}));
   list.innerHTML=rows.map(function(a){
     var isMe=String(a.id)===String(meAdmin.id);
-    return '<div class="admin-row"><img class="a-ava" src="eagle-640.jpg" alt="">'+
+    return '<div class="admin-row"><img class="a-ava" src="eagle-640.jpg?v=2" alt="">'+
       '<div class="a-info"><div class="a-name">'+esc(a.name)+
       (isMe?' <span style="color:var(--green);font-size:12px">● YOU</span>':"")+'</div>'+
       '<div class="a-meta">🆔 Admin UID: <b style="color:var(--gold)">'+esc(a.uid)+'</b><br>'+
@@ -8025,11 +8043,11 @@ window.renderAdminClips=function(){
     var mine=all.filter(function(c){return c.folder===admClipFolder})
       .sort(function(a,b){return b.at-a.at});
     if(!mine.length){
-      list.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+      list.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
         '<p>Folder khali hai.<br>Upar se clip upload karo.</p></div>';return;
     }
     list.innerHTML=mine.map(function(c){
-      return '<div class="clip"><img class="thumb" src="eagle-640.jpg" alt="">'+
+      return '<div class="clip"><img class="thumb" src="eagle-640.jpg?v=2" alt="">'+
         '<div class="cinfo"><div class="cname">'+esc(c.name)+'</div>'+
         '<div class="cmeta">'+fmtSize(c.size)+' · '+new Date(c.at).toLocaleDateString("en-IN")+
         ' · '+(c.email==="admin"?"👑 Admin upload":"UID "+esc(c.email||"—"))+'</div>'+
@@ -8392,7 +8410,7 @@ window.renderAdminComplaints=function(){
   var box=$("#adComplaints");if(!box)return;
   var list=complaints();
   if(!list.length){
-    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
       '<p>Abhi koi proof complaint nahi aayi.<br>Player AI chat se proof bhejega to yahan dikhega.</p></div>';
     return;
   }
@@ -8835,7 +8853,7 @@ function addProofMsg(proof,label){
   if(!proof||(!proof.proofData&&!proof.proofClipId))return;
   var row=document.createElement("div");row.className="msg-row";
   var av=document.createElement("img");av.className="eagle-avatar";
-  av.src="eagle-640.jpg";av.alt="PGA AI eagle";
+  av.src="eagle-640.jpg?v=2";av.alt="PGA AI eagle";
   var d=document.createElement("div");d.className="msg bot msg-proof";
   d.innerHTML="<b>"+esc(label||"📎 Here is your proof")+"</b>"+
     (proof.proofType==="image"&&proof.proofData
@@ -9011,7 +9029,7 @@ window.renderAdminSupport=function(){
   if(badge)badge.innerHTML=unread
     ?'<span style="color:#ff8296">🔴 '+unread+' new</span>':"";
   if(!list.length){
-    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
       '<p>Abhi koi support message nahi aaya.<br>Player AI chat se Talk to Admin karega to message UID ke saath yahan aayega.</p></div>';
     return;
   }
@@ -9420,14 +9438,14 @@ function renderClientNotifs(){
   var box=$("#notifList");if(!box)return;
   var items=clientNotifications();
   if(!items.length){
-    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
       '<p>No notifications yet 🔔</p></div>';
     return;
   }
   box.innerHTML=items.map(function(it){
     return '<button type="button" class="client-notif'+(it.unread?" unread":"")+
       '" data-cn-action="'+esc(it.action||"")+'" data-cn-match="'+esc(it.matchId||"")+'">'+
-      '<img src="eagle-640.jpg" alt="">'+
+      '<img src="eagle-640.jpg?v=2" alt="">'+
       '<span class="cn-body"><span class="cn-title" style="display:block">'+esc(it.title)+'</span>'+
       '<span class="cn-text" style="display:block;white-space:pre-line">'+esc(it.text)+'</span>'+
       (it.timerTo?'<span class="cn-timer" data-cn-timer="'+it.timerTo+
@@ -9490,7 +9508,7 @@ function announceNewNotifs(first){
   toast("🔔 "+it.title);
   try{
     if(window.Notification&&Notification.permission==="granted"&&!(window.__pgaCallActive&&__pgaCallActive()))
-      new Notification(it.title,{body:String(it.text||"").slice(0,140),icon:"eagle-640.jpg"});
+      new Notification(it.title,{body:String(it.text||"").slice(0,140),icon:"eagle-640.jpg?v=2"});
   }catch(e){}
   paintClientNotifBadge();
 }
@@ -9580,7 +9598,7 @@ window.showAdminTyping=function(show,label){
   var row=document.createElement("div");
   row.className="msg-row";row.id="adminTypingRow";
   var av=document.createElement("img");
-  av.className="eagle-avatar";av.src="eagle-640.jpg";av.alt="PGA admin eagle";
+  av.className="eagle-avatar";av.src="eagle-640.jpg?v=2";av.alt="PGA admin eagle";
   var d=document.createElement("div");
   d.className="msg bot typing-bubble";
   d.innerHTML="<span>"+esc(label||"👑 Admin typing")+"</span>"+
@@ -10436,7 +10454,7 @@ aiAnalyze=function(){
    ============================================================ */
 function saveUsersAll(){save("pga_users",users)} /* save() khud backup mirror banata hai — teen copy se localStorage full hokar PFP save chup-chaap fail hota tha */
 function nowText(){return new Date().toLocaleString("en-IN")}
-function pfpOf(u){return (u&&u.pfp)?u.pfp:"eagle-640.jpg"}
+function pfpOf(u){return (u&&u.pfp)?u.pfp:"eagle-640.jpg?v=2"}
 window.pfpOf=pfpOf;
 function pfpLockLeft(u){
   if(!u||!u.lastPfpEdit)return 0;
@@ -10602,7 +10620,7 @@ window.renderKickList=function(){
       .join(" ").toLowerCase().indexOf(q)>=0;
   });
   if(!shown.length){
-    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
       '<p>'+(list.length?"Search me koi kick record nahi mila.":
         "Abhi koi kick record nahi hai.<br>Room se unfair banda kick karo to yahan naam + screenshot ke saath save karo.")+'</p></div>';
     return;
@@ -11056,7 +11074,7 @@ window.renderAdminSupport=function(){
   var badge=$("#supportBadge");
   if(badge)badge.innerHTML=unread?'<span style="color:#ff8296">🔴 '+unread+' new</span>':"";
   if(!list.length){
-    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
       '<p>Abhi koi support message nahi aaya.<br>Player login page ya AI chat se Admin Support karega to PGAID + UID + Gmail ke saath yahan aayega.</p></div>';
     return;
   }
@@ -12345,8 +12363,8 @@ document.addEventListener("click",function(e){
 <div class="modal hidden" id="pgaIdPopup" role="dialog" aria-modal="true" aria-label="Create your PGAID">
   <div class="sheet">
     <div class="pgaid-pop-banner">
-      <img src="eagle-640.jpg" alt="PGA Esports banner">
-      <span class="pgaid-pop-ava"><img id="pgaIdPopAva" src="eagle-640.jpg" alt="Your profile avatar"></span>
+      <img src="eagle-640.jpg?v=2" alt="PGA Esports banner">
+      <span class="pgaid-pop-ava"><img id="pgaIdPopAva" src="eagle-640.jpg?v=2" alt="Your profile avatar"></span>
     </div>
     <h2 style="letter-spacing:1px">🦅 CREATE YOUR <span style="color:var(--gold)">PGAID</span></h2>
     <p style="color:var(--muted);font-weight:700;line-height:1.55">Warrior, your account already exists — now every warrior has their own <b style="color:var(--cyan)">PGAID</b>. Tap <b style="color:var(--gold)">OK</b> below and your PGAID will be created, your profile will be ready with banner + avatar, and the app will open. Then login works with <b style="color:var(--cyan)">PGAID, Gmail or game UID</b> — all three.</p>
@@ -12727,8 +12745,8 @@ window.renderAdminBadge=function(){
   }).join(""):'<div class="empty">Abhi koi badge application nahi hai. Criteria pura karke apply karne wala yahin aayega 🦅</div>';
   var hs=users.filter(function(u){return u.pgaBadge});
   if(holders)holders.innerHTML=hs.length?hs.map(function(u){
-    return '<div class="kv"><span><span class="ava-badge-wrap"><img class="player-pfp" style="width:34px;height:34px" src="'+esc(u.pfp||"eagle-640.jpg")+'" alt="">'+
-      '<img class="pga-badge-corner" style="width:15px;height:15px;right:-3px;top:-3px" src="eagle-640.jpg" alt="PGA Badge"></span> '+
+    return '<div class="kv"><span><span class="ava-badge-wrap"><img class="player-pfp" style="width:34px;height:34px" src="'+esc(u.pfp||"eagle-640.jpg?v=2")+'" alt="">'+
+      '<img class="pga-badge-corner" style="width:15px;height:15px;right:-3px;top:-3px" src="eagle-640.jpg?v=2" alt="PGA Badge"></span> '+
       esc(u.ign)+' · '+esc(pgaIdText(u))+'</span><b>Lv.'+
       levelOf(u.xp)+' · 🎯 '+(u.kills||0)+' kills</b></div>';
   }).join(""):'<div class="empty">Abhi kisi ko PGA Badge nahi mila — bahut kam warriors ko milega.</div>';
@@ -12776,7 +12794,7 @@ window.checkPgaIdPopup=function(){
      local flag tha, dusre phone par popup wapas aa jata tha. */
   if(u&&pgaSeqOf(u))u.pgaIdClaimed=true;
   if(!u||banInfo(u)||u.pgaIdClaimed||pgaSeqOf(u)){pop.classList.add("hidden");return}
-  var ava=$("#pgaIdPopAva");if(ava)ava.src=u.pfp||"eagle-640.jpg";
+  var ava=$("#pgaIdPopAva");if(ava)ava.src=u.pfp||"eagle-640.jpg?v=2";
   var who=$("#pgaIdPopWho");
   if(who)who.innerHTML='<b style="font-family:Orbitron;letter-spacing:1px">'+
     esc(u.ign||u.name)+'</b><div style="color:var(--muted);font-weight:700;margin-top:4px">UID '+
@@ -13768,7 +13786,7 @@ window.renderServerAdminProfile=function(){
   var list=$("#admList");if(!list)return;
   list.innerHTML=admins.map(function(a){
     var isMe=me&&a.adminId===me.adminId;
-    return '<div class="admin-row"><img class="a-ava" src="eagle-640.jpg" alt="">'+
+    return '<div class="admin-row"><img class="a-ava" src="eagle-640.jpg?v=2" alt="">'+
       '<div class="a-info"><div class="a-name">'+esc(a.name)+' <span style="color:var(--gold);font-size:13px">'+esc(a.adminId)+'</span>'+
       (isMe?' <span style="color:var(--green);font-size:12px">● YOU</span>':"")+'</div>'+
       '<div class="a-meta">'+(a.main?"👑 Owner — sab control, admin bana/hata sakta hai"
@@ -14068,7 +14086,7 @@ window.renderAdminSupport=function(){
   var waiting=tickets.filter(function(t){return !t.adminReply}).length;
   if(badge)badge.innerHTML=waiting?'<span style="color:#ff8296">🔴 '+waiting+' waiting</span>':"";
   if(!list.length){
-    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg" alt="PGA eagle">'+
+    box.innerHTML='<div class="empty"><img class="empty-eagle" src="eagle-640.jpg?v=2" alt="PGA eagle">'+
       '<p>Abhi koi support message nahi aaya.<br>Player AI chat se Talk to Admin karega to message UID ke saath yahan aayega.</p></div>';
     return;
   }
@@ -14324,7 +14342,7 @@ document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var el
  else if(joinRe.test(v)){if(joined){injectChat('ℹ️ Tumhara message admin ke paas hai. Admin jab message karega to wo yahan AI chat me nahi, neeche 🦅 PGA Chats me show hoga — wahi khol kar dekho.')}
  else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message admin ko bhej diya. ℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga (AI chat ke neeche wala button) — AI chat me admin ka message nahi aayega.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(e){injectChat('⚠️ Message admin tak nahi gaya: '+e.message+' — dobara bhejo.')}) /* CHAT FIX v0.53: fail chup nahi, saaf dikhega */}}},1500)},true);
 /* banner 16:9 default eagle */
-function bannerUI(){if(document.getElementById('pgaBannerBox'))return;var host=[].slice.call(document.querySelectorAll('*')).find(function(e){return e.children.length===0&&/PROFILE PHOTO|PFP|Profile/i.test(e.textContent||'')});if(!host)return;var box=document.createElement('div');box.className='pga-card';box.id='pgaBannerBox';box.innerHTML='<b>🖼️ Profile Banner (16:9)</b><div id="pgaBannerPrev" style="aspect-ratio:16/9;background:#0b1226 url(eagle-640.jpg) center/contain no-repeat;border-radius:14px;margin:8px 0"></div><input type="file" accept="image/*" id="pgaBannerFile" class="pga-in"><button class="pga-btn" id="pgaBannerSave">Save Banner</button> <button class="pga-btn" id="pgaBannerClear">Default Eagle</button>';host.parentElement.appendChild(box);
+function bannerUI(){if(document.getElementById('pgaBannerBox'))return;var host=[].slice.call(document.querySelectorAll('*')).find(function(e){return e.children.length===0&&/PROFILE PHOTO|PFP|Profile/i.test(e.textContent||'')});if(!host)return;var box=document.createElement('div');box.className='pga-card';box.id='pgaBannerBox';box.innerHTML='<b>🖼️ Profile Banner (16:9)</b><div id="pgaBannerPrev" style="aspect-ratio:16/9;background:#0b1226 url(eagle-640.jpg?v=2) center/contain no-repeat;border-radius:14px;margin:8px 0"></div><input type="file" accept="image/*" id="pgaBannerFile" class="pga-in"><button class="pga-btn" id="pgaBannerSave">Save Banner</button> <button class="pga-btn" id="pgaBannerClear">Default Eagle</button>';host.parentElement.appendChild(box);
  api('/api/me').then(function(j){if(j.account&&j.account.banner)document.getElementById('pgaBannerPrev').style.backgroundImage='url('+j.account.banner+')';document.getElementById('pgaBannerPrev').style.backgroundSize='cover'}).catch(function(){});
  var data='';document.getElementById('pgaBannerFile').onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){data=r.result;var p=document.getElementById('pgaBannerPrev');p.style.backgroundImage='url('+data+')';p.style.backgroundSize='cover'};r.readAsDataURL(f)};
  document.getElementById('pgaBannerSave').onclick=function(){if(!data)return toast('Pehle banner photo choose karo');api('/api/profile/banner',{method:'POST',body:JSON.stringify({banner:data})}).then(function(){toast('✅ Banner saved')}).catch(function(e){toast(e.message)})};
@@ -14508,9 +14526,9 @@ function ensurePanel(){
  if(w)return w;
  w=document.createElement('div');w.id='pgaNotifWrap';
  w.innerHTML='<div id="pgaNotifSlide" role="dialog" aria-label="Notifications">'+
-  '<div id="pgaNotifHead"><img src="eagle-640.jpg" alt="PGA eagle"><div><h2>🔔 NOTIFICATION</h2></div>'+
+  '<div id="pgaNotifHead"><img src="eagle-640.jpg?v=2" alt="PGA eagle"><div><h2>🔔 NOTIFICATION</h2></div>'+
   '<button id="pgaNotifClose" type="button" aria-label="Close notifications">✕</button></div>'+
-  '<div id="pgaNotifTools"><div id="pgaNotifToolBox"><img src="eagle-640.jpg" alt="PGA eagle">'+
+  '<div id="pgaNotifTools"><div id="pgaNotifToolBox"><img src="eagle-640.jpg?v=2" alt="PGA eagle">'+
   '<button id="pgaNotifAllClear" type="button">🗑️ All Clear</button>'+
   '<button id="pgaNotifSelect" type="button">☑️ Select</button>'+
   '<button id="pgaNotifDelSel" type="button" style="display:none">🗑️ Delete</button></div></div>'+
@@ -15553,10 +15571,10 @@ document.addEventListener('click',function(e){
 var lastBanner='';
 function applyBanner(){
  var img=document.getElementById('accBanner');if(!img)return;
- var t=localStorage.getItem('pga_api_token');if(!t){if(lastBanner){img.src='eagle-640.jpg';lastBanner=''}return}
+ var t=localStorage.getItem('pga_api_token');if(!t){if(lastBanner){img.src='eagle-640.jpg?v=2';lastBanner=''}return}
  fetch('/api/me',{headers:{Authorization:'Bearer '+t}}).then(function(r){return r.json()}).then(function(j){
   var bn=(j.account&&j.account.banner)||'';
-  if(bn!==lastBanner){lastBanner=bn;img.src=bn||'eagle-640.jpg'}
+  if(bn!==lastBanner){lastBanner=bn;img.src=bn||'eagle-640.jpg?v=2'}
  }).catch(function(){});
 }
 applyBanner();setInterval(function(){if(!document.hidden)applyBanner()},15000);
@@ -16152,7 +16170,7 @@ function acc(uid){return (typeof users!=='undefined'&&Array.isArray(users))?user
 function listHTML(){var list=threads();if(!list.length)return '<p style="color:var(--muted);font-weight:700">Abhi koi support message nahi aaya. Player message karega to yahan naam + UID ke saath red dot aayega.</p>';
  return list.map(function(th){var a=acc(th.uid),n=unread(th),last=th.items.slice().sort(function(x,y){return (y.id||0)-(x.id||0)})[0]||{};
   var name=th.ign||(a&&(a.ign||a.name))||'Player';
-  return '<div class="wa-row" data-wa-open="'+esc(th.uid)+'" role="button"><img class="wa-ava" src="eagle-640.jpg" alt="">'+
+  return '<div class="wa-row" data-wa-open="'+esc(th.uid)+'" role="button"><img class="wa-ava" src="eagle-640.jpg?v=2" alt="">'+
   '<div class="wa-main"><div class="wa-name">'+esc(name)+'</div><div class="wa-uid">'+(a&&a.pgaid?esc(a.pgaid)+' · ':'')+'UID '+esc(th.uid)+'</div>'+
   '<div class="wa-last">'+esc(last.adminReply?('👑 Admin: '+last.adminReply):(last.message||'📎 Photo/Video'))+'</div></div>'+
   (n?'<span class="wa-dot">'+(n>9?'9+':n)+'</span>':'')+
@@ -16313,7 +16331,7 @@ function overlay(state,showAccept){
  muteMusicForCall(); /* v0.46 call screen aate hi background music band, sirf call awaaz */
  closeOverlay();
  var d=document.createElement('div');d.id='pgaCallWrap';
- d.innerHTML='<img class="ava" src="eagle-640.jpg" alt="PGA"><h2>'+esc(peerName)+'</h2>'+
+ d.innerHTML='<img class="ava" src="eagle-640.jpg?v=2" alt="PGA"><h2>'+esc(peerName)+'</h2>'+
   '<div id="pgaCallState">'+esc(state)+'</div>'+
   '<div style="opacity:.85;margin-top:6px">📞 UID Voice Call — number share nahi hota</div>'+
   (peerBadge?'<div style="margin-top:10px;background:linear-gradient(180deg,#713f12,#451a03);border:2px solid #f59e0b;color:#fde68a;font-weight:900;font-size:15px;padding:10px 16px;border-radius:14px;box-shadow:0 0 24px rgba(245,158,11,.55)">🦅 PGA BADGE SUPPORT CALL — verified warrior, priority call</div>':'')+
