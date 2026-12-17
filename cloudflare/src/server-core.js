@@ -816,7 +816,7 @@ const __pgaHandler=async(req,res)=>{
       Data hi nahi bhejte dusro ko — sirf UI chhupana nahi hai. */
    const adm=adminAuth(req);const a=adm?null:authLite(req);
    const isDeadly=a&&(String(a.uid)==='8777611118'||a.pgaid==='#10001');
-   return send(res,200,{broadcast:(adm||isDeadly)?lbDue(lbGet()):null})}
+   return send(res,200,{broadcast:(adm||isDeadly)?lbDue(lbGet()):null,canWatch:!!(adm||isDeadly)})}
   if(p==='/api/admin/live-broadcast'&&req.method==='POST'){const adm=adminAuth(req);if(!adm)return send(res,401,{error:'Admin login required'});
    const act=String(b.action||'');
    if(act==='start'){const r=lbStart(b.matchId,b.videoUrl);if(r.error)return send(res,404,{error:r.error});return send(res,200,{ok:true,broadcast:r.broadcast})}

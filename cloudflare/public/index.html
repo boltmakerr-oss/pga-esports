@@ -17232,7 +17232,7 @@ function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function tok(){try{return localStorage.getItem('pga_api_token')||''}catch(e){return ''}}
 function atok(){try{return localStorage.getItem('pga_admin_token')||''}catch(e){return ''}}
-var state=null,lastSeq=0,voiceOn=true,prevSlots={},flashMap={},flashTimer=null;
+var state=null,lastSeq=0,voiceOn=true,prevSlots={},flashMap={},flashTimer=null,canWatch=false;
 try{voiceOn=localStorage.getItem('pga_lb_voice')!=='0'}catch(e){}
 var css=document.createElement('style');
 css.textContent=
@@ -17242,20 +17242,20 @@ css.textContent=
 +'@keyframes lbPulse{50%{opacity:.55}}'
 +'.lb-title{font-family:Orbitron;font-weight:800;letter-spacing:1px;font-size:17px;flex:1;min-width:140px}'
 +'.lb-voice{border:1.5px solid var(--line);background:rgba(255,255,255,.06);color:#fff;border-radius:999px;padding:8px 14px;font-weight:900;cursor:pointer;min-height:44px}'
-+'.lb-video{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}'+'.lb-admedia{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}'+'.lb-adtag{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.65);color:#fff;font-weight:900;border-radius:8px;padding:5px 10px;font-size:13px;z-index:2}'+'.lb-adtest{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#7c2d12,#111827);text-align:center;padding:16px}'
++'.lb-video{position:relative;width:min(100%,560px);margin:0 auto;aspect-ratio:16/9;background:#000;overflow:hidden;border-radius:12px}'+'.lb-admedia{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}'+'.lb-adtag{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.65);color:#fff;font-weight:900;border-radius:8px;padding:5px 10px;font-size:13px;z-index:2}'+'.lb-adtest{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#7c2d12,#111827);text-align:center;padding:16px}'
 +'.lb-video iframe,.lb-video video{position:absolute;inset:0;width:100%;height:100%;border:0}'
-+'.lb-novid{padding:26px 16px;text-align:center;font-weight:800;color:var(--muted)}'
++'.lb-novid{padding:18px 14px;text-align:center;font-weight:800;color:var(--muted);font-size:14px;line-height:1.5}'
 +'.lb-rows{padding:10px 12px 14px;display:flex;flex-direction:column;gap:8px}'
-+'.lb-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.04)}'
++'.lb-row{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:14px;padding:8px 10px;background:rgba(255,255,255,.04)}'
 +'.lb-row.elim{opacity:.5;filter:grayscale(.9);background:rgba(120,120,130,.10)}'
 +'.lb-row.booyah{border-color:var(--gold);box-shadow:var(--glow-gold)}'
 +'.lb-slot{flex:none;background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1000;font-weight:900;border-radius:10px;padding:6px 9px;font-size:13px}'
-+'.lb-team{flex:1;min-width:0;font-weight:900;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
++'.lb-team{flex:1;min-width:0;font-weight:900;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
 +'.lb-marks{flex:none;font-size:20px;font-weight:900;letter-spacing:3px}'
 +'.lb-marks .alive{color:var(--green)}'
 +'.lb-marks .dead{color:#ff2d55}'
 +'.lb-kills{flex:none;text-align:center;min-width:52px}'
-+'.lb-kills b{font-size:22px;color:var(--gold);display:block;line-height:1}'
++'.lb-kills b{font-size:19px;color:var(--gold);display:block;line-height:1}'
 +'.lb-kills span{font-size:10px;letter-spacing:1px;color:var(--muted);font-weight:800}'
 +'.lb-tag{flex:none;font-weight:900;letter-spacing:1px;font-size:12px;border-radius:8px;padding:5px 8px}'
 +'.lb-tag.elim{background:#ff2d55;color:#fff}'
@@ -17334,9 +17334,18 @@ function marksHtml(players){
 function renderClient(){
  var page=$('page-live');if(!page)return;
  var box=$('pgaLbBox');
- if(!state||!state.on){if(box)box.remove();return}
+ if(!canWatch&&!state){if(box)box.remove();return}
  if(!box){box=document.createElement('div');box.id='pgaLbBox';box.className='lb-wrap';
-  var anchor=$('liveMatchCount');page.insertBefore(box,anchor||page.firstChild)}
+  var hero=page.querySelector('.page-hero');
+  page.insertBefore(box,hero||$('liveMatchCount')||page.firstChild)}
+ if(!state){ /* live band hai — jagah phir bhi dikhe, Abdullah ko mile */
+  var ph='<div class="lb-head"><span class="lb-live">🔴 LIVE MATCH</span>'
+   +'<span class="lb-title">Yahan dikhega</span></div>'
+   +'<div class="lb-novid">📺 Live video yahan chalega<br>'
+   +'<span style="font-size:12.5px;font-weight:700">Admin LIVE START karega to video upar, '
+   +'neeche slot · kill · eliminated board aayega</span></div>';
+  if(box.__html!==ph){box.__html=ph;box.className='lb-wrap';box.innerHTML=ph}
+  return}
  var slots=(state.slots||[]).slice().sort(function(a,b){
   if(!!b.booyah!==!!a.booyah)return b.booyah?1:-1;
   if(!!a.elim!==!!b.elim)return a.elim?1:-1;
@@ -17350,11 +17359,11 @@ function renderClient(){
  box.className='lb-wrap'+(state.rgbOn===false?' rgb-off':(evFlash?' rgb-event rgb-'+evFlash.kind:''));
  var bnLong=borderText.length>22;
  var html=(borderText?'<div class="lb-border-name'+(bnLong?' long':'')+(evFlash&&state.rgbOn!==false?' ev-'+evFlash.kind:'')+'"><span class="lb-bn-in">'+esc(borderText)+(bnLong?'&nbsp;&nbsp;•&nbsp;&nbsp;'+esc(borderText):'')+'</span></div>':'')
-  +'<div class="lb-head"><span class="lb-live">🔴 LIVE</span>'
+  +'<div class="lb-head"><span class="lb-live">'+(state.on?'🔴 LIVE':'⏹ LIVE KHATAM')+'</span>'
   +'<span class="lb-title">'+esc(state.title||'LIVE MATCH')+'</span>'
   +'<span style="font-weight:800;color:var(--muted)">'+alive+' squad bache</span>'
   +'<button type="button" class="lb-voice" id="lbVoiceBtn" aria-label="Voice on off" title="Voice on/off">'+(voiceOn?'🔊':'🔇')+'</button></div>'
-  +videoHtml(state.videoUrl)
+  +(state.on?videoHtml(state.videoUrl):'<div class="lb-novid">📺 Live khatam — result board neeche hai</div>')
   +'<div class="lb-rows">'+slots.map(function(s){
    var fl=state.rgbOn!==false&&flashMap[s.slot]&&flashMap[s.slot].until>Date.now()?' flash-'+flashMap[s.slot].kind:'';
    return '<div class="lb-row'+(s.elim?' elim':'')+(s.booyah?' booyah':'')+fl+'">'
@@ -17454,7 +17463,7 @@ function armAdTimer(s){
  var tick=setInterval(function(){
   if(!state||!state.adBreak||state.adBreak.until<=Date.now()){clearInterval(tick);renderClient();return}
   var box=$('pgaLbBox');if(box)box.__html='';renderClient()},1000)}
-function applyState(s){
+function applyState(s,cw){if(cw!==undefined)canWatch=!!cw;
  if(s&&s.slots){var nowF=Date.now(),anyFlash=false;
   s.slots.forEach(function(sl){var pv=prevSlots[sl.slot];
    if(pv){var kind='';
@@ -17474,9 +17483,9 @@ function applyState(s){
   lastSeq=s.lastEvent.seq}
  renderClient();renderAdmin()}
 function load(){
- var t=atok()||tok();if(!t){state=null;renderClient();return}
+ var t=atok()||tok();if(!t){state=null;canWatch=false;renderClient();return}
  fetch('/api/live-broadcast',{headers:{Authorization:'Bearer '+t}})
-  .then(function(r){return r.json()}).then(function(j){applyState(j.broadcast||null)})
+  .then(function(r){return r.json()}).then(function(j){applyState(j.broadcast||null,j.canWatch)})
   .catch(function(){})}
 document.addEventListener('pga-push-change',function(){
  var page=$('page-live');
@@ -17485,6 +17494,9 @@ if(window.__pgaPoll)window.__pgaPoll(function(){
  var page=$('page-live');
  if(page&&page.classList.contains('on'))load()},20000,120000);
 load();
+document.addEventListener('click',function(e){
+ var t=e.target&&e.target.closest?e.target.closest('[data-tab="live"]'):null;
+ if(t)setTimeout(load,60)});
 
 /* ---------- ADMIN: alag proper box, ek tap update ---------- */
 var adminState=null,matchesCache=[],openBox=false;
