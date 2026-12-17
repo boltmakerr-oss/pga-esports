@@ -805,6 +805,14 @@ const __pgaHandler=async(req,res)=>{
    if(act==='video'){const url=String(b.videoUrl||'').trim().slice(0,500);
     if(url&&!/^https:\/\//.test(url))return send(res,400,{error:'Live video link https:// se shuru hona chahiye'});
     s.videoUrl=url;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='breakAd'){const dur=Math.min(10,Math.max(5,parseInt(b.durationSec)||8));
+    const ads=pgaAdsLive();const ad=ads&&ads[0];
+    const media=ad&&ad.media&&ad.media[0]?String(ad.media[0]).slice(0,2000000):'';
+    s.adBreak={until:Date.now()+dur*1000,durationSec:dur,
+     media:(/^(https:\/\/|data:image\/|data:video\/)/.test(media)?media:''),
+     link:ad&&/^https:\/\//.test(ad.link||'')?ad.link:'',
+     test:!media};
+    s.seq=(s.seq||0)+1;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='voice'){s.voice=b.voice==='female'?'female':'male';lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='say'){const text=String(b.text||'').trim().slice(0,300);
     if(!text)return send(res,400,{error:'Pehle kuch type karo, phir AI se bulwao'});
