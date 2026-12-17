@@ -17442,7 +17442,7 @@ function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function tok(){try{return localStorage.getItem('pga_api_token')||''}catch(e){return ''}}
 function atok(){try{return localStorage.getItem('pga_admin_token')||''}catch(e){return ''}}
-var state=null,lastSeq=0,voiceOn=true,prevSlots={},flashMap={},flashTimer=null,canWatch=false,viewers=0,viewingSent=false,subSent=false;
+var state=null,lastSeq=0,voiceOn=true,prevSlots={},flashMap={},flashTimer=null,killNameTimer=null,canWatch=false,viewers=0,viewingSent=false,subSent=false;
 try{voiceOn=localStorage.getItem('pga_lb_voice')!=='0'}catch(e){}
 var css=document.createElement('style');
 css.textContent=
@@ -17516,7 +17516,33 @@ css.textContent=
 +'.lb-border-name.long{text-align:left}'
 +'.lb-border-name.long .lb-bn-in{animation:lbBnScroll 9s linear infinite;padding-right:48px}'
 +'@keyframes lbBnScroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}'
-+'.lb-viewers{flex:none;font-weight:900;color:#fff;background:rgba(255,45,85,.18);border:1.5px solid rgba(255,45,85,.65);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}';
++'.lb-viewers{flex:none;font-weight:900;color:#fff;background:rgba(255,45,85,.18);border:1.5px solid rgba(255,45,85,.65);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}'
++'/* Scoreboard sudhaar (Abdullah 2026-12-17): winner sona premium, elim alag laal-gahra aur last me, dead narangi, kill hara; text border ke bahar kabhi nahi, font auto chhota */'
++'.lb-row{flex-wrap:wrap;overflow:hidden;box-sizing:border-box;max-width:100%}'
++'.lb-slot{font-size:clamp(11px,3.4vw,13px);white-space:nowrap}'
++'.lb-team{flex:1 1 76px;min-width:0;overflow-wrap:anywhere;word-break:break-word;line-height:1.25}'
++'.lb-tag{max-width:100%;white-space:nowrap;font-size:clamp(10px,3vw,12px)}'
++'.lb-kills{min-width:44px}'
++'.lb-row.booyah{background:linear-gradient(120deg,rgba(255,197,49,.30),rgba(255,149,0,.16) 55%,rgba(60,35,0,.55));border:2px solid var(--gold);padding:12px}'
++'.lb-row.booyah .lb-team{font-family:Orbitron;font-weight:900;letter-spacing:.5px;color:#ffe9a8;text-shadow:0 0 12px rgba(255,197,49,.9)}'
++'.lb-row.booyah .lb-kills b{font-size:24px;color:#ffd60a;text-shadow:0 0 14px rgba(255,214,10,.95)}'
++'.lb-row.elim{opacity:.82;filter:none;background:linear-gradient(120deg,rgba(120,10,35,.55),rgba(35,8,18,.75));border-color:rgba(255,45,85,.55)}'
++'.lb-row.elim .lb-slot{background:linear-gradient(180deg,#8a8f9e,#555b6e);color:#e8eaf2}'
++'.lb-row.elim .lb-team{color:#ffb3c1}'
++'.lb-row.has-dead{border-color:rgba(255,149,0,.85);background:linear-gradient(120deg,rgba(255,149,0,.18),rgba(255,45,85,.08));box-shadow:inset 4px 0 0 #ff9500}'
++'.lb-team.lb-killname{color:#7dffb0;font-family:Orbitron;font-weight:900;text-shadow:0 0 12px rgba(48,209,88,.95);animation:lbKillPop .35s ease-out}'
++'@keyframes lbKillPop{0%{transform:scale(.82);opacity:.3}60%{transform:scale(1.07)}100%{transform:scale(1);opacity:1}}'
++'.lb-border-name{font-size:clamp(11px,3.8vw,14px);box-sizing:border-box}'
++'.lb-prow{display:flex;gap:6px;align-items:stretch;max-width:100%}'
++'.lb-prow .lb-pchip{flex:1 1 auto;min-width:0;width:auto}'
++'.lb-pchip .pn{overflow-wrap:anywhere;word-break:break-word;line-height:1.3}'
++'.lb-pk{flex:none;display:flex;align-items:center;gap:4px}'
++'.lb-pk button{width:38px;min-height:52px;border-radius:11px;cursor:pointer;font-weight:900;font-size:15px;border:1.5px solid var(--line);color:#fff;padding:2px}'
++'.lb-pk .pk-plus{background:linear-gradient(180deg,#30d158,#1a9e46);border-color:#30d158;color:#04150a}'
++'.lb-pk .pk-minus{background:rgba(255,45,85,.20);border-color:rgba(255,45,85,.7);color:#ffb3c1}'
++'.lb-pk .pk-count{min-width:34px;text-align:center;font-weight:900;color:var(--gold);font-size:14px;white-space:nowrap}'
++'.lb-ad-slot{overflow:hidden;box-sizing:border-box;max-width:100%}'
+;
 document.head.appendChild(css);
 
 /* ---------- CLIENT: Live page par video + score board ---------- */
@@ -17581,9 +17607,13 @@ function renderClient(){
   +'<div class="lb-rows">'+slots.map(function(s){
    var fl=state.rgbOn!==false&&flashMap[s.slot]&&flashMap[s.slot].until>Date.now()?' flash-'+flashMap[s.slot].kind:'';
    if(s.empty)return '<div class="lb-row" style="opacity:.5"><span class="lb-slot">SLOT '+s.slot+'</span><span class="lb-team">Empty slot</span></div>';
-   return '<div class="lb-row'+(s.elim?' elim':'')+(s.booyah?' booyah':'')+fl+'">'
+   var lk=state.lastKill&&state.lastKill.slot===s.slot&&Date.now()-(state.lastKill.at||0)<3000?state.lastKill:null;
+   var hasDead=!s.elim&&!s.booyah&&(s.players||[]).some(function(p){return p.dead});
+   var nm=lk?('🎯 '+lk.name+' +1 KILL'):s.team;
+   var fs=nm.length>26?'11.5px':nm.length>18?'12.5px':nm.length>12?'13.5px':'14.5px';
+   return '<div class="lb-row'+(s.elim?' elim':'')+(s.booyah?' booyah':'')+(hasDead?' has-dead':'')+fl+'">'
     +'<span class="lb-slot">SLOT '+s.slot+'</span>'
-    +'<span class="lb-team">'+esc(s.team)+'</span>'
+    +'<span class="lb-team'+(lk?' lb-killname':'')+'" style="font-size:'+fs+'">'+esc(nm)+'</span>'
     +marksHtml(s.players)
     +(s.booyah?'<span class="lb-tag booyah">🏆 BOOYAH</span>':s.elim?'<span class="lb-tag elim">ELIMINATED</span>':'')
     +'<span class="lb-kills"><b>'+(s.kills||0)+'</b><span>KILLS</span></span></div>'}).join('')
@@ -17695,12 +17725,15 @@ function applyState(s,cw){if(cw!==undefined)canWatch=!!cw;
     else if(sl.elim&&!pv.elim)kind='elim';
     else if((sl.kills||0)>(pv.kills||0))kind='kill';
     else if((sl.players||[]).some(function(pl,i){return pl.dead&&!(pv.players&&pv.players[i]&&pv.players[i].dead)}))kind='dead';
-    if(kind){var lbl=kind==='kill'?('🎯 '+sl.team+' +1 KILL'):kind==='elim'?('💀 '+sl.team+' ELIMINATED'):kind==='dead'?('⚠️ '+sl.team+' — ek player DOWN'):('🏆 WINNER :- '+sl.team);
+    if(kind){var lbl=kind==='kill'?('🎯 '+((s.lastKill&&s.lastKill.slot===sl.slot&&s.lastKill.name)?s.lastKill.name:sl.team)+' +1 KILL'):kind==='elim'?('💀 '+sl.team+' ELIMINATED'):kind==='dead'?('⚠️ '+sl.team+' — ek player DOWN'):('🏆 WINNER :- '+sl.team);
      flashMap[sl.slot]={kind:kind,until:nowF+(kind==='booyah'?6000:3200),label:lbl};anyFlash=true}}
    prevSlots[sl.slot]=JSON.parse(JSON.stringify(sl))});
   if(anyFlash){clearTimeout(flashTimer);flashTimer=setTimeout(function(){
    var b=$('pgaLbBox');if(b)b.__html='';renderClient()},6300)}}
  state=s;armScheduleTimer(s);armAdTimer(s);
+ if(s&&s.lastKill&&Date.now()-(s.lastKill.at||0)<3000){clearTimeout(killNameTimer);
+  killNameTimer=setTimeout(function(){var b=$('pgaLbBox');if(b)b.__html='';renderClient()},
+   Math.max(150,3100-(Date.now()-(s.lastKill.at||0))))}
  if(s&&s.lastEvent&&s.lastEvent.seq>lastSeq){
   var fresh=Date.now()-(s.lastEvent.at||0)<20000;
   if(lastSeq>0&&fresh&&!(s.lastEvent.text===localSayText&&Date.now()-localSayAt<20000))speak(s.lastEvent.text,s.lastEvent.voice);
@@ -17835,7 +17868,7 @@ function renderAdmin(){
   return '<div class="lb-ad-slot'+(sl.elim?' elim':'')+'">'
    +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'
    +'<span class="lb-slot">SLOT '+sl.slot+'</span>'
-   +'<b style="font-size:18px;flex:1;min-width:120px">'+esc(sl.team)+(sl.rank?' <span style="font-size:13px;color:var(--gold)">💎 '+esc(sl.rank)+'</span>':'')+'<br><span style="font-size:13px;opacity:.85">👥 '+(sl.players||[]).filter(function(p){return !p.dead}).length+'/'+(sl.players||[]).length+' alive</span></b>'
+   +'<b style="font-size:18px;flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word">'+esc(sl.team)+(sl.rank?' <span style="font-size:13px;color:var(--gold)">💎 '+esc(sl.rank)+'</span>':'')+'<br><span style="font-size:13px;opacity:.85">👥 '+(sl.players||[]).filter(function(p){return !p.dead}).length+'/'+(sl.players||[]).length+' alive</span></b>'
    +marksHtml(sl.players)
    +'<span class="lb-kills"><b>'+(sl.kills||0)+'</b><span>KILLS</span></span></div>'
    +(locked?'<div class="lb-lockbar">🔒 ELIMINATED — LOCK hai, galti se nahi chhedega'
@@ -17843,15 +17876,18 @@ function renderAdmin(){
    +'<div style="display:flex;gap:8px;margin-bottom:8px">'
    +'<button type="button" class="lb-big lb-kill" data-lb-kill="'+sl.slot+'"'+dis+'>🎯 KILL +1</button>'
    +'<button type="button" class="lb-big lb-killm" data-lb-killm="'+sl.slot+'"'+dis+' aria-label="Kill minus">−1</button></div>'
-   +'<b style="display:block;margin:4px 0 8px">👥 Player Dead / Revival — jo banda mara uske naam par tap karo (|||| → |||/)</b>'
+   +'<b style="display:block;margin:4px 0 8px">👥 Player Dead / Revival — jo banda mara uske naam par tap karo (|||| → |||/). Har bande ke aage 🎯 kill +1 / −1 hai — plus karne par uska naam live slot par 2-3 second dikhega aur total bhi badhega.</b>'
    +'<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px">'
    +(sl.players||[]).map(function(p,i){
      var line=(sl.players||[]).map(function(q,j){
       return '<span style="color:'+(q.dead?'#ff2d55':'var(--green)')+'">'+(q.dead?'/':'|')+'</span>'}).join('');
-     return '<button type="button" class="lb-pchip'+(p.dead?' dead':'')+'" data-lb-player="'+sl.slot+':'+i+'"'+dis+'>'
+     return '<div class="lb-prow"><button type="button" class="lb-pchip'+(p.dead?' dead':'')+'" data-lb-player="'+sl.slot+':'+i+'"'+dis+'>'
       +'<span class="pm">'+line+'</span>'
       +'<span class="pn">'+(p.captain?'👑 ':'')+esc(p.name)+(p.pgaid?' '+esc(p.pgaid):'')+(p.uid?' · UID '+esc(p.uid):'')+(p.dead?' — DEAD hai':' — zinda hai')+'</span>'
-      +'<span class="pa">'+(p.dead?'♻️ REVIVAL karo':'💀 DEAD karo')+'</span></button>'}).join('')
+      +'<span class="pa">'+(p.dead?'♻️ REVIVAL karo':'💀 DEAD karo')+'</span></button>'
+      +'<span class="lb-pk"><button type="button" class="pk-minus" data-lb-pkill="'+sl.slot+':'+i+':-1"'+dis+' aria-label="Kill minus">−1</button>'
+      +'<span class="pk-count">🎯 '+(p.kills||0)+'</span>'
+      +'<button type="button" class="pk-plus" data-lb-pkill="'+sl.slot+':'+i+':1"'+dis+' aria-label="Kill plus">+1</button></span></div>'}).join('')
    +'</div>'
    +'<div style="display:flex;gap:8px">'
    +'<button type="button" class="lb-tog'+(sl.elim?' on-elim':'')+'" data-lb-elim="'+sl.slot+'"'+dis+'>💀 ELIMINATED</button>'
@@ -18032,6 +18068,9 @@ setInterval(function(){
   if(k){post({action:'kill',slot:+k.getAttribute('data-lb-kill'),delta:1}).catch(function(){});return}
   var km=e.target.closest('[data-lb-killm]');
   if(km){post({action:'kill',slot:+km.getAttribute('data-lb-killm'),delta:-1}).catch(function(){});return}
+  var pk=e.target.closest('[data-lb-pkill]');
+  if(pk){var pp=pk.getAttribute('data-lb-pkill').split(':');
+   post({action:'playerKill',slot:+pp[0],index:+pp[1],delta:+pp[2]}).catch(function(){});return}
   var pl=e.target.closest('[data-lb-player]');
   if(pl){var parts=pl.getAttribute('data-lb-player').split(':');
    post({action:'player',slot:+parts[0],index:+parts[1]}).catch(function(){});return}

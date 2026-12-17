@@ -567,7 +567,7 @@ function lbSlots(m,old){
    const acc=uid?regAccByUid(uid):null;
    const nm=String(raw.ign||raw.name||(acc&&acc.name)||('Player '+(i+1))).slice(0,40);
    const prevPl=prev&&(prev.players||[]).find(x=>(uid&&String(x.uid||'')===uid)||x.name===nm);
-   players.push({name:nm,uid:uid,pgaid:acc?(acc.pgaid||''):'',captain:i===0,dead:!!(prevPl&&prevPl.dead)})}
+   players.push({name:nm,uid:uid,pgaid:acc?(acc.pgaid||''):'',captain:i===0,dead:!!(prevPl&&prevPl.dead),kills:prevPl?(prevPl.kills||0):0})}
   slots.push({slot:n,team:String(bk.team||('SLOT '+n)).slice(0,60),empty:false,rank:bk.rank||'',
    captainUid:bk.cap_uid||'',captainName:bk.cap_name||'',captainPgaid:bk.cap_pgaid||'',
    kills:prev?(prev.kills||0):0,elim:!!(prev&&prev.elim),booyah:!!(prev&&prev.booyah),players})}
@@ -950,7 +950,16 @@ const __pgaHandler=async(req,res)=>{
    if(!slot)return send(res,404,{error:'Slot not found'});
    if(slot.empty)return send(res,400,{error:'This slot is empty. No squad is booked on this slot yet.'});
    if(act==='kill'){const d=parseInt(b.delta)||1;slot.kills=Math.max(0,(slot.kills||0)+d);
-    if(d>0)lbEvent(s,'kill',slot.team+' ka ek aur kill! Total '+slot.kills+' kills ho gaye hain. Kya baat hai!');
+    if(d>0){s.lastKill=null;lbEvent(s,'kill',slot.team+' ka ek aur kill! Total '+slot.kills+' kills ho gaye hain. Kya baat hai!')}
+    lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='playerKill'){const i=parseInt(b.index);const pl=slot.players[i];
+    if(!pl)return send(res,404,{error:'Player not found'});
+    const d=parseInt(b.delta)||1;const before=pl.kills||0;
+    pl.kills=Math.max(0,before+d);const eff=pl.kills-before;
+    slot.kills=Math.max(0,(slot.kills||0)+eff);
+    if(eff>0){s.lastKill={slot:slot.slot,name:pl.name,at:Date.now()};
+     lbEvent(s,'kill',pl.name+' ka kill! '+slot.team+' total '+slot.kills+' kills ho gaye hain. Kya baat hai!')}
+    else s.seq=(s.seq||0)+1;
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='player'){const i=parseInt(b.index);const pl=slot.players[i];
     if(!pl)return send(res,404,{error:'Player not found'});
