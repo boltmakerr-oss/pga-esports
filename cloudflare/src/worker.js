@@ -667,7 +667,8 @@ async function isolateFetchInner(request, env, ctx) {
   try {
     const age = Date.now() - isoRefreshAt;
     let tables = null, need = false;
-    if (pth.startsWith('/api/call/')) { tables = ['settings','accounts','sessions','admins','admin_sessions','call_history','notifications','tickets']; need = age > 700; }
+    if (pth === '/api/session-check' || pth === '/api/login') { tables = ['sessions','accounts']; need = age > 500; }
+    else if (pth.startsWith('/api/call/')) { tables = ['settings','accounts','sessions','admins','admin_sessions','call_history','notifications','tickets']; need = age > 700; }
     else if (pth === '/api/admin/notifications' || pth === '/api/admin/seen') { tables = ['notifications','accounts','bookings','matches','tickets','settings','admins','admin_sessions']; need = age > 900; }
     else if (request.method === 'POST' && !pth.startsWith('/api/analytics')) { need = age > 1200; }
     else if (pth.startsWith('/api/admin/')) { tables = ['accounts','admins','admin_sessions','matches','bookings','notifications','tickets','proofs','settings','call_history','match_records']; need = age > 2500; }

@@ -18949,5 +18949,33 @@ document.addEventListener('click',function(e){
   .catch(function(){b.disabled=false;b.textContent='⚠️ Proof load nahi hua — dobara tap karo'});
 });
 </script>
+
+<script id="pga-one-phone-check">
+/* EK ACCOUNT EK PHONE PAKKA (Abdullah 2026-12-17): dusre phone login
+   hote hi pehla phone 1 second ke andar logout, koi bhi page par ho.
+   Pehle check 20 second wale poll par tha aur backup mode me push band
+   hai, isliye kabhi 2 second kabhi kabhi hota hi nahi tha. Ab halka
+   session-check har 1 second (sirf login + page dikh raha ho tab),
+   ek time par ek hi request. */
+(function(){'use strict';
+var busy=false;
+function check(){
+ if(busy||document.hidden)return;
+ var t='';try{t=localStorage.getItem('pga_api_token')||''}catch(e){}
+ if(!t)return;
+ busy=true;
+ fetch('/api/session-check',{headers:{Authorization:'Bearer '+t}})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){
+    busy=false;
+    if(r.status===401&&j.kicked&&window.__pgaOtherDeviceLogout)
+      window.__pgaOtherDeviceLogout(j.error);
+  })})
+  .catch(function(){busy=false});
+}
+setInterval(check,1000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
+window.addEventListener('focus',check);
+})();
+</script>
 </body>
 </html>

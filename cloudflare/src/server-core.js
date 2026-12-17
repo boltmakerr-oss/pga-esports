@@ -168,6 +168,7 @@ async function refreshFromTurso(list){
    db.exec('COMMIT');
   }catch(e){try{db.exec('ROLLBACK')}catch(_){}throw e}
   dataVersion++;global.__pubState=null;
+  try{sessCache.clear();accCache.clear()}catch(e){} /* EK PHONE FIX: dusre isolate ke login se revoked session cache me zinda rehta tha, purana phone logout hi nahi hota tha */
   return true;
  })().finally(()=>{__refreshing=null});
  return __refreshing;
@@ -357,9 +358,9 @@ const parseJ=x=>{try{return x?JSON.parse(x):null}catch{return null}};
 const sessCache=new Map(),accCache=new Map();
 function authLite(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;
  let sc=sessCache.get(t);
- if(!sc||sc.exp<Date.now()){const row=db.prepare('SELECT account_id FROM sessions WHERE token=? AND revoked IS NULL').get(t);
+ if(!sc||sc.exp<Date.now()||sc.v!==dataVersion){const row=db.prepare('SELECT account_id FROM sessions WHERE token=? AND revoked IS NULL').get(t);
   if(!row){sessCache.delete(t);return null}
-  sc={id:row.account_id,exp:Date.now()+30000};if(sessCache.size>20000)sessCache.clear();sessCache.set(t,sc);}
+  sc={id:row.account_id,exp:Date.now()+3000,v:dataVersion}; /* EK PHONE: cache 30s tha, revoked session 30s zinda */if(sessCache.size>20000)sessCache.clear();sessCache.set(t,sc);}
  let ac=accCache.get(sc.id);
  if(!ac||ac.v!==dataVersion){const a=expireBan(db.prepare('SELECT * FROM accounts WHERE id=?').get(sc.id));
   if(!a){sessCache.delete(t);return null}
@@ -688,9 +689,16 @@ const __pgaHandler=async(req,res)=>{
    db.prepare('UPDATE accounts SET last_login=? WHERE id=?').run(now(),a.id);a.last_login=now();
    kickOldSessions(a.id); /* ek ID ek phone — purana phone auto logout */
    const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,a.id,now());pgaBump('logins');
+   await flushJournal().catch(()=>{}); /* EK PHONE: revoke+new session Turso par pakka, dusra isolate turant dekhe */
    return send(res,200,{token:t,account:pub(a)});
   }
   if(p==='/api/logout'){const t=(req.headers.authorization||'').replace('Bearer ','');db.prepare('DELETE FROM sessions WHERE token=?').run(t);try{sessCache.delete(t)}catch(e){}return send(res,200,{ok:true})}
+  if(p==='/api/session-check'){const tk=(req.headers.authorization||'').replace('Bearer ','');
+   if(!tk)return send(res,401,{error:'Please log in'});
+   const row=db.prepare('SELECT account_id,revoked FROM sessions WHERE token=?').get(tk);
+   if(row&&row.revoked)return send(res,401,{error:OTHER_DEVICE_MSG,kicked:true,code:'OTHER_DEVICE'});
+   if(!row)return send(res,401,{error:'Please log in'});
+   return send(res,200,{ok:true})}
   if(p==='/api/me'){settleEndedBookings();const lite=u.searchParams.get('lite')==='1';const a=lite?authLite(req):auth(req);
    if(a)return send(res,200,{account:lite?pubLite(a):pub(a)});
    const tk=(req.headers.authorization||'').replace('Bearer ','');
