@@ -2283,6 +2283,15 @@ body.day .chat-input input,body.day .ban-controls select{
 .slot.sel{background:linear-gradient(160deg,rgba(90,62,4,.95),rgba(40,28,2,.96))}
 .slot .slot-eagle{top:8px;right:auto;left:50%;transform:translateX(-50%);width:26px;height:26px;pointer-events:none}
 .slot b{display:block;white-space:nowrap}
+/* HEADING FIX (Abdullah 2026-12-17): UPCOMING MATCHES jaisi heading
+   upar-neeche bikhri thi — flex me text aur span alag item ban kar
+   toot rahe the. Ab har page heading ek line me, font screen hisaab se */
+.page-title{flex-wrap:nowrap;white-space:nowrap;font-size:clamp(17px,5.4vw,24px);letter-spacing:.8px;min-width:0}
+.page-title span{flex:none;white-space:nowrap}
+.page-title::before{width:30px;height:30px}
+.home-sec h2{white-space:nowrap;font-size:clamp(16px,5vw,27px);letter-spacing:.5px;overflow:hidden;text-overflow:ellipsis}
+.home-sec h2 span{white-space:nowrap}
+.back-row .page-title{overflow:hidden;text-overflow:ellipsis}
 /* chhote stat box: label ek line, font box ke hisaab se */
 .stat,.pstat{min-width:0;padding-left:2px;padding-right:2px}
 .stat b,.pstat b{font-size:clamp(15px,4.6vw,21px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
