@@ -39,3 +39,18 @@ for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'ot
     console.log('decoded', name);
   }
 }
+
+// Latest APK (binary push nahi hota, base64 tukdo se jod kar decode)
+{
+  let b64 = '';
+  for (let i = 0; ; i++) {
+    const p = join(cloudflareDir, 'scripts',
+      'PGA-ESPORTS.apk.b64.part' + String(i).padStart(2, '0'));
+    if (!existsSync(p)) break;
+    b64 += readFileSync(p, 'utf8').trim();
+  }
+  if (b64) {
+    writeFileSync(join(publicDir, 'PGA-ESPORTS.apk'), Buffer.from(b64, 'base64'));
+    console.log('decoded PGA-ESPORTS.apk');
+  }
+}

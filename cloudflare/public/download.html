@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PGA ESPORTS — Latest Version Download</title>
+<meta name="description" content="Download the latest version of the PGA ESPORTS app. Free practice matches, slot booking and live arena.">
+<link rel="icon" href="/icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;
+ background:radial-gradient(900px 500px at 50% -10%,#3a0d1c 0%,transparent 60%),
+ linear-gradient(160deg,#12060d,#050510 70%);color:#fff;
+ font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:center}
+.card{width:100%;max-width:400px;background:linear-gradient(160deg,#1a0b14,#0a0a1a);
+ border:2px solid #ff2d55;border-radius:28px;padding:34px 24px 28px;
+ box-shadow:0 0 40px rgba(255,45,85,.45)}
+.logo{width:110px;height:110px;border-radius:50%;object-fit:cover;
+ border:3px solid #ffb300;box-shadow:0 0 24px rgba(255,179,0,.75)}
+h1{margin:18px 0 4px;font-size:clamp(24px,7vw,32px);letter-spacing:1px}
+h1 .red{color:#ff2d55;text-shadow:0 0 16px rgba(255,45,85,.8)}
+.latest{margin:10px auto 4px;display:inline-block;background:rgba(255,179,0,.14);
+ border:1px solid #ffb300;color:#ffb300;font-weight:900;border-radius:999px;
+ padding:7px 18px;font-size:16px;text-shadow:0 0 10px rgba(255,179,0,.6)}
+p{color:#ffd7de;font-weight:600;line-height:1.5;margin:14px 0 4px}
+.btn{display:block;width:100%;margin:22px 0 6px;padding:17px 14px;border-radius:999px;
+ background:linear-gradient(135deg,#ffb300,#ff7a00);color:#1a1200;font-weight:900;
+ font-size:19px;text-decoration:none;box-shadow:0 8px 22px rgba(255,140,0,.45)}
+.btn:active{transform:scale(.98)}
+.steps{text-align:left;margin:20px auto 0;max-width:320px;color:#c9d6f2;
+ font-weight:600;line-height:1.65;font-size:15px}
+.steps b{color:#ffb300}
+.small{margin-top:20px;font-size:13px;color:#8fa3c8;font-weight:600;line-height:1.5}
+.small a{color:#ffb300}
+</style>
+</head>
+<body>
+<div class="card">
+ <img class="logo" src="/eagle-640.jpg?v=2" alt="PGA ESPORTS eagle logo">
+ <h1>PGA <span class="red">ESPORTS</span></h1>
+ <div class="latest">⭐ Latest Version <span id="ver">…</span></div>
+ <p>Download the latest PGA ESPORTS app and install it. Your account, bookings and data stay safe.</p>
+ <a class="btn" href="/PGA-ESPORTS.apk" download>⬇️ Download Latest APK</a>
+ <div class="steps">
+  <b>1.</b> Tap the download button above.<br>
+  <b>2.</b> Open the downloaded file and tap <b>Install</b>.<br>
+  <b>3.</b> Open the app — you will stay logged in.
+ </div>
+ <p class="small">Old version band ho gaya ho to yahi latest version install karo, sab chal jayega.<br>
+ Website: <a href="/">pgaesports.pages.dev</a></p>
+</div>
+<script>
+fetch('/api/app-version',{cache:'no-store'}).then(function(r){return r.json()})
+ .then(function(j){if(j&&j.latestVersion)
+  document.getElementById('ver').textContent='v'+j.latestVersion;})
+ .catch(function(){document.getElementById('ver').textContent='';});
+</script>
+</body>
+</html>
