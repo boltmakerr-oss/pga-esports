@@ -17309,7 +17309,36 @@ function adMediaEl(ad){var wrap=document.createElement('div');
   setInterval(function(){idx=(idx+1)%ad.media.length;
    wrap.scrollTo({left:wrap.clientWidth*idx,behavior:'smooth'})},4000)}
  return wrap}
-function renderAds(ads){if(adClosed||!ads||!ads.length)return;
+/* AD BANNER PAKKA (Abdullah 2026-12-17): ek phone me test ad, dusre me
+   banner gayab — wajah ad board khali hone par jagah hi band ho jati thi.
+   Ab: asal sponsor ad ho to SAB account sab phone par wahi chalega.
+   Asal ad na ho to jagah gayab nahi hogi — Deadly (#10001) ko TEST AD
+   dikhega taaki pata chale kahan-kahan show hoga, baki sab ko PGA
+   ESPORTS ka apna house banner (test wala nahi). Real ad judte hi
+   test/house apne aap hat jayega, sabko real banner milega. */
+function isDeadly(){try{var u=(typeof me==='function')?me():null;
+  if(u&&(String(u.uid)==='8777611118'||u.pgaid==='#10001'))return true;
+  var sess=localStorage.getItem('pga_session')||'';
+  return sess.indexOf('8777611118')>=0}catch(e){return false}}
+function fallbackAd(slotName){
+ var deadly=isDeadly();
+ return{link:'#',type:'house',house:true,test:deadly,
+  media:[],slot:slotName,
+  title:deadly?'🧪 TEST AD — PGA ESPORTS':'🦅 PGA ESPORTS',
+  sub:deadly?('Ye test banner hai · jagah: '+slotName+' · real ad aate hi sabko real banner dikhega')
+            :'FREE MATCHES · Practice · BOOYAH — apna slot book karo!'};
+}
+function houseAdEl(ad){var d=document.createElement('div');
+ d.style.cssText='display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;'
+  +'background:linear-gradient(120deg,#2a0a12,#0b1e3f 60%,#16040a);border:1.5px solid '
+  +(ad.test?'#ffd84d':'rgba(255,45,85,.65)')+';color:#fff;min-height:64px;box-sizing:border-box';
+ d.innerHTML='<img src="eagle-640.jpg?v=2" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none">'
+  +'<span style="min-width:0"><b style="display:block;font-size:16px;letter-spacing:.4px">'+ad.title+'</b>'
+  +'<span style="display:block;font-size:12.5px;font-weight:700;opacity:.88;line-height:1.35">'+ad.sub+'</span></span>'
+  +'<span style="margin-left:auto;flex:none;font-size:9px;letter-spacing:2px;opacity:.8">'+(ad.test?'TEST':'SPONSOR')+'</span>';
+ return d}
+function renderAds(ads){if(adClosed)return;
+ if(!ads||!ads.length)ads=[fallbackAd('home')];
  var slots=[].slice.call(document.querySelectorAll('.pga-ad-slot'));
  /* din me 25 ad ke baad: sirf 1-2 banner (home+leaderboard) aur close
     button tabhi aayega; usse pehle close nahi. Count client ko kabhi
@@ -17319,9 +17348,11 @@ function renderAds(ads){if(adClosed||!ads||!ads.length)return;
   var slotName=box.getAttribute('data-ad-slot');
   if(reduced&&slotName!=='home'&&slotName!=='leaderboard'){box.style.display='none';return}
   var ad=ads[i%ads.length];box.innerHTML='';
-  var a=document.createElement('a');a.href=ad.link;a.target='_blank';
+  if(ad.house)ad=fallbackAd(slotName);
+  var a=document.createElement('a');a.href=ad.link||'#';a.target='_blank';
   a.rel='noopener sponsored';a.style.cssText='display:block;position:relative';
-  a.appendChild(adMediaEl(ad));
+  a.appendChild(ad.house?houseAdEl(ad):adMediaEl(ad));
+  if(ad.house)a.addEventListener('click',function(ev){ev.preventDefault()});
   var tag=document.createElement('span');tag.textContent='SPONSOR';
   tag.style.cssText='position:absolute;right:6px;bottom:4px;font-size:9px;letter-spacing:2px;color:#fff;text-shadow:0 1px 3px #000;opacity:.85';
   a.appendChild(tag);box.appendChild(a);
@@ -17342,9 +17373,17 @@ function renderAds(ads){if(adClosed||!ads||!ads.length)return;
   if(window.IntersectionObserver){var io=new IntersectionObserver(function(es){
     es.forEach(function(e){if(e.isIntersecting){impression();io.disconnect()}})});
    io.observe(box)}else impression()})}
-post('/api/analytics/visit',{deviceId:deviceId()})
- .then(function(r){return r.json()}).then(function(j){adSeenToday=(j&&j.adCountToday)||0;renderAds(j&&j.ads)})
- .catch(function(){});
+var __lastAds=null;
+function loadAds(){post('/api/analytics/visit',{deviceId:deviceId()})
+ .then(function(r){if(!r.ok)throw 0;return r.json()})
+ .then(function(j){adSeenToday=(j&&j.adCountToday)||0;__lastAds=(j&&j.ads)||null;renderAds(__lastAds)})
+ .catch(function(){renderAds(__lastAds)})}
+loadAds();
+setInterval(function(){if(!document.hidden)renderAds(__lastAds)},15000); /* login/account badle to test/house turant sahi ho */
+window.__pgaRenderAds=function(){renderAds(__lastAds)};
+setInterval(function(){try{if(window.PgaApp&&PgaApp.setAccount){
+ var u=(typeof me==='function')?me():null;
+ PgaApp.setAccount(u?String(u.uid||''):'',u?String(u.pgaid||''):'')}}catch(e){}},5000);
 function exit(){var sec=Math.round((Date.now()-start)/1000);
  if(sec<1)return;start=Date.now();
  try{var blob=new Blob([JSON.stringify({seconds:sec})],{type:'application/json'});
