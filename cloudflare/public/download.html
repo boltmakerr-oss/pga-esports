@@ -81,7 +81,7 @@ p{color:#ffd7de;font-weight:600;line-height:1.55;margin:16px 0 4px}
 .bar{position:absolute;left:0;top:0;bottom:0;width:0%;
  background:linear-gradient(135deg,#2ee66b,#00b84f);transition:width .2s linear}
 .btn .lbl{position:relative;z-index:2}
-.install{display:none;width:100%;margin:14px 0 6px;padding:18px 14px;border:0;cursor:pointer;
+.install{display:none;text-decoration:none;text-align:center;width:100%;margin:14px 0 6px;padding:18px 14px;border:0;cursor:pointer;
  border-radius:999px;transform:translateZ(38px);font-family:inherit;
  background:linear-gradient(135deg,#2ee66b,#00b84f);color:#04150a;font-weight:900;font-size:20px;
  box-shadow:0 12px 28px rgba(0,200,90,.5),inset 0 1px 0 rgba(255,255,255,.6)}
@@ -89,7 +89,7 @@ p{color:#ffd7de;font-weight:600;line-height:1.55;margin:16px 0 4px}
 @media (prefers-reduced-motion:reduce){
  *{animation:none!important;transition:none!important}}
 </style>
-</head>
+<style>/* pga-scrollbar-hide */html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}</style></head>
 <body>
 <div class="stars"></div>
 <div class="scene">
@@ -100,7 +100,7 @@ p{color:#ffd7de;font-weight:600;line-height:1.55;margin:16px 0 4px}
  <div class="latest">⭐ Latest Version <span id="ver">…</span></div>
  <p>Download the latest PGA ESPORTS app and install it. Your account, bookings and data stay safe.</p>
  <button class="btn" id="dlBtn" type="button"><span class="bar" id="dlBar"></span><span class="lbl" id="dlLbl">⬇️ Download Latest APK</span></button>
- <button class="install" id="installBtn" type="button">📲 Install Karo</button>
+ <a class="install" id="installBtn" href="https://boltmakerr-oss.github.io/pga-install.html?auto=1">📲 Install Karo</a>
  <div class="saved" id="savedNote">✅ Download complete! File phone ke <b>Downloads</b> folder me save ho gayi hai.<br>Upar <b>Install Karo</b> dabao, ya Downloads folder se PGA-ESPORTS.apk khol kar Install karo.</div>
  <div class="steps">
   <b>1.</b> Tap the download button above.<br>
@@ -127,8 +127,27 @@ fetch('/api/app-version',{cache:'no-store'}).then(function(r){return r.json()})
  function saveFile(url){
   var a=document.createElement('a');a.href=url;a.download='PGA-ESPORTS.apk';
   document.body.appendChild(a);a.click();a.remove();}
- inst.addEventListener('click',function(){
-  if(blobUrl){saveFile(blobUrl);}else{window.location.href='/PGA-ESPORTS.apk';}});
+ /* INSTALL FIX (Abdullah 2026-12-17): pehle Install button wahi blob link
+    dobara click karta tha — Android WebView blob se installer khol hi nahi
+    sakta, aur purane app me DownloadListener bhi nahi hai, isliye tap par
+    kuch hota hi nahi tha. Purana app pages.dev link ko apne WebView me
+    rakhta hai lekin dusre host ka link phone ke browser ko deta hai, isliye
+    app me Install hamari apni GitHub Pages install page kholta hai — Chrome
+    wahan se asal PGA-ESPORTS.apk (sahi MIME) Downloads me utaar kar
+    installer deta hai. Browser me seedha asal APK link. Naye app me
+    PgaApp.downloadApk ho to native DownloadManager chalega. */
+ var inApp=false;try{inApp=!!(window.PgaApp&&PgaApp.isApp&&PgaApp.isApp())}catch(e){}
+ var INSTALL_PAGE='https://boltmakerr-oss.github.io/pga-install.html?auto=1';
+ var APK_URL='https://pgaesports.pages.dev/PGA-ESPORTS.apk';
+ inst.href=inApp?INSTALL_PAGE:'/PGA-ESPORTS.apk';
+ inst.addEventListener('click',function(e){
+  try{if(inApp&&window.PgaApp&&typeof PgaApp.downloadApk==='function'){
+   e.preventDefault();PgaApp.downloadApk(APK_URL);
+   note.innerHTML='⬇️ Download phone me shuru ho gaya hai. Upar notification me download dikhega — pura hone par use dabao, installer khulega, wahan <b>Install</b> dabao.';
+   note.style.display='block';return}}catch(err){}
+  /* baki haal me asal link chalne do: app me Chrome khulega, browser me
+     asal APK file milegi. Blob par kabhi bharosa nahi. */
+ });
  btn.addEventListener('click',function(){
   if(busy)return;busy=true;btn.disabled=true;
   inst.style.display='none';note.style.display='none';
@@ -152,7 +171,10 @@ fetch('/api/app-version',{cache:'no-store'}).then(function(r){return r.json()})
     blobUrl=URL.createObjectURL(blob);
     bar.style.width='100%';
     lbl.textContent='✅ Download Complete — 100%';
-    saveFile(blobUrl); /* file Downloads folder me save */
+    if(!inApp)saveFile(blobUrl); /* browser me file Downloads me save;
+       app ke WebView me blob save hota hi nahi, isliye wahan jhootha
+       "save ho gayi" nahi bolenge */
+    if(inApp)note.innerHTML='✅ Download 100% ho gaya. Ab <b>Install Karo</b> dabao — Chrome khulega aur file Downloads me save hokar installer aayega, wahan <b>Install</b> dabana hoga. (Purana app khud file save nahi kar sakta, isliye Chrome me ek baar download chalega.)';
     inst.style.display='block';note.style.display='block';
     busy=false;btn.disabled=false;
    });
@@ -160,7 +182,7 @@ fetch('/api/app-version',{cache:'no-store'}).then(function(r){return r.json()})
    /* fetch fail ho to seedha normal download, percent nahi dikhega */
    bar.style.width='0%';lbl.textContent='⬇️ Download Latest APK';
    busy=false;btn.disabled=false;
-   window.location.href='/PGA-ESPORTS.apk';
+   window.location.href=inApp?INSTALL_PAGE:'/PGA-ESPORTS.apk';
   });
  });
 })();

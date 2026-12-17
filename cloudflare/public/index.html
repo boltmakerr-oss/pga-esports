@@ -2993,6 +2993,16 @@ body.day .home-sec .sec-link{color:#141b2e}
           <div class="field"><label>🏁 Live End Date &amp; Time (manual — khali = auto 1.5 ghanta)</label>
             <input id="nmEndTime" type="datetime-local" aria-label="New match live end date and time"></div>
         </div>
+        <div style="border:2px solid var(--gold);border-radius:16px;padding:12px;margin:4px 0 14px">
+          <b style="letter-spacing:.6px">⏱️ MATCH TIMERS — Booking · Password · Live</b>
+          <p style="color:var(--muted);font-weight:700;margin:6px 0 10px">Live Start dete hi ye apne aap bhar jayenge: booking 20 minute pehle khulegi, 5 minute pehle band, phir 5 minute password countdown, timer khatam hote hi Room ID/Password/QR sirf booked bande ko. Har time haath se badal sakte ho. Khaali chhodo to purana tareeka chalega.</p>
+          <div class="grid2">
+          <div class="field"><label>🎟️ Booking Khulegi (date &amp; time)</label><input id="nmBookOpen" type="datetime-local"></div>
+          <div class="field"><label>🔒 Booking Band Hogi</label><input id="nmBookClose" type="datetime-local"></div>
+          <div class="field"><label>🔑 Password Milega (timer khatam)</label><input id="nmPassAt" type="datetime-local"></div>
+          <div class="field"><label>🎟️ Booking Switch</label><select id="nmBookOn"><option value="1">✅ Booking ON</option><option value="0">🔒 Booking OFF</option></select></div>
+          </div></div>
+
         <div class="grid2">
           <div class="field"><label>Room ID (optional — sirf booked ko dikhega)</label><input id="nmRoom" aria-label="New match Room ID optional" placeholder="Optional — enter Room ID" autocomplete="off"></div>
           <div class="field"><label>Room Password (optional)</label><input id="nmPass" aria-label="New match Room Password optional" placeholder="Optional — enter password" autocomplete="off"></div>
@@ -3047,6 +3057,16 @@ body.day .home-sec .sec-link{color:#141b2e}
         <div class="field"><label>🔴 Live Start Date &amp; Time (manual schedule — timer + booking OK ke baad)</label><input id="adTime" type="datetime-local" aria-label="Live start date and time"></div>
         <div class="field"><label>🏁 Live End Date &amp; Time (manual schedule — khali chhodo to auto 1.5 ghanta)</label><input id="adEndTime" type="datetime-local" aria-label="Live end date and time"></div>
       </div>
+      <div style="border:2px solid var(--gold);border-radius:16px;padding:12px;margin:4px 0 14px">
+          <b style="letter-spacing:.6px">⏱️ MATCH TIMERS — Booking · Password · Live</b>
+          <p style="color:var(--muted);font-weight:700;margin:6px 0 10px">Live Start dete hi ye apne aap bhar jayenge: booking 20 minute pehle khulegi, 5 minute pehle band, phir 5 minute password countdown, timer khatam hote hi Room ID/Password/QR sirf booked bande ko. Har time haath se badal sakte ho. Khaali chhodo to purana tareeka chalega.</p>
+          <div class="grid2">
+          <div class="field"><label>🎟️ Booking Khulegi (date &amp; time)</label><input id="adBookOpen" type="datetime-local"></div>
+          <div class="field"><label>🔒 Booking Band Hogi</label><input id="adBookClose" type="datetime-local"></div>
+          <div class="field"><label>🔑 Password Milega (timer khatam)</label><input id="adPassAt" type="datetime-local"></div>
+          <div class="field"><label>🎟️ Booking Switch</label><select id="adBookOn"><option value="1">✅ Booking ON</option><option value="0">🔒 Booking OFF</option></select></div>
+          </div></div>
+
       <div id="adTimeStatus" style="font-weight:800;margin:-4px 0 12px"></div>
       <div class="grid2">
         <div class="field"><label>Current Room ID (optional — booked teams see it 10 min before the match)</label><input id="adRoom" placeholder="Optional — enter Room ID" autocomplete="off"></div>
@@ -3970,15 +3990,34 @@ function slotBooking(n,m){var list=matchBookings(m);
 function fmtTime(ts){if(!ts)return "Match time not set yet";
   return new Date(ts).toLocaleString("en-IN",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})}
 function matchTimeSet(m){m=m||settings;return !!(m&&m.timeSetByAdmin===true&&m.matchTime)}
-function bookingOpen(m){m=m||settings;return matchTimeSet(m)&&m.matchTime>Date.now()} /* booking open only after admin sets time, until match starts */
+function pgaNow(){return Date.now()+(window.__pgaClockOff||0)} /* server ghadi: phone ka time galat ho to bhi countdown sahi */
+function bookingOpen(m){m=m||settings;if(!matchTimeSet(m)||m.bookingEnabled===false)return false;
+  var now=pgaNow();
+  if(m.bookingOpenAt||m.bookingCloseAt||m.passwordAt)
+    return now>=(m.bookingOpenAt||0)&&now<(m.bookingCloseAt||m.matchTime);
+  return m.matchTime>now}
 function isLive(m){m=m||settings;if(!matchTimeSet(m))return false;
-  var now=Date.now();return now>=m.matchTime&&now<matchEndAt(m)}
-function roomUnlockAt(m){m=m||settings;return matchTimeSet(m)?m.matchTime-10*60000:null} /* ID/password opens 10 minutes before the match */
-function roomUnlocked(m){m=m||settings;return matchTimeSet(m)&&Date.now()>=roomUnlockAt(m)}
+  var now=pgaNow();return now>=m.matchTime&&now<matchEndAt(m)}
+function roomUnlockAt(m){m=m||settings;return matchTimeSet(m)?(m.passwordAt||m.matchTime-10*60000):null}
+function roomUnlocked(m){m=m||settings;return matchTimeSet(m)&&pgaNow()>=roomUnlockAt(m)}
+function matchPhase(m){m=m||settings;
+  if(!matchTimeSet(m))return{k:"notset",t:"⏳ Match time not set yet — booking closed",at:0};
+  var now=pgaNow(),st=matchStatus(m),mine=!!myBooking(m);
+  if(st==="finished")return{k:"finished",t:"🏁 Match finished",at:0};
+  if(st==="live")return{k:"live",t:"🔴 MATCH IS LIVE — ends in ",at:matchEndAt(m)};
+  if(m.bookingEnabled===false)return{k:"off",t:"🔒 Booking is OFF — match starts in ",at:m.matchTime};
+  if(m.bookingOpenAt&&now<m.bookingOpenAt)return{k:"wait",t:"🎟️ Booking opens in ",at:m.bookingOpenAt};
+  if(bookingOpen(m))return{k:"open",t:"🎟️ Booking OPEN — closes in ",at:m.bookingCloseAt||m.matchTime};
+  var pa=roomUnlockAt(m);
+  if(now<pa)return mine?{k:"pass",t:"🔑 Room ID / Password in ",at:pa}
+                        :{k:"closed",t:"🔒 Booking closed — match starts in ",at:m.matchTime};
+  return{k:"ready",t:mine?"✅ Room ID is out — match starts in ":"🔴 Match starts in ",at:m.matchTime};}
+function phaseText(m){var p=matchPhase(m);
+  return p.t+(p.at?fmtCountdown(p.at-pgaNow()):"");}
 function priceText(m){m=m||settings;return m.entryPrice>0?"₹"+m.entryPrice:"FREE"}
 function matchStatus(m){
   if(!matchTimeSet(m))return "notset";
-  var now=Date.now();
+  var now=pgaNow();
   if(now<m.matchTime)return "upcoming";
   if(now<matchEndAt(m))return "live";
   return "finished";
@@ -4537,7 +4576,7 @@ function matchDetailHTML(m){
   if(mine)btn='<button class="btn btn-cyan" data-action="goto-bookings" type="button" style="width:100%">✅ Slot '+mine.slot+' Booked — View Booking</button>';
   else if(!set)btn='<button class="btn btn-ghost" type="button" style="width:100%" disabled>🔒 Slot Booking Closed — Match Time Not Set Yet</button>';
   else if(st==="finished")btn='<button class="btn btn-ghost" type="button" style="width:100%" disabled>🏁 Match Finished</button>';
-  else if(!bookingOpen(m))btn='<button class="btn btn-ghost" type="button" style="width:100%" disabled>🔒 Slot Booking Closed — Match Started</button>';
+  else if(!bookingOpen(m))btn='<button class="btn btn-ghost" type="button" style="width:100%" disabled>'+esc(matchPhase(m).k==="wait"?"🎟️ Booking Not Open Yet":matchPhase(m).k==="off"?"🔒 Booking Is OFF":"🔒 Slot Booking Closed")+'</button>';
   else if(left<=0)btn='<button class="btn btn-ghost" type="button" style="width:100%" disabled>😢 All '+total+' Slots Full</button>';
   else btn='<button class="btn btn-gold" data-action="book" data-match="'+esc(m.id)+'" type="button">🎟️ BOOK SLOT — '+priceText(m)+'</button>';
   var cdLabel=st==="live"?"MATCH IS LIVE 🔥 — ENDS IN"
@@ -4562,6 +4601,7 @@ function matchDetailHTML(m){
       '<div class="stat"><b>'+left+'</b><span>SLOTS LEFT</span></div>'+
       '<div class="stat"><b>'+(m.entryPrice>0?"₹"+m.entryPrice:"₹0")+'</b><span>ENTRY FEE</span></div>'+
     '</div>'+
+    '<div data-phase-for="'+esc(m.id)+'" style="box-sizing:border-box;max-width:100%;overflow:hidden;text-align:center;font-weight:900;color:#fff;background:linear-gradient(135deg,rgba(255,45,85,.28),rgba(9,15,34,.92));border:1.5px solid var(--gold);border-radius:14px;padding:12px 10px;margin:12px 0;font-size:clamp(14px,4.4vw,18px);line-height:1.35;overflow-wrap:break-word">'+esc(phaseText(m))+'</div>'+
     '<div style="text-align:center;font-weight:800;color:var(--muted);letter-spacing:2px;font-size:13px">'+cdLabel+'</div>'+
     '<div class="countdown">'+cdBox("d","DAYS")+cdBox("h","HOURS")+cdBox("m","MINS")+cdBox("s","SECS")+'</div>'+
     '<div style="display:flex;justify-content:space-between;font-weight:800"><span>🎟️ Slots booked</span><span style="color:var(--gold)">'+taken+' / '+total+'</span></div>'+
@@ -4978,8 +5018,8 @@ function tickCountdown(){
   $$("[data-cd-part]").forEach(function(el){
     var m=matchById(el.dataset.cdFor);if(!m)return;
     var st=matchStatus(m),diff=0;
-    if(st==="upcoming")diff=m.matchTime-Date.now();
-    else if(st==="live")diff=matchEndAt(m)-Date.now();
+    if(st==="upcoming")diff=m.matchTime-pgaNow();
+    else if(st==="live")diff=matchEndAt(m)-pgaNow();
     diff=Math.max(0,diff);
     var vals={d:Math.floor(diff/86400000),h:Math.floor(diff/3600000)%24,
       m:Math.floor(diff/60000)%60,s:Math.floor(diff/1000)%60};
@@ -4987,19 +5027,27 @@ function tickCountdown(){
     if(el.textContent!==v)el.textContent=v;
   });
   /* Room ID unlock timers (sirf booked bande ke box me) */
+  $$("[data-phase-for]").forEach(function(el){
+    var m=matchById(el.dataset.phaseFor);if(!m)return;
+    var t=phaseText(m);if(el.textContent!==t)el.textContent=t;
+  });
   $$("[data-unlock-for]").forEach(function(el){
     var m=matchById(el.dataset.unlockFor);if(!m)return;
-    var t=matchTimeSet(m)?fmtCountdown(roomUnlockAt(m)-Date.now()):"--:--:--";
+    var t=matchTimeSet(m)?fmtCountdown(roomUnlockAt(m)-pgaNow()):"--:--:--";
     if(el.textContent!==t)el.textContent=t;
   });
   /* status badla (upcoming->live, booking band, ID unlock) to sab refresh */
   var sig=matches.map(function(m){
-    return m.id+":"+matchStatus(m)+":"+(roomUnlocked(m)?1:0)+":"+
+    return m.id+":"+matchStatus(m)+":"+matchPhase(m).k+":"+(roomUnlocked(m)?1:0)+":"+
       matchBookings(m).length;
   }).join("|");
   if(window.__matchSig&&window.__matchSig!==sig&&me()&&
      $("#bookModal").classList.contains("hidden")){
-    window.__matchSig=sig;renderAll();return;
+    window.__matchSig=sig;renderAll();
+    /* phase badla (booking khula/band, password time, live, end) — server
+       se taaza data lao taaki password bina refresh 1 second me aa jaye */
+    if(window.__pgaSync)window.__pgaSync();
+    return;
   }
   window.__matchSig=sig;
   /* ID unlock hote hi booked bande ko turant batao */
@@ -13233,6 +13281,10 @@ function toDemoMatch(m,adminSquads){
     entryPrice:m.entryPrice||0,prizePool:m.prizePool||0,extraRules:m.extraRules||[],
     matchTime:m.matchTime?new Date(m.matchTime).getTime():null,
     matchEndTime:m.matchEndTime?new Date(m.matchEndTime).getTime():null,
+    bookingOpenAt:m.bookingOpenAt?new Date(m.bookingOpenAt).getTime():null,
+    bookingCloseAt:m.bookingCloseAt?new Date(m.bookingCloseAt).getTime():null,
+    passwordAt:m.passwordAt?new Date(m.passwordAt).getTime():null,
+    bookingEnabled:m.bookingEnabled!==false,
     timeSetByAdmin:!!m.matchTime,
     connectCode:m.connectCode||(old&&old.connectCode)||"", /* public /api/matches me code hota hi nahi (client ko kabhi nahi) — admin sync se aaya code yahan bacha rahe, warna har poll par code gayab ho jata tha (Abdullah 2026-12-17) */
     roomId:m.room?m.room.roomId:(m.roomId||""),roomPass:m.room?m.room.password:(m.roomPass||""),roomQr:m.room?(m.room.qr||""):(m.roomQr||""),roomNote:m.roomNote||"",
@@ -13248,6 +13300,20 @@ function applyMatches(list,adminSquads){
   if(typeof pendingAdminMode!=="undefined"&&!adminUnlocked)pendingAdminMode=sel.mode;
   persistMatches();
 }
+window.__pgaKeepPlace=function(fn){
+ /* khula page update ho, lekin scroll/typing/focus na ude */
+ var y=window.scrollY,els=[],act=document.activeElement,saved=null;
+ try{document.querySelectorAll('main,.page,.sheet,#adminModal .sheet').forEach(function(el){
+   if(el.scrollTop)els.push([el,el.scrollTop])})}catch(e){}
+ try{if(act&&act.id&&('value' in act))saved={id:act.id,v:act.value,
+   s:act.selectionStart,e:act.selectionEnd}}catch(e){}
+ var out=fn();
+ try{window.scrollTo(0,y);els.forEach(function(x){x[0].scrollTop=x[1]});
+  if(saved){var el2=document.getElementById(saved.id);
+   if(el2){if(el2.value!==saved.v&&document.activeElement!==el2)el2.value=saved.v;
+    if(document.activeElement!==el2){el2.focus({preventScroll:true});
+     try{el2.setSelectionRange(saved.s,saved.e)}catch(e){}}}}}catch(e){}
+ return out};
 window.__pgaSync=function(){
   /* SPEED: teeno request ek saath (pehle ek ke baad ek thi) — slot booked/
      cancel/squad name khule page par turant dikhe, refresh ka wait nahi */
@@ -13257,12 +13323,14 @@ window.__pgaSync=function(){
   }).catch(function(){})}catch(_){}
   var __meP=tok()?api("/api/me"):Promise.resolve(null);
   return api("/api/matches").then(function(r){
+    try{var st=r.matches&&r.matches[0]&&r.matches[0].serverTime;
+      if(st)window.__pgaClockOff=st-Date.now()}catch(e){}
     applyMatches(r.matches);
     if(!tok()){try{renderAll()}catch(e){}return}
     return __meP.then(function(me){
       var u=setMe(me.account);
       if(u.ban){try{showBanScreen(u)}catch(e){}return}
-      enterApp();try{renderAll()}catch(e){}
+      enterApp();try{window.__pgaKeepPlace(function(){renderAll()})}catch(e){}
         if(window.checkWarningNow)checkWarningNow();
     }).catch(function(e){if(e&&e.status===401)localStorage.removeItem("pga_api_token");try{renderAll()}catch(_){}});
   }).catch(function(){});
@@ -13619,6 +13687,7 @@ document.addEventListener("click",function(e){
     if(rawEndT&&!rawT){err.textContent="⚠️ Live End ke liye pehle Live Start date/time select karo.";return}
     if(rawEndT&&rawT&&new Date(rawEndT)<=new Date(rawT)){err.textContent="⚠️ Live End, Live Start ke baad ka hona chahiye.";return}
     payload.matchEndTime=rawEndT?new Date(rawEndT).toISOString():null;
+    if(window.__pgaTimerPayload)Object.assign(payload,window.__pgaTimerPayload('nm'));
     (window.__qrFileData?window.__qrFileData($("#nmQrFile")):Promise.resolve("")).then(function(qr){
       if(qr)payload.roomQr=qr;
       return api("/api/admin/matches","POST",payload,true);
@@ -13667,6 +13736,7 @@ document.addEventListener("click",function(e){
       extraRules:settings.extraRules||[],
       matchTime:raw?new Date(raw).toISOString():null,
       matchEndTime:rawEnd?new Date(rawEnd).toISOString():null};
+    if(window.__pgaTimerPayload)Object.assign(payload,window.__pgaTimerPayload('ad'));
     (window.__qrFileData?window.__qrFileData($("#adQrFile")):Promise.resolve("")).then(function(qr){
       if(qr)payload.roomQr=qr;
       return api("/api/admin/matches/update","POST",payload,true);
@@ -14780,7 +14850,7 @@ if(typeof pushAdminNotif==='function'&&!pushAdminNotif.__srv){
  __wrapped.__srv=1;
  window.pushAdminNotif=__wrapped;
 }
-poll();window.__pgaPoll(poll,20000,120000); /* notif <1s */
+poll();window.__pgaClientNotifPoll=poll;window.__pgaPoll(poll,20000,120000); /* notif <1s: push/change par bhi yahi chalega */
 setInterval(function(){if(!panelOpen)paintBadge()},25000);
 })();
 </script>
@@ -17250,6 +17320,7 @@ function refresh(){var now=Date.now();
   if(window.__pgaAdminSync&&__am&&__am.offsetParent!==null)window.__pgaAdminSync()}catch(e){}
  try{if(window.__pgaNotifSync)window.__pgaNotifSync()}catch(e){}
  try{if(window.__pgaSync)window.__pgaSync()}catch(e){}
+ try{if(window.__pgaClientNotifPoll)window.__pgaClientNotifPoll()}catch(e){}
  try{if(window.__pgaSupportPoll)window.__pgaSupportPoll()}catch(e){}
  try{if(window.__pgaChatsBadge)window.__pgaChatsBadge()}catch(e){}
  try{if(window.__pgaRefreshThread&&document.getElementById('pgaThread'))window.__pgaRefreshThread(false)}catch(e){}
@@ -17273,6 +17344,28 @@ window.addEventListener('focus',connect);
 window.addEventListener('storage',connect);
 setInterval(connect,30000);
 connect();
+/* LIVE SYNC WATCHER (Abdullah 2026-12-17): socket chale to push turant;
+   socket band ho to halka long-poll — ek request 20s khuli, admin OK
+   dabate hi jawab aur khula page bina refresh update. Page chhupa ho
+   to bilkul band, quota bachega. */
+var __stamp='',__watchOn=true;
+function __sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+(function __watch(){
+ function loop(){
+  if(document.hidden)return __sleep(1500).then(loop);
+  if(window.__pgaWsConnected){__stamp='';return __sleep(3000).then(loop)}
+  var base=window.__PGA_API_BASE||'';
+  return fetch(base+'/api/changes?since='+encodeURIComponent(__stamp),{cache:'no-store'})
+   .then(function(r){return r.json()})
+   .then(function(j){
+     if(j&&typeof j.stamp==='string'){
+       var changed=__stamp&&j.stamp!==__stamp;__stamp=j.stamp;
+       if(changed)refresh();}
+     return loop();})
+   .catch(function(){return __sleep(3000).then(loop)});
+ }
+ loop();
+})();
 })();
 </script>
 <script id="pga-analytics">
@@ -18584,6 +18677,7 @@ function fmt(ms){if(ms<0)ms=0;var s=Math.floor(ms/1000);
   function p(n){return (n<10?'0':'')+n}return p(h)+':'+p(m)+':'+p(x)}
 function gateEl(){return document.getElementById('pgaVerGate')}
 function removeGate(){var g=gateEl();if(g)g.remove();
+  var bc=document.getElementById('pgaVerBlockCss');if(bc)bc.remove();
   var pl=document.getElementById('pgaVerPill');if(pl)pl.remove();
   if(tickTimer){clearInterval(tickTimer);tickTimer=null}}
 function showPill(left){
@@ -18661,8 +18755,15 @@ function render(){
     text.textContent='Please install the new version v'+state.latestVersion+'.';
     timer.textContent='00:00:00';
     later.style.display='none';
+    /* 24 ghante khatam: sirf install popup, peeche ka data dikhe bhi na
+       aur chhua bhi na jaye (timer ke andar sab pura chalta hai) */
+    if(!document.getElementById('pgaVerBlockCss')){
+      var cs=document.createElement('style');cs.id='pgaVerBlockCss';
+      cs.textContent='body>*:not(#pgaVerGate){display:none!important}';
+      document.head.appendChild(cs)}
     try{document.querySelectorAll('audio').forEach(function(a){a.pause()})}catch(e){}
   }else{
+    var bc2=document.getElementById('pgaVerBlockCss');if(bc2)bc2.remove();
     title.textContent='🔄 New Version Available';
     text.textContent='PGA ESPORTS v'+state.latestVersion+' is here! '+
       'This old version will stop working when the timer ends. '+
@@ -18776,16 +18877,18 @@ function reg(){
     try{pt=localStorage.getItem('pga_api_token')||''}catch(e){}
     try{at=localStorage.getItem('pga_admin_token')||''}catch(e){}
     if(!pt&&!at)return;
-    var key=tk+'|'+pt+'|'+at;
+    var code=0;try{code=typeof A.appVersionCode==='function'?(parseInt(A.appVersionCode())||0):0;
+      if(!code)code=typeof A.notify==='function'?5:(typeof A.setSecure==='function'?4:3)}catch(e){}
+    var key=tk+'|'+pt+'|'+at+'|'+code;
     if(key===lastKey)return;
     var base='';try{base=typeof window.base==='function'?window.base():''}catch(e){}
     var jobs=[];
     if(pt)jobs.push(fetch(base+'/api/push/register',{method:'POST',
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+pt},
-      body:JSON.stringify({token:tk})}));
+      body:JSON.stringify({token:tk,appCode:code})}));
     if(at)jobs.push(fetch(base+'/api/admin/push/register',{method:'POST',
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+at},
-      body:JSON.stringify({token:tk})}));
+      body:JSON.stringify({token:tk,appCode:code})}));
     Promise.all(jobs).then(function(rs){
       if(rs.every(function(r){return r.ok}))lastKey=key;
     }).catch(function(){});
@@ -18975,6 +19078,41 @@ function check(){
 setInterval(check,1000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
 window.addEventListener('focus',check);
+})();
+</script>
+
+<script id="pga-match-timers">
+/* TEEN TIMER admin: Live Start dete hi default bhar jaye (booking T-20,
+   band T-5, password T), haath se badla hua time dobara nahi udega. */
+(function(){'use strict';
+function $(id){return document.getElementById(id)}
+function p(n){return (n<10?'0':'')+n}
+function dt(ts){var d=new Date(ts);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())}
+window.__pgaTimerPayload=function(prefix){
+ function v(id){var e=$(id);return e&&e.value?new Date(e.value).toISOString():null}
+ return {bookingOpenAt:v(prefix+'BookOpen'),bookingCloseAt:v(prefix+'BookClose'),
+  passwordAt:v(prefix+'PassAt'),bookingEnabled:($(prefix+'BookOn')||{}).value!=='0'}};
+function autofill(startId,prefix){
+ var st=$(startId);if(!st||st.__tm)return;st.__tm=1;
+ st.addEventListener('change',function(){
+  if(!st.value)return;var t=new Date(st.value).getTime();if(!t)return;
+  var d={BookOpen:t-20*60000,BookClose:t-5*60000,PassAt:t};
+  Object.keys(d).forEach(function(k){var e=$(prefix+k);
+   if(e&&!e.__hand)e.value=dt(d[k])});});
+ ['BookOpen','BookClose','PassAt'].forEach(function(k){var e=$(prefix+k);
+  if(e)e.addEventListener('change',function(){e.__hand=1})});}
+function fillEdit(){
+ try{var m=window.settings||settings;if(!m)return;
+  [['adBookOpen',m.bookingOpenAt],['adBookClose',m.bookingCloseAt],['adPassAt',m.passwordAt]]
+   .forEach(function(x){var e=$(x[0]);if(e&&document.activeElement!==e){e.value=x[1]?dt(x[1]):'';e.__hand=!!x[1]}});
+  var on=$('adBookOn');if(on&&document.activeElement!==on)on.value=m.bookingEnabled===false?'0':'1';
+ }catch(e){}}
+setInterval(function(){autofill('nmTime','nm');autofill('adTime','ad')},1500);
+/* Edit khulne/match badalne par timers bharo — fillAdmin ke baad */
+document.addEventListener('click',function(e){
+ if(e.target&&e.target.closest&&e.target.closest('[data-edit-match],#adminPinBtn'))
+  setTimeout(fillEdit,350)},true);
+window.__pgaFillTimers=fillEdit;
 })();
 </script>
 </body>

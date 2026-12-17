@@ -28,3 +28,8 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: camera=(), geolocation=(), payment=()
   Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'
+
+/PGA-ESPORTS.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="PGA-ESPORTS.apk"
+  Cache-Control: no-cache

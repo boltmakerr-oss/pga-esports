@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS match_records(id INTEGER PRIMARY KEY,record_key TEXT 
 CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,name TEXT,type TEXT DEFAULT 'free',mode TEXT DEFAULT 'squad',map TEXT DEFAULT 'Bermuda',match_time TEXT,room_id TEXT DEFAULT '',room_pass TEXT DEFAULT '',entry_price INTEGER DEFAULT 0,prize_pool INTEGER DEFAULT 0,opts TEXT DEFAULT '{}',created TEXT);
 CREATE TABLE IF NOT EXISTS push_tokens(token TEXT PRIMARY KEY,account_id INTEGER,admin_id INTEGER,updated TEXT);`);
 try{db.exec('ALTER TABLE accounts ADD COLUMN edited_at TEXT')}catch(e){}
+try{db.exec('ALTER TABLE push_tokens ADD COLUMN app_code INTEGER DEFAULT 0')}catch(e){} /* 24 GHANTE RULE: token ke saath app version, taaki deadline ke baad purane version par push band ho */
 for(const q of ['ALTER TABLE admins ADD COLUMN name TEXT','ALTER TABLE admins ADD COLUMN last_login TEXT','ALTER TABLE matches ADD COLUMN room_qr TEXT','ALTER TABLE tickets ADD COLUMN uid TEXT','ALTER TABLE tickets ADD COLUMN ign TEXT','ALTER TABLE tickets ADD COLUMN admin_reply TEXT','ALTER TABLE tickets ADD COLUMN replied_at TEXT','ALTER TABLE tickets ADD COLUMN reply_by TEXT','ALTER TABLE accounts ADD COLUMN ban_type TEXT','ALTER TABLE accounts ADD COLUMN ban_until TEXT','ALTER TABLE accounts ADD COLUMN last_login TEXT','ALTER TABLE bookings ADD COLUMN rank TEXT','ALTER TABLE bookings ADD COLUMN mode TEXT','ALTER TABLE accounts ADD COLUMN ban_reason TEXT','ALTER TABLE accounts ADD COLUMN ban_proof TEXT','ALTER TABLE accounts ADD COLUMN ban_at TEXT','ALTER TABLE accounts ADD COLUMN warning_text TEXT','ALTER TABLE accounts ADD COLUMN warning_at TEXT','ALTER TABLE accounts ADD COLUMN warning_until TEXT','ALTER TABLE tickets ADD COLUMN reply_proof TEXT','ALTER TABLE accounts ADD COLUMN pgaid TEXT','ALTER TABLE accounts ADD COLUMN device_id TEXT','ALTER TABLE accounts ADD COLUMN pfp TEXT','ALTER TABLE accounts ADD COLUMN pfp_at TEXT','ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN badge_status TEXT','ALTER TABLE accounts ADD COLUMN banner TEXT','ALTER TABLE accounts ADD COLUMN banner_at TEXT','ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0','ALTER TABLE notifications ADD COLUMN account_id INTEGER','ALTER TABLE notifications ADD COLUMN kind TEXT','ALTER TABLE notifications ADD COLUMN title TEXT','ALTER TABLE tickets ADD COLUMN quote_text TEXT','ALTER TABLE tickets ADD COLUMN quote_who TEXT','ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_call INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_chat INTEGER DEFAULT 0','ALTER TABLE accounts ADD COLUMN block_call_until TEXT','ALTER TABLE accounts ADD COLUMN block_chat_until TEXT','ALTER TABLE sessions ADD COLUMN revoked TEXT','ALTER TABLE bookings ADD COLUMN counted INTEGER DEFAULT 0'])try{db.exec(q)}catch(e){}
 try{db.exec('ALTER TABLE bookings ADD COLUMN match_id TEXT')}catch(e){}
 // migrate old single-match bookings: slot/captain were globally UNIQUE -> per-match unique
@@ -80,7 +81,7 @@ const TURSO_SCHEMA=[
 `ALTER TABLE admins ADD COLUMN name TEXT`,`ALTER TABLE admins ADD COLUMN last_login TEXT`,`ALTER TABLE matches ADD COLUMN room_qr TEXT`,`ALTER TABLE tickets ADD COLUMN uid TEXT`,`ALTER TABLE tickets ADD COLUMN ign TEXT`,`ALTER TABLE tickets ADD COLUMN admin_reply TEXT`,`ALTER TABLE tickets ADD COLUMN replied_at TEXT`,`ALTER TABLE tickets ADD COLUMN reply_by TEXT`,`ALTER TABLE accounts ADD COLUMN pgaid TEXT`,`ALTER TABLE accounts ADD COLUMN device_id TEXT`,`ALTER TABLE accounts ADD COLUMN pfp TEXT`,`ALTER TABLE accounts ADD COLUMN pfp_at TEXT`,`ALTER TABLE accounts ADD COLUMN blue_tick INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN badge_status TEXT`,`ALTER TABLE accounts ADD COLUMN banner TEXT`,`ALTER TABLE accounts ADD COLUMN banner_at TEXT`,`ALTER TABLE accounts ADD COLUMN kills INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN wins INTEGER DEFAULT 0`,`ALTER TABLE notifications ADD COLUMN account_id INTEGER`,`ALTER TABLE notifications ADD COLUMN kind TEXT`,`ALTER TABLE notifications ADD COLUMN title TEXT`,`ALTER TABLE tickets ADD COLUMN quote_text TEXT`,`ALTER TABLE tickets ADD COLUMN quote_who TEXT`,`ALTER TABLE tickets ADD COLUMN reply_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_type TEXT`,`ALTER TABLE accounts ADD COLUMN ban_until TEXT`,`ALTER TABLE accounts ADD COLUMN last_login TEXT`,`ALTER TABLE accounts ADD COLUMN ban_reason TEXT`,`ALTER TABLE accounts ADD COLUMN ban_proof TEXT`,`ALTER TABLE accounts ADD COLUMN ban_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_text TEXT`,`ALTER TABLE accounts ADD COLUMN warning_at TEXT`,`ALTER TABLE accounts ADD COLUMN warning_until TEXT`,`ALTER TABLE accounts ADD COLUMN edited_at TEXT`,`ALTER TABLE bookings ADD COLUMN rank TEXT`,`ALTER TABLE bookings ADD COLUMN mode TEXT`,`ALTER TABLE bookings ADD COLUMN match_id TEXT`,`ALTER TABLE accounts ADD COLUMN warning_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN freeze_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN temp_ban_count INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN perm_ban_count INTEGER DEFAULT 0`,`ALTER TABLE sessions ADD COLUMN revoked TEXT`,`ALTER TABLE accounts ADD COLUMN block_call INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN block_chat INTEGER DEFAULT 0`,`ALTER TABLE accounts ADD COLUMN block_call_until TEXT`,`ALTER TABLE accounts ADD COLUMN block_chat_until TEXT`,`ALTER TABLE bookings ADD COLUMN counted INTEGER DEFAULT 0`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_uid ON accounts(uid)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_accounts_gmail ON accounts(gmail)`,`CREATE UNIQUE INDEX IF NOT EXISTS ux_book_slot ON bookings(match_id,slot)`,
 `CREATE UNIQUE INDEX IF NOT EXISTS ux_book_cap ON bookings(match_id,captain_id)`,
-`CREATE TABLE IF NOT EXISTS push_tokens(token TEXT PRIMARY KEY,account_id INTEGER,admin_id INTEGER,updated TEXT)`];
+`CREATE TABLE IF NOT EXISTS push_tokens(token TEXT PRIMARY KEY,account_id INTEGER,admin_id INTEGER,updated TEXT)`,`ALTER TABLE push_tokens ADD COLUMN app_code INTEGER DEFAULT 0`];
 const encVal=v=>v==null?{type:'null'}:typeof v==='number'?(Number.isInteger(v)?{type:'integer',value:String(v)}:{type:'float',value:v}):typeof v==='bigint'?{type:'integer',value:String(v)}:{type:'text',value:String(v)};
 const decVal=v=>!v||v.type==='null'?null:v.type==='integer'||v.type==='float'?Number(v.value):v.value;
 async function tursoExec(stmts){
@@ -123,7 +124,22 @@ const stmtCache=new Map();
 db.prepare=sql=>{let st=stmtCache.get(sql);if(st)return st;st=rawPrepare(sql);
  if(/^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/i.test(sql)){
    const run=st.run.bind(st);
-   st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);try{if(globalThis.__pgaOnWrite)globalThis.__pgaOnWrite(sql)}catch(e){}return r};  }
+   st.run=(...args)=>{const r=run(...args);dataVersion++;queueJournal(sql,args,r);
+    /* LIVE SYNC STAMP (Abdullah 2026-12-17): admin OK dabaye to client ke
+       khule page par 1 second me dikhe, socket band ho tab bhi. Har asal
+       data write Turso me ek chhota stamp badal deta hai; client ka halka
+       long-poll sirf wahi ek row dekhta hai, pura data nahi kheechta.
+       Analytics/session/token jaisi aawaz par stamp nahi badalta. */
+    try{const tm=sql.match(/^\s*(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM|REPLACE INTO)\s+(\w+)/i);
+     const tb=tm&&tm[1].toLowerCase();
+     const key=tb==='settings'?String(args[0]||''):'';
+     if(['matches','bookings','notifications','tickets','accounts','settings','match_records','records','proofs','call_history','admins','clips','reset_requests'].includes(tb)
+        &&key!=='data_stamp'&&!/^(call:|push_match_ev$|notif_hidden_)/.test(key)){
+      const stamp=Date.now()+'-'+Math.random().toString(36).slice(2,8);
+      const sq='INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v';
+      rawPrepare(sq).run('data_stamp',stamp);queueJournal(sq,['data_stamp',stamp],null);
+      globalThis.__pgaDataStamp=stamp}}catch(e){}
+    try{if(globalThis.__pgaOnWrite)globalThis.__pgaOnWrite(sql)}catch(e){}return r};  }
  if(stmtCache.size<400)stmtCache.set(sql,st);
  return st;};
 function localSnapshot(){const tables={};for(const t of TABLES)tables[t]=rawPrepare('SELECT * FROM '+t).all();return tables}
@@ -180,7 +196,7 @@ async function initDb(){
       par 70+ schema statement bhej raha tha, jawab 5-7 second leta tha.
       Sirf push_tokens jaisi nayi table ka CREATE rakho, baki skip jab
       PGA_FAST_INIT ho. Schema badle to DO wala asal server pura chalayega. */
-   if(process.env.PGA_FAST_INIT)await tursoExec([{sql:'CREATE TABLE IF NOT EXISTS push_tokens(token TEXT PRIMARY KEY,account_id INTEGER,admin_id INTEGER,updated TEXT)'}]);
+   if(process.env.PGA_FAST_INIT)await tursoExec([{sql:'CREATE TABLE IF NOT EXISTS push_tokens(token TEXT PRIMARY KEY,account_id INTEGER,admin_id INTEGER,updated TEXT)'},{sql:'ALTER TABLE push_tokens ADD COLUMN app_code INTEGER DEFAULT 0'}]);
    else await tursoExec(TURSO_SCHEMA.map(sql=>({sql})));
    const counts=process.env.PGA_FAST_INIT?null:await tursoExec(TABLES.map(t=>({sql:'SELECT COUNT(*) c FROM '+t})));
    const remoteTotal=counts?counts.reduce((s,o)=>s+((o.rows&&o.rows[0]&&o.rows[0].c)||0),0):1;
@@ -443,8 +459,22 @@ function isBooked(m,a){if(!m||!a)return null;let bk=db.prepare('SELECT * FROM bo
  if(!bk)bk=db.prepare('SELECT * FROM bookings WHERE match_id=?').all(m.id).find(x=>{try{return JSON.parse(x.players).some(pl=>String(pl.uid)===String(a.uid))}catch{return false}});
  return bk||null}
 function matchEndMs(m){if(!m||!m.match_time)return null;let o={};try{o=JSON.parse(m.opts||'{}')}catch{}const s=new Date(m.match_time).getTime(),e=o.endTime?new Date(o.endTime).getTime():0;return (e&&e>s)?e:s+90*60000} /* manual Live End, warna auto 1.5 ghanta */
-function roomVisible(m){return !!(m&&m.match_time&&(m.room_id||m.room_pass||m.room_qr)&&Date.now()>=new Date(m.match_time).getTime()-10*60*1000&&Date.now()<=Math.max(new Date(m.match_time).getTime()+3*3600000,matchEndMs(m)||0))} /* room match ke 3 ghante baad band, manual Live End lamba ho to tab tak */
-function bookingOpen(m){m=m||getMatch();return !!(m&&m.match_time&&new Date(m.match_time).getTime()>Date.now())}
+function matchTimers(m){const o=matchOpts(m);const t=k=>o[k]?new Date(o[k]).getTime()||0:0;
+ return{bookingOpenAt:t('bookingOpenAt'),bookingCloseAt:t('bookingCloseAt'),passwordAt:t('passwordAt'),
+  bookingEnabled:o.bookingEnabled!==false,hasTimers:!!(o.bookingOpenAt||o.bookingCloseAt||o.passwordAt)}}
+/* TEEN TIMER (Abdullah 2026-12-17): booking khulna/band, password timer,
+   match live start/end. Timer set ho to wahi chalega; purane match par
+   timer set nahi hai to purana haal bilkul nahi bigdega (booking match
+   tak khuli, room 10 minute pehle). */
+function roomVisible(m){if(!(m&&m.match_time&&(m.room_id||m.room_pass||m.room_qr)))return false;
+ const t=matchTimers(m),start=new Date(m.match_time).getTime();
+ const at=t.passwordAt||start-10*60*1000;
+ return Date.now()>=at&&Date.now()<=Math.max(start+3*3600000,matchEndMs(m)||0)}
+function bookingOpen(m){m=m||getMatch();if(!(m&&m.match_time))return false;
+ const t=matchTimers(m);if(!t.bookingEnabled)return false;
+ const nowMs=Date.now(),start=new Date(m.match_time).getTime();
+ if(t.hasTimers)return nowMs>=(t.bookingOpenAt||0)&&nowMs<(t.bookingCloseAt||start);
+ return start>nowMs}
 /* XP/TOTAL MATCH v0.65: booking par sirf +50 XP (ek baar). Total Match +1 aur
    played +100 XP sirf LIVE END ke baad, server par ek hi baar (counted flag).
    Purani bookings ka match booking-time par pehle hi jud chuka tha, isliye pehli
@@ -528,7 +558,7 @@ function settleEndedBookings(){const t=Date.now();if(t-__settleAt<4000)return;__
 function pubMatch(m,a,admin){const md=MODES[m.mode]||MODES.squad;let o={};try{o=JSON.parse(m.opts||'{}')}catch{}
  const booked=db.prepare('SELECT bk.slot,bk.team,a.pfp AS cap_pfp FROM bookings bk LEFT JOIN accounts a ON a.id=bk.captain_id WHERE bk.match_id=? ORDER BY bk.slot').all(m.id).map(x=>({slot:x.slot,team:x.team,captainPfp:(x.cap_pfp&&String(x.cap_pfp).startsWith('data:image/')&&x.cap_pfp.length<=200000)?x.cap_pfp:''})); /* SLOT PFP (Abdullah 2026-12-17): booked slot par captain ki PFP, na ho to client eagle dikhayega */
  const mine=a?isBooked(m,a):null,vis=roomVisible(m)&&(admin||!!mine);
- return{id:m.id,silent:isSilentMatch(m),title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,matchEndTime:o.endTime||null,bookingOpen:bookingOpen(m),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
+ return{id:m.id,silent:isSilentMatch(m),title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,matchEndTime:o.endTime||null,bookingOpen:bookingOpen(m),bookingOpenAt:o.bookingOpenAt||null,bookingCloseAt:o.bookingCloseAt||null,passwordAt:o.passwordAt||null,bookingEnabled:o.bookingEnabled!==false,serverTime:Date.now(),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
  myBooking:mine?{slot:mine.slot,team:mine.team,players:JSON.parse(mine.players),rank:mine.rank||''}:null,
  room:vis?{roomId:m.room_id,password:m.room_pass,qr:m.room_qr||''}:null,roomLocked:!vis,roomNote:'Chaaro bande group me rehkar join karo — bina chaaro ke join nahi hoga, ye esports tournament hai, normal custom nahi.',
  ...(admin?{connectCode:ensureConnectCode(m),roomId:m.room_id||'',roomPass:m.room_pass||'',roomQr:m.room_qr||''}:{})}}
@@ -541,6 +571,12 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
  let o={};try{o=JSON.parse((existing&&existing.opts)||'{}')}catch{}
  for(const[k,src]of[['minRank','minRank'],['perspective','perspective'],['charSkill','charSkill'],['gunAttr','gunAttr'],['headshotOnly','headshotOnly'],['airdrop','airdrop'],['roomType','roomType']])if(b[src]!=null)o[k]=b[src];
  if(Array.isArray(b.extraRules))o.extraRules=b.extraRules.slice(0,20);
+ for(const k of['bookingOpenAt','bookingCloseAt','passwordAt'])if(b[k]!==undefined){
+  if(b[k]){const d=new Date(b[k]);if(isNaN(d))return{error:'Timer ka sahi date/time set karo'};o[k]=d.toISOString()}
+  else delete o[k]}
+ if(b.bookingEnabled!==undefined)o.bookingEnabled=b.bookingEnabled!==false;
+ if(o.bookingOpenAt&&o.bookingCloseAt&&new Date(o.bookingCloseAt)<=new Date(o.bookingOpenAt))
+  return{error:'Booking band hone ka time, booking khulne ke baad ka hona chahiye'};
  if(b.silent===true||b.test===true||/\bTEST\b/i.test(name))o.silent=true;
  else if(b.silent===false&&!/\bTEST\b/i.test(name))delete o.silent;
  if(b.matchEndTime!==undefined){if(b.matchEndTime){const et=new Date(b.matchEndTime);if(isNaN(et))return{error:'Set a valid Live End date and time'};if(!mt)return{error:'Live End ke liye pehle Live Start date/time set karo'};if(et<=mt)return{error:'Live End, Live Start ke baad ka hona chahiye'};o.endTime=et.toISOString()}else delete o.endTime}
@@ -710,7 +746,8 @@ const __pgaHandler=async(req,res)=>{
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
    const tk=String(b.token||'').trim().slice(0,300);
    if(tk.length<20)return send(res,400,{error:'Push token missing'});
-   db.prepare('INSERT INTO push_tokens(token,account_id,admin_id,updated) VALUES(?,?,NULL,?) ON CONFLICT(token) DO UPDATE SET account_id=excluded.account_id,updated=excluded.updated').run(tk,a.id,now());
+   const ac=Math.max(0,Math.min(9999,parseInt(b.appCode)||0));
+   db.prepare('INSERT INTO push_tokens(token,account_id,admin_id,updated,app_code) VALUES(?,?,NULL,?,?) ON CONFLICT(token) DO UPDATE SET account_id=excluded.account_id,updated=excluded.updated,app_code=CASE WHEN excluded.app_code>0 THEN excluded.app_code ELSE COALESCE(push_tokens.app_code,0) END').run(tk,a.id,now(),ac);
    return send(res,200,{ok:true,push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null});}
   if(p==='/api/profile/edit'&&req.method==='POST'){
    const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});
@@ -1028,6 +1065,7 @@ const __pgaHandler=async(req,res)=>{
     if(slot.booyah)lbEvent(s,'booyah','BOOYAH! '+slot.team+' ne match jeet liya hai! '+slot.kills+' kills ke saath champion!');
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    return send(res,400,{error:'Unknown action'})}
+  if(p==='/api/changes-stamp'){return send(res,200,{stamp:getSet('data_stamp','')})}
   if(p==='/api/app-version'&&req.method==='GET'){
    return send(res,200,pgaAppVer())}
   if(p==='/api/admin/app-version'&&req.method==='POST'){
@@ -1280,7 +1318,8 @@ const __pgaHandler=async(req,res)=>{
    if(p==='/api/admin/push/register'&&req.method==='POST'){
      const tk=String(b.token||'').trim().slice(0,300);
      if(tk.length<20)return send(res,400,{error:'Push token missing'});
-     db.prepare('INSERT INTO push_tokens(token,account_id,admin_id,updated) VALUES(?,NULL,?,?) ON CONFLICT(token) DO UPDATE SET admin_id=excluded.admin_id,updated=excluded.updated').run(tk,adm.id,now());
+     const ac=Math.max(0,Math.min(9999,parseInt(b.appCode)||0));
+     db.prepare('INSERT INTO push_tokens(token,account_id,admin_id,updated,app_code) VALUES(?,NULL,?,?,?) ON CONFLICT(token) DO UPDATE SET admin_id=excluded.admin_id,updated=excluded.updated,app_code=CASE WHEN excluded.app_code>0 THEN excluded.app_code ELSE COALESCE(push_tokens.app_code,0) END').run(tk,adm.id,now(),ac);
      return send(res,200,{ok:true,push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null})}
    if(p==='/api/admin/push/status'){
      const c=db.prepare('SELECT COUNT(*) c,SUM(CASE WHEN account_id IS NOT NULL THEN 1 ELSE 0 END) players,SUM(CASE WHEN admin_id IS NOT NULL THEN 1 ELSE 0 END) admins FROM push_tokens').get();
@@ -1467,7 +1506,7 @@ const __pgaHandler=async(req,res)=>{
      return send(res,200,{ok:true,deleted:ex.id})}
    if(p==='/api/admin/reset-match'&&req.method==='POST'){const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});
      db.prepare('DELETE FROM bookings WHERE match_id=?').run(ex.id);
-     {let _o={};try{_o=JSON.parse(ex.opts||'{}')}catch{}delete _o.endTime;db.prepare("UPDATE matches SET match_time=NULL,room_id='',room_pass='',room_qr='',opts=? WHERE id=?").run(JSON.stringify(_o),ex.id)}
+     {let _o={};try{_o=JSON.parse(ex.opts||'{}')}catch{}delete _o.endTime;delete _o.bookingOpenAt;delete _o.bookingCloseAt;delete _o.passwordAt;db.prepare("UPDATE matches SET match_time=NULL,room_id='',room_pass='',room_qr='',opts=? WHERE id=?").run(JSON.stringify(_o),ex.id)}
      db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match reset',ex.name+' cleared',now());
      return send(res,200,{ok:true,matchId:ex.id,bookingOpen:false})}
    if(p==='/api/admin/room'&&req.method==='POST'){const ex=getMatch(b.matchId||b.id);if(!ex)return send(res,404,{error:'Match not found'});

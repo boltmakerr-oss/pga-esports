@@ -153,16 +153,29 @@ async function sendFcm(env, db, targets, title, body) {
   let rows = [];
   try {
     if (targets && targets.all) rows = db.prepare(
-      'SELECT token FROM push_tokens WHERE account_id IS NOT NULL').all();
+      'SELECT token,app_code FROM push_tokens WHERE account_id IS NOT NULL').all();
     else if (targets && targets.admins) rows = db.prepare(
-      'SELECT token FROM push_tokens WHERE admin_id IS NOT NULL').all();
+      'SELECT token,app_code FROM push_tokens WHERE admin_id IS NOT NULL').all();
     else if (targets && Array.isArray(targets.accountIds) && targets.accountIds.length) {
       const ids = [...new Set(targets.accountIds.map(Number).filter(Boolean))];
       if (!ids.length) return { sent: 0, failed: 0 };
-      rows = db.prepare('SELECT token FROM push_tokens WHERE account_id IN ('
+      rows = db.prepare('SELECT token,app_code FROM push_tokens WHERE account_id IN ('
         + ids.map(() => '?').join(',') + ')').all(...ids);
     }
   } catch (e) { rows = []; }
+  /* 24 GHANTE RULE (Abdullah 2026-12-17): naya version aane ke baad timer
+     ke andar purana app pura chale — message, notification, match sab
+     usi server se aata hai, isliye push bhi purane token par jayega.
+     Deadline guzar jaye to jaane-pehchane purane version ke token par
+     push band; jiska version abhi save nahi hua (app khula hi nahi)
+     use rok nahi rahe, warna update karke bhi notification ruk sakta tha. */
+  try {
+    const getS = (k) => { const r = db.prepare('SELECT v FROM settings WHERE k=?').get(k); return r ? r.v : ''; };
+    const latest = parseInt(getS('app_latest_code')) || 0;
+    const deadline = parseInt(getS('app_update_deadline')) || 0;
+    if (latest && deadline && Date.now() > deadline)
+      rows = rows.filter((r) => !(r.app_code > 0 && r.app_code < latest));
+  } catch (e) {}
   const tokens = [...new Set(rows.map((r) => r.token).filter(Boolean))].slice(0, 500);
   if (!tokens.length) { fcmLast = { at: Date.now(), sent: 0, failed: 0, error: 'no-tokens' }; return fcmLast; }
   let access;
@@ -336,9 +349,11 @@ export class PgaServer {
        copy lo — call par aur jaldi. */
     try {
       const pth = new URL(request.url).pathname;
-      const need = pth.startsWith('/api/call/') ? 1000 : 8000;
-      if (this.core.refreshFromTurso && Date.now() - (this._lastRefresh || 0) > need) {
-        this._lastRefresh = Date.now();
+      const call = pth.startsWith('/api/call/');
+      const need = call ? 1000 : 8000;
+      const clock = call ? '_lastRefreshCall' : '_lastRefresh';
+      if (this.core.refreshFromTurso && Date.now() - (this[clock] || 0) > need) {
+        this[clock] = Date.now();
         await this.core.refreshFromTurso(pth.startsWith('/api/call/')
           ? ['settings','accounts','sessions','admins','admin_sessions','call_history']
           : null).catch(() => {});
@@ -560,7 +575,7 @@ export class PgaServer {
             'The match is over. Check Rankings for the result.');
       }
       // Room unlock: match se 10 minute pehle, sirf booked captain ko
-      const unlockAt = start ? start - 10 * 60000 : 0;
+      const unlockAt = start ? (o.passwordAt ? new Date(o.passwordAt).getTime() : start - 10 * 60000) : 0;
       const unlocked = !!(start && nowMs >= unlockAt && nowMs < end);
       if (!first && unlocked && !prev.unlock && (m.room_id || m.room_pass || m.room_qr)) {
         const booked = db.prepare(
@@ -648,7 +663,10 @@ async function makeIsolateCore(env) {
   await core.initPromise;
   return core;
 }
-let isoQueue = Promise.resolve(), isoRefreshAt = 0;
+let isoQueue = Promise.resolve(), isoRefreshAt = 0; const isoTableAt = {};
+/* LIVE SYNC JAD: pehle ek hi ghadi thi — har 1 second wala session-check
+   use reset kar deta tha, isliye matches/bookings/notifications ki copy
+   kabhi taaza hi nahi hoti thi. Ab har table ki apni ghadi hai. */
 async function isolateFetchInner(request, env, ctx) {
   if (!isoCore) {
     if (!isoInit) isoInit = makeIsolateCore(env).then((c) => { isoCore = c; isoAt = Date.now(); isoRefreshAt = Date.now(); isoInit = null; return c; })
@@ -665,17 +683,17 @@ async function isolateFetchInner(request, env, ctx) {
      der ke hisab se. Request ek-ek karke (mutex) taaki refresh beech me
      data na badle. */
   try {
-    const age = Date.now() - isoRefreshAt;
-    let tables = null, need = false;
-    if (pth === '/api/session-check' || pth === '/api/login') { tables = ['sessions','accounts']; need = age > 500; }
-    else if (pth.startsWith('/api/call/')) { tables = ['settings','accounts','sessions','admins','admin_sessions','call_history','notifications','tickets']; need = age > 700; }
-    else if (pth === '/api/admin/notifications' || pth === '/api/admin/seen') { tables = ['notifications','accounts','bookings','matches','tickets','settings','admins','admin_sessions']; need = age > 900; }
-    else if (request.method === 'POST' && !pth.startsWith('/api/analytics')) { need = age > 1200; }
-    else if (pth.startsWith('/api/admin/')) { tables = ['accounts','admins','admin_sessions','matches','bookings','notifications','tickets','proofs','settings','call_history','match_records']; need = age > 2500; }
-    else { tables = ['accounts','matches','bookings','settings','sessions','notifications','tickets']; need = age > 3500; }
-    if (need && isoCore.refreshFromTurso) {
-      await isoCore.refreshFromTurso(tables).catch(() => {});
-      isoRefreshAt = Date.now();
+    let tables = null, maxAge = 500;
+    if (pth === '/api/session-check' || pth === '/api/login') { tables = ['sessions','accounts']; maxAge = 500; }
+    else if (pth.startsWith('/api/call/')) { tables = ['settings','accounts','sessions','admins','admin_sessions','call_history','notifications','tickets']; maxAge = 700; }
+    else if (request.method === 'POST' && !pth.startsWith('/api/analytics')) { tables = null; maxAge = 800; }
+    else if (pth.startsWith('/api/admin/')) { tables = ['accounts','admins','admin_sessions','matches','bookings','notifications','tickets','proofs','settings','call_history','match_records','records','clips','reset_requests']; maxAge = 500; }
+    else { tables = ['accounts','matches','bookings','settings','sessions','notifications','tickets','match_records']; maxAge = 500; }
+    const ALL = ['match_records','call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes','analytics_daily','analytics_seen','push_tokens'];
+    const want = (tables || ALL).filter((t) => Date.now() - (isoTableAt[t] || 0) > maxAge);
+    if (want.length && isoCore.refreshFromTurso) {
+      await isoCore.refreshFromTurso(want).catch(() => {});
+      const n = Date.now(); want.forEach((t) => { isoTableAt[t] = n; }); isoRefreshAt = n;
     }
   } catch (e) {}
   const bodyBuf = request.method === 'POST' ? Buffer.from(await request.arrayBuffer()) : null;
@@ -697,6 +715,57 @@ function isolateFetch(request, env, ctx) {
   return out;
 }
 
+/* LIVE SYNC LONG-POLL: socket band ho (backup mode) to client ek request
+   20 second tak khuli rakhta hai; worker Turso ki sirf EK stamp row har
+   ~400ms dekhta hai (ek isolate ke sab client wahi cache baantte hain).
+   Admin OK dabate hi stamp badlega aur request turant jawab degi.
+   Quota: badlaav na ho to 1 request/20s = 180/gante per khula page,
+   100k/din me ~500 page-gante. Har second poll 3600/gante leta. */
+let __stampCache = { v: null, at: 0 }, __stampBusy = null;
+async function readStamp(env, url) {
+  if (Date.now() - __stampCache.at < 350 && __stampCache.v !== null) return __stampCache.v;
+  if (__stampBusy) return __stampBusy;
+  __stampBusy = (async () => {
+    let v = __stampCache.v || '';
+    try {
+      const tu = (env.TURSO_DATABASE_URL || (/^libsql:/.test(env.DATABASE_URL || '') ? env.DATABASE_URL : ''))
+        .replace(/^libsql:\/\//, 'https://').replace(/\/$/, '');
+      const tt = env.TURSO_AUTH_TOKEN || env.DATABASE_AUTH_TOKEN || '';
+      if (tu && tt) {
+        const r = await fetch(tu + '/v2/pipeline', { method: 'POST',
+          headers: { Authorization: 'Bearer ' + tt, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requests: [
+            { type: 'execute', stmt: { sql: "SELECT v FROM settings WHERE k='data_stamp'", args: [] } },
+            { type: 'close' }] }) });
+        const j = await r.json();
+        const rows = j && j.results && j.results[0] && j.results[0].response
+          && j.results[0].response.result && j.results[0].response.result.rows;
+        if (rows && rows[0] && rows[0][0]) v = String(rows[0][0].value || '');
+      } else {
+        const id = env.PGA_SERVER.idFromName('pga-esports-main-v2');
+        const r = await env.PGA_SERVER.get(id).fetch(new Request(new URL('/api/changes-stamp', url)));
+        const j = await r.json(); if (j && typeof j.stamp === 'string') v = j.stamp;
+      }
+    } catch (e) {}
+    __stampCache = { v, at: Date.now() }; __stampBusy = null; return v;
+  })();
+  return __stampBusy;
+}
+async function changesLongPoll(request, env, url) {
+  const since = url.searchParams.get('since') || '';
+  let v = await readStamp(env, url);
+  if (since && v === since) {
+    const end = Date.now() + 20000;
+    while (Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 400));
+      v = await readStamp(env, url);
+      if (v !== since) break;
+    }
+  }
+  return new Response(JSON.stringify({ stamp: v, changed: !!since && v !== since }),
+    { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -713,6 +782,7 @@ export default {
           { status: 500, headers: { 'Content-Type': 'application/json' } });
       }
     }
+    if (url.pathname === '/api/changes') return changesLongPoll(request, env, url);
     if (url.pathname.startsWith('/api/')) {
       const origin = request.headers.get('Origin') || '';
       const allowed = CORS_ORIGINS.has(origin);
