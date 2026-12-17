@@ -18472,7 +18472,25 @@ function fmt(ms){if(ms<0)ms=0;var s=Math.floor(ms/1000);
   function p(n){return (n<10?'0':'')+n}return p(h)+':'+p(m)+':'+p(x)}
 function gateEl(){return document.getElementById('pgaVerGate')}
 function removeGate(){var g=gateEl();if(g)g.remove();
+  var pl=document.getElementById('pgaVerPill');if(pl)pl.remove();
   if(tickTimer){clearInterval(tickTimer);tickTimer=null}}
+function showPill(left){
+  var pl=document.getElementById('pgaVerPill');
+  if(!pl){
+    pl=document.createElement('button');pl.id='pgaVerPill';pl.type='button';
+    pl.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);'+
+      'left:50%;transform:translateX(-50%);z-index:2147483645;'+
+      'background:linear-gradient(135deg,#ff2d55,#b3002d);color:#fff;'+
+      'border:2px solid #ffb300;border-radius:999px;padding:8px 16px;'+
+      'font-weight:900;font-size:13px;white-space:nowrap;max-width:94vw;'+
+      'overflow:hidden;text-overflow:ellipsis;cursor:pointer;'+
+      'box-shadow:0 4px 18px rgba(255,45,85,.65);font-family:inherit';
+    pl.onclick=function(){dismissed=false;var q=document.getElementById('pgaVerPill');
+      if(q)q.remove();render()};
+    document.body.appendChild(pl);
+  }
+  pl.textContent='⏳ Old version band hoga '+fmt(left)+' me — Install karo';
+}
 function render(){
   if(!ME||!state)return;
   var old=ME<(state.latestCode||0);
@@ -18481,11 +18499,13 @@ function render(){
   var left=dl-Date.now();
   var blocked=left<=0;
   if(!blocked&&dismissed&&dismissedDl===dl){var gg=gateEl();if(gg)gg.remove();
+    showPill(left);
     if(!tickTimer)tickTimer=setInterval(render,1000);return}
+  var pl0=document.getElementById('pgaVerPill');if(pl0)pl0.remove();
   var g=gateEl();
   if(!g){
     g=document.createElement('div');g.id='pgaVerGate';
-    g.style.cssText='position:fixed;inset:0;z-index:999999;display:flex;'+
+    g.style.cssText='position:fixed;inset:0;z-index:2147483645;display:flex;'+
       'align-items:center;justify-content:center;padding:20px;'+
       'background:rgba(3,5,13,.88);backdrop-filter:blur(3px)';
     g.innerHTML='<div style="box-sizing:border-box;max-width:360px;width:100%;'+
@@ -18517,7 +18537,7 @@ function render(){
     document.body.appendChild(g);
     document.getElementById('pgaVerLater').onclick=function(){
       dismissed=true;dismissedDl=(state&&state.deadline)||0;var gg=gateEl();if(gg)gg.remove();
-      if(!tickTimer)tickTimer=setInterval(render,1000)};
+      if(!tickTimer)tickTimer=setInterval(render,1000);render()};
   }
   var title=document.getElementById('pgaVerTitle');
   var text=document.getElementById('pgaVerText');
@@ -18545,6 +18565,8 @@ function render(){
 }
 function load(){
   ME=myCode();
+  if(!state){try{state=JSON.parse(localStorage.getItem('pga_appver_cache')||'null')}catch(e){}
+    if(state)render()}
   fetch(apiBase()+'/api/app-version',{cache:'no-store'}).then(function(r){return r.json()})
   .then(function(j){
     if(j&&j.latestCode){state=j;
