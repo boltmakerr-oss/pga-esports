@@ -18414,9 +18414,8 @@ function render(){
   var install=document.getElementById('pgaVerInstall');
   var later=document.getElementById('pgaVerLater');
   if(blocked){
-    title.textContent='⛔ Old Version Stopped';
-    text.textContent='This old version of PGA ESPORTS has stopped working. '+
-      'Please install the new version v'+state.latestVersion+' to continue.';
+    title.textContent='⛔ Permanent OFF — Old Version';
+    text.textContent='Please install the new version v'+state.latestVersion+'.';
     timer.textContent='00:00:00';
     later.style.display='none';
     try{document.querySelectorAll('audio').forEach(function(a){a.pause()})}catch(e){}
@@ -18451,7 +18450,7 @@ function load(){
     render();
   });
 }
-if(ME){load();setInterval(load,60000);
+if(ME){load();setInterval(load,15000);
   document.addEventListener('visibilitychange',function(){
     if(!document.hidden)load()});}
 
