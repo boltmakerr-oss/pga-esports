@@ -477,7 +477,8 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
    Admin ek tap me kill/dead/revival/eliminated/BOOYAH update karega. ===== */
 const lbGet=()=>{const s=parseJ(getSet('live_broadcast','null'));return s&&typeof s==='object'?s:null};
 const lbSave=s=>setSet('live_broadcast',JSON.stringify(s));
-const lbEvent=(s,type,text,voice)=>{s.seq=(s.seq||0)+1;s.lastEvent={seq:s.seq,type:type,text:text,voice:voice||s.voice||'male',at:Date.now()}};
+const lbVoice=v=>({male:'hi-male',female:'hi-female','hi-male':'hi-male','hi-female':'hi-female','en-male':'en-male','en-female':'en-female'})[v]||'hi-male';
+const lbEvent=(s,type,text,voice)=>{s.seq=(s.seq||0)+1;s.lastEvent={seq:s.seq,type:type,text:text,voice:lbVoice(voice||s.voice),at:Date.now()}};
 const lbFireBreakAd=(s,dur)=>{const ads=pgaAdsLive();const ad=ads&&ads[0];
  const media=ad&&ad.media&&ad.media[0]?String(ad.media[0]).slice(0,2000000):'';
  s.adBreak={until:Date.now()+dur*1000,durationSec:dur,
@@ -506,7 +507,7 @@ function lbStart(matchId,videoUrl){
  const old=lbGet();
  const s={on:true,matchId:m.id,title:m.name,mode:m.mode,map:m.map||'Bermuda',
   videoUrl:String(videoUrl||(old&&old.videoUrl)||'').slice(0,500),
-  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:(old&&old.voice)||'male',scheduled:[],slots:slots,lastEvent:null};
+  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:lbVoice(old&&old.voice),scheduled:[],slots:slots,lastEvent:null};
  lbEvent(s,'start','Live match shuru ho gaya hai! '+m.name+' — sab squad ko all the best, BOOYAH kiska hoga?');
  lbSave(s);return{broadcast:s}}
 const MIME={'.html':'text/html','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
@@ -823,10 +824,10 @@ const __pgaHandler=async(req,res)=>{
     s.adAuto={on:on,intervalSec:interval,durationSec:dur,
      nextAt:on?Date.now()+interval*1000:null};
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
-   if(act==='voice'){s.voice=b.voice==='female'?'female':'male';lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='voice'){s.voice=lbVoice(b.voice);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='say'){const text=String(b.text||'').trim().slice(0,300);
     if(!text)return send(res,400,{error:'Pehle kuch type karo, phir AI se bulwao'});
-    if(b.voice)s.voice=b.voice==='female'?'female':'male';
+    if(b.voice)s.voice=lbVoice(b.voice);
     lbEvent(s,'say',text,s.voice);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='schedule'){const text=String(b.text||'').trim().slice(0,300);
     if(!text)return send(res,400,{error:'Pehle kuch type karo, phir timer lagao'});
@@ -834,7 +835,7 @@ const __pgaHandler=async(req,res)=>{
     if(!delay)return send(res,400,{error:'Timer ka time second me dalo'});
     s.scheduled=Array.isArray(s.scheduled)?s.scheduled:[];
     s.scheduled.push({id:'sch-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
-     text:text,voice:b.voice==='female'?'female':'male',at:Date.now()+delay*1000});
+     text:text,voice:lbVoice(b.voice),at:Date.now()+delay*1000});
     s.scheduled.sort((a,b2)=>a.at-b2.at);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='cancelSchedule'){s.scheduled=(s.scheduled||[]).filter(x=>x.id!==String(b.id||''));
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}

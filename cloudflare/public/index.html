@@ -17262,30 +17262,59 @@ function renderClient(){
    if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel();
    box.__html='';renderClient()};}
 }
-function speechText(t){
- /* Roman Hinglish ko voice sahi padhe: aam shabdon ki awaaz theek karo */
- var map={booyah:'boo yaah',eliminated:'eliminated',revival:'revival',kills:'kills',kill:'kill',
-  squad:'squad',shot:'shot',zone:'zone',headshot:'head shot',clutch:'clutch',rush:'rush',
-  kya:'kyaa',mara:'maara',bache:'bachey',hain:'hain',hai:'hai',gaya:'gayaa',gayi:'gayi',
-  ho:'ho',raha:'rahaa',rahi:'rahi',sirf:'sirf',last:'last',zabardast:'zabardast',
-  bhai:'bhaai',bhaiyo:'bhaaiyo',dekho:'dekho',aagaya:'aa gayaa',aagayi:'aa gayi'};
+function speechText(t,voice){
+ if(voice&&voice.indexOf('en-')===0)return String(t||'');
+ /* Hindi voice: Roman Hinglish ko Devanagari me badlo, saaf natural bole.
+    Naam/unknown shabd Roman hi rahenge, Hindi voice unhe bhi padh leti hai. */
+ var map={booyah:'बूयाह',eliminated:'एलिमिनेटेड',revival:'रिवाइवल',kills:'किल्स',kill:'किल',
+  squad:'स्क्वाड',shot:'शॉट',zone:'ज़ोन',headshot:'हेडशॉट',clutch:'क्लच',rush:'रश',
+  live:'लाइव',match:'मैच',team:'टीम',player:'प्लेयर',players:'प्लेयर्स',champion:'चैंपियन',
+  total:'टोटल',down:'डाउन',last:'लास्ट',video:'वीडियो',break:'ब्रेक',sponsor:'स्पॉन्सर',
+  kya:'क्या',mara:'मारा',maara:'मारा',bache:'बचे',bachey:'बचे',hain:'हैं',hai:'है',
+  gaya:'गया',gayi:'गयी',gaye:'गये',ho:'हो',raha:'रहा',rahi:'रही',rahe:'रहे',
+  sirf:'सिर्फ़',zabardast:'ज़बरदस्त',bhai:'भाई',bhaiyo:'भाइयो',dekho:'देखो',
+  aagaya:'आ गया',aagayi:'आ गयी',aa:'आ',aur:'और',ek:'एक',do:'दो',teen:'तीन',
+  chaar:'चार',paanch:'पाँच',ab:'अब',abhi:'अभी',phir:'फिर',fir:'फिर',bhi:'भी',
+  to:'तो',hi:'ही',na:'ना',nahi:'नहीं',mat:'मत',kar:'कर',karo:'करो',karna:'करना',
+  karke:'करके',kiya:'किया',diya:'दिया',liya:'लिया',hua:'हुआ',hui:'हुई',hue:'हुए',
+  wala:'वाला',wali:'वाली',wale:'वाले',ye:'ये',yeh:'ये',wo:'वो',woh:'वो',is:'इस',
+  us:'उस',me:'में',mein:'में',par:'पर',se:'से',ko:'को',ka:'का',ki:'की',ke:'के',
+  ne:'ने',sab:'सब',sabhi:'सभी',kuch:'कुछ',bahut:'बहुत',bohot:'बहुत',bada:'बड़ा',
+  chhota:'छोटा',naya:'नया',purana:'पुराना',pehle:'पहले',baad:'बाद',saath:'साथ',
+  bina:'बिना',liye:'लिए',kyunki:'क्योंकि',lekin:'लेकिन',magar:'मगर',agar:'अगर',
+  jab:'जब',tab:'तब',kab:'कब',kahan:'कहाँ',kaun:'कौन',kaise:'कैसे',kitna:'कितना',
+  kitne:'कितने',shuru:'शुरू',khatam:'ख़तम',khatm:'ख़तम',jeet:'जीत',jeeta:'जीता',
+  haar:'हार',hara:'हारा',safar:'सफ़र',yahin:'यहीं',wapas:'वापस',zinda:'ज़िंदा',
+  sambhalna:'संभालना',hoga:'होगा',hogi:'होगी',honge:'होंगे',tha:'था',thi:'थी',
+  the:'थे',mera:'मेरा',meri:'मेरी',tumhara:'तुम्हारा',aapka:'आपका',apna:'अपना',
+  khel:'खेल',khela:'खेला',khelo:'खेलो',dekh:'देख',sun:'सुन',bol:'बोल',bolo:'बोलो',
+  aao:'आओ',jao:'जाओ',ruko:'रुको',chalo:'चलो',lagao:'लगाओ',laga:'लगा',lagi:'लगी',
+  aaya:'आया',aayi:'आयी',aaye:'आये',gayaa:'गया',rahaa:'रहा',bhaai:'भाई',
+  war:'वॉर',battle:'बैटल',arena:'अरीना',free:'फ्री',fire:'फायर',game:'गेम',
+  point:'पॉइंट',points:'पॉइंट्स',rank:'रैंक',level:'लेवल',slot:'स्लॉट',
+  room:'रूम',custom:'कस्टम',tournament:'टूर्नामेंट',esports:'ईस्पोर्ट्स',
+  second:'सेकंड',minute:'मिनट',time:'टाइम',wait:'वेट',ready:'रेडी',
+  good:'गुड',luck:'लक',best:'बेस्ट',all:'ऑल',the:'द',of:'ऑफ़',and:'एंड',
+  what:'व्हाट',wow:'वाओ',amazing:'अमेज़िंग',superb:'सुपर्ब',great:'ग्रेट'};
  return String(t||'').replace(/[A-Za-z]+/g,function(w){
   var k=w.toLowerCase();return map[k]||w})}
-function pickVoice(gender){
+function pickVoice(voice){
  var vs=speechSynthesis.getVoices()||[];
- var female=/female|heera|kalpana|priya|veena|lekha|swara|zira|samantha|google हिन्दी|google hindi/i;
- var male=/male|hemant|ravi|madhur|prabhat|david|daniel/i;
+ voice=({male:'hi-male',female:'hi-female'})[voice]||voice||'hi-male';
+ var female=/female|heera|kalpana|priya|veena|lekha|swara|zira|samantha|google हिन्दी|google hindi|aria|jenny/i;
+ var male=/male|hemant|ravi|madhur|prabhat|david|daniel|christopher|eric/i;
  function find(re,lang){return vs.find(function(x){return lang.test(x.lang)&&re.test(x.name)})}
- if(gender==='female')
-  return find(female,/^hi/i)||find(female,/en[-_]IN/i)
-   ||vs.find(function(x){return /^hi/i.test(x.lang)&&!male.test(x.name)})
-   ||vs.find(function(x){return /en[-_]IN/i.test(x.lang)&&!male.test(x.name)})
-   ||vs.find(function(x){return /^hi/i.test(x.lang)})||null;
- return find(male,/^hi/i)||find(male,/en[-_]IN/i)
-  ||vs.find(function(x){return /en[-_]IN/i.test(x.lang)&&!female.test(x.name)})
-  ||vs.find(function(x){return /^hi/i.test(x.lang)&&!female.test(x.name)})
-  ||vs.find(function(x){return /en[-_]IN/i.test(x.lang)})
-  ||vs.find(function(x){return /^hi/i.test(x.lang)})||null}
+ if(voice==='hi-female')
+  return find(female,/^hi/i)||vs.find(function(x){return /^hi/i.test(x.lang)&&!male.test(x.name)})
+   ||find(female,/en[-_]IN/i)||vs.find(function(x){return /^hi/i.test(x.lang)})||null;
+ if(voice==='hi-male')
+  return find(male,/^hi/i)||vs.find(function(x){return /^hi/i.test(x.lang)&&!female.test(x.name)})
+   ||find(male,/en[-_]IN/i)||vs.find(function(x){return /^hi/i.test(x.lang)})||null;
+ if(voice==='en-female')
+  return find(female,/en[-_]IN/i)||find(female,/en[-_]US/i)
+   ||vs.find(function(x){return /^en/i.test(x.lang)&&!male.test(x.name)})||null;
+ return find(male,/en[-_]IN/i)||find(male,/en[-_]US/i)
+  ||vs.find(function(x){return /^en/i.test(x.lang)&&!female.test(x.name)})||null}
 if(window.speechSynthesis){try{speechSynthesis.getVoices();
  speechSynthesis.onvoiceschanged=function(){pickVoice()}}catch(e){}}
 function speak(text,gender){
@@ -17293,9 +17322,9 @@ function speak(text,gender){
  var page=$('page-live');
  var watching=(page&&page.classList.contains('on'))||adminOpen();
  if(!watching||document.hidden)return;
- try{var u=new SpeechSynthesisUtterance(speechText(text));
+ try{var u=new SpeechSynthesisUtterance(speechText(text,gender));
   var v=pickVoice(gender);if(v){u.voice=v;u.lang=v.lang}else u.lang='en-IN';
-  u.rate=1.05;u.pitch=gender==='female'?1.1:0.9;
+  u.rate=1.02;u.pitch=(gender&&gender.indexOf('female')>=0)?1.05:0.95;u.volume=1;
   speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 var schTimer=null;
 function armScheduleTimer(s){
@@ -17378,18 +17407,17 @@ function renderAdmin(){
  if(aas){var aa=s&&s.adAuto;
   aas.textContent=aa&&aa.on?('🤖 Auto ad ON — har '+Math.round(aa.intervalSec/60)+' minute me '+aa.durationSec+' sec ka ad, agla '+new Date(aa.nextAt).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}))
    :'⏹ Auto ad band hai — manual button se jab chaho chalao'}
- var vm=$('lbVoiceMale'),vf=$('lbVoiceFemale');
- var curVoice=(s&&s.voice)||'male';
- if(vm){vm.style.background=curVoice==='male'?'linear-gradient(180deg,#2563eb,#1d4ed8)':'';
-  vm.style.borderColor=curVoice==='male'?'#2563eb':''}
- if(vf){vf.style.background=curVoice==='female'?'linear-gradient(180deg,#db2777,#be185d)':'';
-  vf.style.borderColor=curVoice==='female'?'#db2777':''}
+ var curVoice=({male:'hi-male',female:'hi-female'})[(s&&s.voice)]||(s&&s.voice)||'hi-male';
+ document.querySelectorAll('[data-lb-voice]').forEach(function(b){
+  var on=b.getAttribute('data-lb-voice')===curVoice;
+  b.style.background=on?'linear-gradient(180deg,#7c3aed,#5b21b6)':'';
+  b.style.borderColor=on?'#7c3aed':''});
  var sl=$('lbScheduledList');
  if(sl){var sch=(s&&s.scheduled)||[];
   var slHtml=sch.length?sch.map(function(x){
    var t=new Date(x.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit'});
    return '<div style="display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px">'
-    +'<span style="flex:1;font-weight:800">⏰ '+t+' · '+(x.voice==='female'?'👩 Female':'👨 Male')+'<br>'+esc(x.text)+'</span>'
+    +'<span style="flex:1;font-weight:800">⏰ '+t+' · '+({ 'hi-male':'👨 Hindi Male','hi-female':'👩 Hindi Female','en-male':'👨 English Male','en-female':'👩 English Female',male:'👨 Hindi Male',female:'👩 Hindi Female'}[x.voice]||x.voice)+'<br>'+esc(x.text)+'</span>'
     +'<button type="button" class="lb-tog" style="flex:none" data-lb-cancel="'+esc(x.id)+'">✕</button></div>'}).join('')
    :'<p style="opacity:.75;font-weight:700;margin:0">Timer par kuch nahi laga hai.</p>';
   if(sl.__html!==slHtml){sl.__html=slHtml;sl.innerHTML=slHtml}}
@@ -17457,9 +17485,11 @@ setInterval(function(){
   +'<h3 style="margin:0 0 10px;letter-spacing:1px">🎙️ TYPE COMMENTARY</h3>'
   +'<p style="opacity:.9;font-weight:700;margin:0 0 10px">Jo type karoge, AI male voice wahi bolegi — send karte hi fast bolne lagegi. Hinglish me likho, sahi padhegi.</p>'
   +'<div class="field"><textarea id="lbSayInput" rows="3" maxlength="300" placeholder="e.g. Kya shot mara hai! Last zone me sirf 2 squad bache hain!"></textarea></div>'
-  +'<div style="display:flex;gap:8px;margin-bottom:10px">'
-  +'<button type="button" class="lb-tog" id="lbVoiceMale">👨 Male Voice</button>'
-  +'<button type="button" class="lb-tog" id="lbVoiceFemale">👩 Female Voice</button></div>'
+  +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
+  +'<button type="button" class="lb-tog" data-lb-voice="hi-male">👨 Hindi Male</button>'
+  +'<button type="button" class="lb-tog" data-lb-voice="hi-female">👩 Hindi Female</button>'
+  +'<button type="button" class="lb-tog" data-lb-voice="en-male">👨 English Male</button>'
+  +'<button type="button" class="lb-tog" data-lb-voice="en-female">👩 English Female</button></div>'
   +'<button type="button" class="lb-big" id="lbSayBtn" style="background:linear-gradient(180deg,#7c3aed,#5b21b6);color:#fff;width:100%">🎙️ AI SE BULWAO</button>'
   +'<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">'
   +'<b style="letter-spacing:1px">⏰ TIMER — likha hua time par auto bolega</b>'
@@ -17506,15 +17536,15 @@ setInterval(function(){
   post({action:'adAuto',on:true,intervalSec:interval,durationSec:dur}).catch(function(){})};
  if(aaOff)aaOff.onclick=function(){
   post({action:'adAuto',on:false}).catch(function(){})};
- var selVoice='male';
- function setVoiceUI(){var vm=$('lbVoiceMale'),vf=$('lbVoiceFemale');
-  if(vm)vm.style.background=selVoice==='male'?'linear-gradient(180deg,#2563eb,#1d4ed8)':'';
-  if(vf)vf.style.background=selVoice==='female'?'linear-gradient(180deg,#db2777,#be185d)':''}
- var vmB=$('lbVoiceMale'),vfB=$('lbVoiceFemale');
- if(vmB)vmB.onclick=function(){selVoice='male';setVoiceUI();
-  post({action:'voice',voice:'male'}).catch(function(){})};
- if(vfB)vfB.onclick=function(){selVoice='female';setVoiceUI();
-  post({action:'voice',voice:'female'}).catch(function(){})};
+ var selVoice='hi-male';
+ function setVoiceUI(){document.querySelectorAll('[data-lb-voice]').forEach(function(b){
+  var on=b.getAttribute('data-lb-voice')===selVoice;
+  b.style.background=on?'linear-gradient(180deg,#7c3aed,#5b21b6)':'';
+  b.style.borderColor=on?'#7c3aed':''})}
+ d.querySelectorAll('[data-lb-voice]').forEach(function(b){
+  b.onclick=function(){selVoice=b.getAttribute('data-lb-voice');setVoiceUI();
+   post({action:'voice',voice:selVoice}).catch(function(){})}});
+ setVoiceUI();
  var selDelay=0;
  d.querySelectorAll('[data-lb-delay]').forEach(function(b){
   b.onclick=function(){selDelay=+b.getAttribute('data-lb-delay');
@@ -17529,7 +17559,7 @@ setInterval(function(){
   if(!delay){if(m)m.textContent='⚠️ Timer ka time chuno ya second me dalo';return}
   tb.disabled=true;
   post({action:'schedule',text:text,voice:selVoice,delaySec:delay})
-   .then(function(){if(m)m.textContent='⏰ Timer lag gaya — '+delay+' second baad '+(selVoice==='female'?'female':'male')+' voice bolegi';
+   .then(function(){if(m)m.textContent='⏰ Timer lag gaya — '+delay+' second baad '+selVoice+' voice bolegi';
     var i2=$('lbSayInput');if(i2)i2.value=''})
    .catch(function(e){if(m)m.textContent='⚠️ '+e.message})
    .finally(function(){tb.disabled=false})};
