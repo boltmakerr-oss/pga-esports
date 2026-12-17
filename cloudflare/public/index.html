@@ -17107,5 +17107,39 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){
 var old=document.getElementById('pgaInstallBtn');if(old)old.remove();
 })();
 </script>
+
+<style id="pga-kb-chat-fix">
+/* KEYBOARD CHAT FIX (Abdullah 2026-12-17): chat panel ki width screen
+   height (dvh) se judi thi — keyboard khulte hi height aadhi, panel
+   sikud kar popup jaisa ho jata tha, peeche wala dikhta tha.
+   Ab width keyboard se nahi sikudegi (lvh), phone par pura width. */
+.pga-slide.pga-chat-full,#waThread,#pgaNotifSlide{width:min(100vw,calc(100lvh*9/16))}
+@media(max-width:560px){
+ .pga-slide.pga-chat-full,#waThread,#pgaNotifSlide{width:100vw;max-width:none}
+}
+</style>
+<script id="pga-kb-chat-fix-js">
+(function(){'use strict';
+if(!window.visualViewport)return;
+var vv=window.visualViewport;
+function panels(){return document.querySelectorAll('.pga-slide.pga-chat-full,#waThread')}
+function fit(){
+ var kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+ var ae=document.activeElement;
+ var typing=ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA');
+ panels().forEach(function(p){
+  if(kb>40||typing&&p.contains(ae)){
+   p.style.top=vv.offsetTop+'px';p.style.height=vv.height+'px';
+   var th=p.querySelector('#pgaThread,#pgaMyThread,#waMsgs,#pgaChatList');
+   if(th)th.scrollTop=th.scrollHeight;
+  }else{p.style.top='';p.style.height='';}
+ });
+}
+vv.addEventListener('resize',fit);
+vv.addEventListener('scroll',fit);
+document.addEventListener('focusin',function(){fit();setTimeout(fit,120);setTimeout(fit,300);setTimeout(fit,600)});
+document.addEventListener('focusout',function(){setTimeout(fit,150)});
+})();
+</script>
 </body>
 </html>
