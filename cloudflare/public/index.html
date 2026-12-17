@@ -17164,11 +17164,11 @@ function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function tok(){try{return localStorage.getItem('pga_api_token')||''}catch(e){return ''}}
 function atok(){try{return localStorage.getItem('pga_admin_token')||''}catch(e){return ''}}
-var state=null,lastSeq=0,voiceOn=true;
+var state=null,lastSeq=0,voiceOn=true,prevSlots={},flashMap={},flashTimer=null;
 try{voiceOn=localStorage.getItem('pga_lb_voice')!=='0'}catch(e){}
 var css=document.createElement('style');
 css.textContent=
-'.lb-wrap{margin:0 0 16px;border:1.5px solid rgba(255,45,85,.55);border-radius:18px;overflow:hidden;background:linear-gradient(165deg,rgba(60,8,24,.92),rgba(9,15,34,.97));box-shadow:0 14px 34px rgba(0,0,0,.5)}'
+'.lb-wrap{position:relative;margin:16px 0 16px;border:1.5px solid rgba(255,45,85,.55);border-radius:18px;overflow:visible;background:linear-gradient(165deg,rgba(60,8,24,.92),rgba(9,15,34,.97));box-shadow:0 14px 34px rgba(0,0,0,.5)}'
 +'.lb-head{display:flex;align-items:center;gap:10px;padding:12px 14px;flex-wrap:wrap}'
 +'.lb-live{background:#ff2d55;color:#fff;font-weight:900;letter-spacing:1px;border-radius:8px;padding:4px 10px;font-size:13px;animation:lbPulse 1.2s ease-in-out infinite}'
 +'@keyframes lbPulse{50%{opacity:.55}}'
@@ -17202,7 +17202,32 @@ css.textContent=
 +'.lb-pchip.dead{border-color:#ff2d55;background:rgba(255,45,85,.16);color:#ffb3c1;text-decoration:line-through}'
 +'.lb-tog{min-height:52px;border-radius:12px;cursor:pointer;font-weight:900;border:1.5px solid var(--line);background:rgba(255,255,255,.06);color:#fff;padding:8px 12px;flex:1}'
 +'.lb-tog.on-elim{background:#ff2d55;border-color:#ff2d55}'
-+'.lb-tog.on-booyah{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1000;border-color:var(--gold)}';
++'.lb-tog.on-booyah{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1000;border-color:var(--gold)}'
++'@property --lbA{syntax:"<angle>";initial-value:0deg;inherits:false}'
++'.lb-wrap::before{content:"";position:absolute;inset:-2px;border-radius:20px;padding:2.5px;background:conic-gradient(from var(--lbA),#ff2d55,#ff9500,#ffd60a,#30d158,#64d2ff,#bf5af2,#ff2d55);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:lbRgb 3.2s linear infinite;pointer-events:none;filter:drop-shadow(0 0 7px rgba(255,45,85,.65)) drop-shadow(0 0 12px rgba(100,210,255,.45));z-index:3}'
++'@keyframes lbRgb{to{--lbA:360deg}}'
++'.lb-border-name{position:absolute;top:0;left:50%;transform:translate(-50%,-55%);z-index:6;box-sizing:border-box;max-width:calc(100% - 28px);white-space:nowrap;overflow:hidden;text-align:center;background:linear-gradient(90deg,#3a2a00,#8a6100,#3a2a00);color:#ffe9a8;border:1.5px solid var(--gold);border-radius:999px;padding:5px 16px;font-family:Orbitron;font-weight:900;letter-spacing:1px;font-size:14px;box-shadow:0 0 16px rgba(255,197,49,.85),0 4px 14px rgba(0,0,0,.55)}'
++'.lb-voice{font-size:21px;line-height:1;padding:8px 13px}'
++'.lb-row{position:relative;transition:box-shadow .3s,border-color .3s}'
++'.lb-row.flash-kill{border-color:#30d158;box-shadow:0 0 0 2px rgba(48,209,88,.75),0 0 22px rgba(48,209,88,.85),0 0 34px rgba(255,214,10,.45);animation:lbFlash .55s ease-in-out 4}'
++'.lb-row.flash-dead{border-color:#ff9500;box-shadow:0 0 0 2px rgba(255,149,0,.8),0 0 22px rgba(255,149,0,.85);animation:lbFlash .55s ease-in-out 4}'
++'.lb-row.flash-elim{border-color:#ff2d55;box-shadow:0 0 0 2px rgba(255,45,85,.85),0 0 26px rgba(255,45,85,.95),0 0 40px rgba(191,90,242,.5);animation:lbFlash .55s ease-in-out 5}'
++'.lb-row.booyah{border-color:var(--gold);animation:lbBooyahGlow 1.6s ease-in-out infinite}'
++'@keyframes lbFlash{50%{filter:brightness(1.45)}}'
++'@keyframes lbBooyahGlow{0%,100%{box-shadow:0 0 0 2px rgba(255,197,49,.9),0 0 20px rgba(255,197,49,.95),0 0 38px rgba(255,149,0,.65)}50%{box-shadow:0 0 0 2px rgba(255,233,168,1),0 0 30px rgba(255,214,10,1),0 0 54px rgba(191,90,242,.75)}}'
++'.lb-pchip{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:62px;font-size:16px;padding:10px 14px}'
++'.lb-pchip .pm{flex:none;font-size:22px;letter-spacing:3px;font-weight:900}'
++'.lb-pchip .pn{flex:1;min-width:0}'
++'.lb-pchip .pa{flex:none;font-size:13px;font-weight:900;border-radius:999px;padding:6px 11px;background:rgba(255,45,85,.9);color:#fff}'
++'.lb-pchip.dead .pa{background:rgba(48,209,88,.92);color:#04150a}'
++'.lb-wrap.rgb-event::before{animation-duration:.7s;filter:drop-shadow(0 0 12px rgba(255,45,85,.95)) drop-shadow(0 0 22px rgba(100,210,255,.85)) drop-shadow(0 0 30px rgba(255,214,10,.7))}'
++'.lb-wrap.rgb-off::before{animation:none;background:rgba(255,45,85,.55);filter:none}'
++'.lb-sec{border:1.5px solid var(--line);border-radius:18px;padding:14px;margin-top:14px;background:rgba(255,255,255,.03)}'
++'.lb-sec>h3{margin:0 0 12px;letter-spacing:1px;font-family:Orbitron;font-size:16px}'
++'.lb-border-name .lb-bn-in{display:inline-block;white-space:nowrap;will-change:transform}'
++'.lb-border-name.long{text-align:left}'
++'.lb-border-name.long .lb-bn-in{animation:lbBnScroll 9s linear infinite;padding-right:48px}'
++'@keyframes lbBnScroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}';
 document.head.appendChild(css);
 
 /* ---------- CLIENT: Live page par video + score board ---------- */
@@ -17242,20 +17267,29 @@ function renderClient(){
   if(!!a.elim!==!!b.elim)return a.elim?1:-1;
   return (b.kills||0)-(a.kills||0)||a.slot-b.slot});
  var alive=slots.filter(function(s){return !s.elim}).length;
- var html='<div class="lb-head"><span class="lb-live">🔴 LIVE</span>'
+ var winSlot=slots.filter(function(s){return s.booyah})[0];
+ var evFlash=Object.keys(flashMap).map(function(k){return flashMap[k]})
+  .filter(function(f){return f.until>Date.now()&&f.label})
+  .sort(function(a,b){return b.until-a.until})[0];
+ var borderText=(evFlash?evFlash.label:'')||String(state.borderText||'').trim()||(winSlot?'🏆 WINNER :- '+winSlot.team:'');
+ box.className='lb-wrap'+(state.rgbOn===false?' rgb-off':(evFlash?' rgb-event':''));
+ var bnLong=borderText.length>26;
+ var html=(borderText?'<div class="lb-border-name'+(bnLong?' long':'')+'"><span class="lb-bn-in">'+esc(borderText)+(bnLong?'&nbsp;&nbsp;•&nbsp;&nbsp;'+esc(borderText):'')+'</span></div>':'')
+  +'<div class="lb-head"><span class="lb-live">🔴 LIVE</span>'
   +'<span class="lb-title">'+esc(state.title||'LIVE MATCH')+'</span>'
   +'<span style="font-weight:800;color:var(--muted)">'+alive+' squad bache</span>'
-  +'<button type="button" class="lb-voice" id="lbVoiceBtn">'+(voiceOn?'🔊 AI Voice ON':'🔇 AI Voice OFF')+'</button></div>'
+  +'<button type="button" class="lb-voice" id="lbVoiceBtn" aria-label="Voice on off" title="Voice on/off">'+(voiceOn?'🔊':'🔇')+'</button></div>'
   +videoHtml(state.videoUrl)
   +'<div class="lb-rows">'+slots.map(function(s){
-   return '<div class="lb-row'+(s.elim?' elim':'')+(s.booyah?' booyah':'')+'">'
+   var fl=state.rgbOn!==false&&flashMap[s.slot]&&flashMap[s.slot].until>Date.now()?' flash-'+flashMap[s.slot].kind:'';
+   return '<div class="lb-row'+(s.elim?' elim':'')+(s.booyah?' booyah':'')+fl+'">'
     +'<span class="lb-slot">SLOT '+s.slot+'</span>'
     +'<span class="lb-team">'+esc(s.team)+'</span>'
     +marksHtml(s.players)
     +(s.booyah?'<span class="lb-tag booyah">🏆 BOOYAH</span>':s.elim?'<span class="lb-tag elim">ELIMINATED</span>':'')
     +'<span class="lb-kills"><b>'+(s.kills||0)+'</b><span>KILLS</span></span></div>'}).join('')
   +'</div>'
-  +'<div class="lb-com" id="lbComText">'+(state.lastEvent?'🎙️ '+esc(state.lastEvent.text):'')+'</div>';
+  +'<div class="lb-com" id="lbComText">'+(state.lastEvent?'🎙️ PGA: '+esc(state.lastEvent.text):'')+'</div>';
  if(box.__html!==html){box.__html=html;box.innerHTML=html;
   var vb=$('lbVoiceBtn');if(vb)vb.onclick=function(){voiceOn=!voiceOn;
    try{localStorage.setItem('pga_lb_voice',voiceOn?'1':'0')}catch(e){}
@@ -17346,6 +17380,18 @@ function armAdTimer(s){
   if(!state||!state.adBreak||state.adBreak.until<=Date.now()){clearInterval(tick);renderClient();return}
   var box=$('pgaLbBox');if(box)box.__html='';renderClient()},1000)}
 function applyState(s){
+ if(s&&s.slots){var nowF=Date.now(),anyFlash=false;
+  s.slots.forEach(function(sl){var pv=prevSlots[sl.slot];
+   if(pv){var kind='';
+    if(sl.booyah&&!pv.booyah)kind='booyah';
+    else if(sl.elim&&!pv.elim)kind='elim';
+    else if((sl.kills||0)>(pv.kills||0))kind='kill';
+    else if((sl.players||[]).some(function(pl,i){return pl.dead&&!(pv.players&&pv.players[i]&&pv.players[i].dead)}))kind='dead';
+    if(kind){var lbl=kind==='kill'?('🎯 '+sl.team+' +1 KILL'):kind==='elim'?('💀 '+sl.team+' ELIMINATED'):kind==='dead'?('⚠️ '+sl.team+' — ek player DOWN'):('🏆 WINNER :- '+sl.team);
+     flashMap[sl.slot]={kind:kind,until:nowF+(kind==='booyah'?6000:3200),label:lbl};anyFlash=true}}
+   prevSlots[sl.slot]=JSON.parse(JSON.stringify(sl))});
+  if(anyFlash){clearTimeout(flashTimer);flashTimer=setTimeout(function(){
+   var b=$('pgaLbBox');if(b)b.__html='';renderClient()},6300)}}
  state=s;armScheduleTimer(s);armAdTimer(s);
  if(s&&s.lastEvent&&s.lastEvent.seq>lastSeq){
   var fresh=Date.now()-(s.lastEvent.at||0)<20000;
@@ -17387,10 +17433,12 @@ function renderAdmin(){
  if(!head||!rows)return;
  var vidInput=$('lbVideoInput');
  var sayInput=$('lbSayInput');
- var typing=(vidInput&&document.activeElement===vidInput)||(sayInput&&document.activeElement===sayInput);
+ var borderInput=$('lbBorderInput');
+ var typing=(vidInput&&document.activeElement===vidInput)||(sayInput&&document.activeElement===sayInput)||(borderInput&&document.activeElement===borderInput);
  var opts=matchesCache.map(function(m){
   return '<option value="'+esc(m.id)+'"'+(s&&s.matchId===m.id?' selected':'')+'>'+esc(m.name)+' ('+esc(String(m.mode||'').toUpperCase())+')</option>'}).join('');
- var headHtml='<p style="opacity:.9;font-weight:700;margin:0 0 10px">Match chuno, START dabao — slot/squad booking se khud aa jayenge. Phir har slot par ek tap: <b>KILL +1</b>, player chip tap = dead, dobara tap = revival, <b>ELIMINATED</b>, <b>BOOYAH</b>. Galti ho to wahi button dobara dabao, wapas ho jayega.</p>'
+ var headHtml='<p style="opacity:.9;font-weight:700;margin:0 0 10px">Match chuno, START dabao — slot/squad booking se khud aa jayenge. Phir har slot par ek tap: <b>KILL +1</b>, <b>ELIMINATED</b>, <b>BOOYAH</b>. Galti ho to wahi button dobara dabao, wapas ho jayega.</p>'
+  +'<p style="font-weight:800;margin:0 0 10px;border:1.5px solid var(--green);border-radius:12px;padding:10px">👥 <b>Player DEAD / REVIVAL:</b> neeche har slot me har player ke naam ke saamne bada button hai. Jo banda mara, uske naam wale button par tap karo — uski line <span style="color:var(--green);font-size:19px">|</span> se <span style="color:#ff2d55;font-size:19px">/</span> ho jayegi, jaise <b>|||| → |||/</b>. Dobara tap = revival, line wapas <b>|</b> ho jayegi.</p>'
   +'<div class="field"><label>Match</label><select id="lbMatchSel">'+opts+'</select></div>'
   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
   +'<button type="button" class="lb-big" id="lbStartBtn" style="background:linear-gradient(180deg,#ff2d55,#c9184a);color:#fff;flex:1">🔴 LIVE START</button>'
@@ -17399,10 +17447,21 @@ function renderAdmin(){
   +'<div class="field"><label>Live video link (YouTube live / video link)</label>'
   +'<input id="lbVideoInput" placeholder="https://youtube.com/live/…" value="'+esc(vidInput&&document.activeElement===vidInput?vidInput.value:(s?s.videoUrl||'':''))+'"></div>'
   +'<button type="button" class="btn btn-gold btn-sm" id="lbVideoBtn">📺 Video Link Lagao</button>'
+  +''
 
   +'<p id="lbAdminMsg" style="font-weight:800;margin:10px 0 0">'
   +(s?(s.on?'🔴 LIVE chal raha hai — '+esc(s.title):'⏹ Live band hai — '+esc(s.title)):'Abhi live shuru nahi hai')+'</p>';
  if(head.__html!==headHtml&&!typing){head.__html=headHtml;head.innerHTML=headHtml;bindHead()}
+ var rgbSt=$('lbRgbStatus');
+ if(rgbSt)rgbSt.textContent=(!s||s.rgbOn!==false)
+  ?'🌈 RGB AUTO ON hai — kill +1 / player down / eliminated / BOOYAH hote hi border RGB tez chalega aur us team ka naam border par likha aayega.'
+  :'⏹ RGB AUTO band hai — event par RGB glow nahi chalega.';
+ document.querySelectorAll('[data-lb-rgb]').forEach(function(b){
+  var on=(b.getAttribute('data-lb-rgb')==='on')===(!s||s.rgbOn!==false);
+  b.style.background=on?'linear-gradient(90deg,#ff2d55,#ff9500,#30d158,#64d2ff,#bf5af2)':'';
+  b.style.color=on?'#fff':''});
+ var bi2=$('lbBorderInput');
+ if(bi2&&document.activeElement!==bi2)bi2.value=s?s.borderText||'':'';
  var aas=$('lbAdAutoStatus');
  if(aas){var aa=s&&s.adAuto;
   aas.textContent=aa&&aa.on?('🤖 Auto ad ON — har '+Math.round(aa.intervalSec/60)+' minute me '+aa.durationSec+' sec ka ad, agla '+new Date(aa.nextAt).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}))
@@ -17432,10 +17491,15 @@ function renderAdmin(){
    +'<div style="display:flex;gap:8px;margin-bottom:8px">'
    +'<button type="button" class="lb-big lb-kill" data-lb-kill="'+sl.slot+'">🎯 KILL +1</button>'
    +'<button type="button" class="lb-big lb-killm" data-lb-killm="'+sl.slot+'" aria-label="Kill minus">−1</button></div>'
-   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
+   +'<b style="display:block;margin:4px 0 8px">👥 Player Dead / Revival — jo banda mara uske naam par tap karo (|||| → |||/)</b>'
+   +'<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px">'
    +(sl.players||[]).map(function(p,i){
+     var line=(sl.players||[]).map(function(q,j){
+      return '<span style="color:'+(q.dead?'#ff2d55':'var(--green)')+'">'+(q.dead?'/':'|')+'</span>'}).join('');
      return '<button type="button" class="lb-pchip'+(p.dead?' dead':'')+'" data-lb-player="'+sl.slot+':'+i+'">'
-      +(p.dead?'/ ':'| ')+esc(p.name)+'</button>'}).join('')
+      +'<span class="pm">'+line+'</span>'
+      +'<span class="pn">'+esc(p.name)+(p.dead?' — DEAD hai':' — zinda hai')+'</span>'
+      +'<span class="pa">'+(p.dead?'♻️ REVIVAL karo':'💀 DEAD karo')+'</span></button>'}).join('')
    +'</div>'
    +'<div style="display:flex;gap:8px">'
    +'<button type="button" class="lb-tog'+(sl.elim?' on-elim':'')+'" data-lb-elim="'+sl.slot+'">💀 ELIMINATED</button>'
@@ -17443,7 +17507,7 @@ function renderAdmin(){
    +'</div></div>'}).join('');
  if(rows.__html!==rowsHtml){rows.__html=rowsHtml;rows.innerHTML=rowsHtml}}
 function bindHead(){
- var st=$('lbStartBtn'),en=$('lbEndBtn'),cl=$('lbClearBtn'),vb=$('lbVideoBtn');
+ var st=$('lbStartBtn'),en=$('lbEndBtn'),cl=$('lbClearBtn'),vb=$('lbVideoBtn'),bb=$('lbBorderBtn');
  function msg(t){var m=$('lbAdminMsg');if(m)m.textContent=t}
  if(st)st.onclick=function(){var sel=$('lbMatchSel');if(!sel||!sel.value){msg('⚠️ Pehle match chuno');return}
   var vid=$('lbVideoInput');
@@ -17453,6 +17517,10 @@ function bindHead(){
  if(en)en.onclick=function(){post({action:'end'}).then(function(){msg('⏹ Live band kar diya')}).catch(function(e){msg('⚠️ '+e.message)})};
  if(cl)cl.onclick=function(){if(!confirm('Live broadcast pura saaf kar dun?'))return;
   post({action:'clear'}).then(function(){msg('🗑 Saaf ho gaya')}).catch(function(e){msg('⚠️ '+e.message)})};
+ if(bb)bb.onclick=function(){var bi=$('lbBorderInput');
+  post({action:'borderText',borderText:bi?bi.value.trim():''})
+   .then(function(){msg('🏆 Border par naam lag gaya')})
+   .catch(function(e){msg('⚠️ '+e.message)})};
  if(vb)vb.onclick=function(){var vid=$('lbVideoInput');
   post({action:'video',videoUrl:vid?vid.value.trim():''})
    .then(function(){msg('📺 Video link lag gaya')})
@@ -17480,8 +17548,9 @@ setInterval(function(){
   +'<span class="admin-tile-name">Live Broadcast</span>'
   +'<span class="admin-tile-open">Open</span></button>'
   +'<section class="admin-panel" id="pgaLbAdminPanel" style="padding:12px 10px 4px">'
-  +'<div id="lbAdminHead"></div>'
-  +'<div id="lbSayBox" style="margin-top:16px;border:2px solid #7c3aed;border-radius:18px;padding:14px;background:linear-gradient(165deg,rgba(76,29,149,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(124,58,237,.35)">'
+  +'<div class="lb-sec" style="margin-top:0;border-color:rgba(255,45,85,.65)"><h3>🎮 MATCH CONTROL</h3><div id="lbAdminHead"></div></div>'
+  +'<div class="lb-sec"><h3>🎯 SLOT UPDATE — Kill / Dead / Revival / Eliminated / BOOYAH</h3><div id="lbAdminRows"></div></div>'
+  +'<div id="lbSayBox" class="lb-sec" style="border:2px solid #7c3aed;border-radius:18px;padding:14px;background:linear-gradient(165deg,rgba(76,29,149,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(124,58,237,.35)">'
   +'<h3 style="margin:0 0 10px;letter-spacing:1px">🎙️ TYPE COMMENTARY</h3>'
   +'<p style="opacity:.9;font-weight:700;margin:0 0 10px">Jo type karoge, AI male voice wahi bolegi — send karte hi fast bolne lagegi. Hinglish me likho, sahi padhegi.</p>'
   +'<div class="field"><textarea id="lbSayInput" rows="3" maxlength="300" placeholder="e.g. Kya shot mara hai! Last zone me sirf 2 squad bache hain!"></textarea></div>'
@@ -17502,7 +17571,18 @@ setInterval(function(){
   +'<input id="lbDelayInput" inputmode="numeric" placeholder="e.g. 120 = 2 minute baad"></div>'
   +'<button type="button" class="lb-big" id="lbTimerBtn" style="background:linear-gradient(180deg,#f59e0b,#d97706);color:#1a1000;width:100%">⏰ TIMER LAGAO</button>'
   +'<div id="lbScheduledList" style="margin-top:12px"></div></div></div>'
-  +'<div id="lbAdPanel" style="margin-top:16px;border:2px solid #f59e0b;border-radius:18px;padding:14px;background:linear-gradient(165deg,rgba(120,53,15,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(245,158,11,.3)">'
+  +'<div id="lbRgbPanel" class="lb-sec" style="border:2px solid #bf5af2;background:linear-gradient(165deg,rgba(88,28,135,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(191,90,242,.35)">'
+  +'<h3>🌈 RGB</h3>'
+  +'<p style="opacity:.92;font-weight:700;margin:0 0 12px">Kill +1, player down, eliminated ya BOOYAH — jo bhi hoga RGB border apne aap tez chalne lagega aur usi time border par us team ka naam likha aayega, jaise <b>🎯 TEAM DEADLY +1 KILL</b> ya <b>🏆 WINNER :- DEADLY</b>.</p>'
+  +'<div style="display:flex;gap:8px;margin-bottom:12px">'
+  +'<button type="button" class="lb-tog" data-lb-rgb="on">🌈 RGB AUTO ON</button>'
+  +'<button type="button" class="lb-tog" data-lb-rgb="off">⏹ RGB OFF</button></div>'
+  +'<p id="lbRgbStatus" style="font-weight:800;margin:0 0 12px"></p>'
+  +'<div class="field"><label>🏆 Border par apna naam/text (live page ke upar border par dikhega)</label>'
+  +'<input id="lbBorderInput" maxlength="60" placeholder="WINNER :- DEADLY" value=""></div>'
+  +'<button type="button" class="btn btn-gold btn-sm" id="lbBorderBtn">🏆 Border Naam Lagao</button>'
+  +'<p style="opacity:.8;font-weight:700;margin:6px 0 0">Khali chhodo to event par team ka naam khud aayega, BOOYAH par WINNER :- team naam border par rahega.</p></div>'
+  +'<div id="lbAdPanel" class="lb-sec" style="border:2px solid #f59e0b;border-radius:18px;padding:14px;background:linear-gradient(165deg,rgba(120,53,15,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(245,158,11,.3)">'
   +'<h3 style="margin:0 0 10px;letter-spacing:1px">📢 LIVE AD PANEL</h3>'
   +'<p style="opacity:.9;font-weight:700;margin:0 0 12px">Ad sirf live video screen ke andar chalega, YouTube ad break jaisa — border ke bahar kabhi nahi. Khatam hote hi video khud wapas. Abhi sponsor/test banner chalega, asli network approval ke baad judega.</p>'
   +'<b style="letter-spacing:1px">✋ MANUAL — button dabao, turant ad</b>'
@@ -17518,10 +17598,16 @@ setInterval(function(){
   +'<div style="display:flex;gap:8px">'
   +'<button type="button" class="lb-tog" id="lbAdAutoOn">🤖 Auto Ad ON</button>'
   +'<button type="button" class="lb-tog" id="lbAdAutoOff">⏹ Auto Ad OFF</button></div>'
-  +'<p id="lbAdAutoStatus" style="font-weight:800;margin:10px 0 0"></p></div>'
-  +'<div id="lbAdminRows" style="margin-top:14px"></div></section>';
+  +'<p id="lbAdAutoStatus" style="font-weight:800;margin:10px 0 0"></p></div></section>';
  boxes.appendChild(d);
  $('pgaLbAdminBtn').addEventListener('click',function(){setOpen(!openBox)});
+ d.querySelectorAll('[data-lb-rgb]').forEach(function(b){
+  b.onclick=function(){post({action:'rgb',on:b.getAttribute('data-lb-rgb')==='on'}).catch(function(){})}});
+ var bb2=$('lbBorderBtn');
+ if(bb2)bb2.onclick=function(){var bi=$('lbBorderInput');var m=$('lbAdminMsg');
+  post({action:'borderText',borderText:bi?bi.value.trim():''})
+   .then(function(){if(m)m.textContent='🏆 Border par naam lag gaya'})
+   .catch(function(e){if(m)m.textContent='⚠️ '+e.message})};
  var bab=$('lbBreakAdBtn');
  if(bab)bab.onclick=function(){var dur=parseInt(($('lbBreakDur')||{}).value)||8;
   var m=$('lbAdminMsg');bab.disabled=true;

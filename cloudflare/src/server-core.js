@@ -507,7 +507,7 @@ function lbStart(matchId,videoUrl){
  const old=lbGet();
  const s={on:true,matchId:m.id,title:m.name,mode:m.mode,map:m.map||'Bermuda',
   videoUrl:String(videoUrl||(old&&old.videoUrl)||'').slice(0,500),
-  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:lbVoice(old&&old.voice),scheduled:[],slots:slots,lastEvent:null};
+  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:lbVoice(old&&old.voice),borderText:String((old&&old.borderText)||'').slice(0,60),rgbOn:!old||old.rgbOn!==false,scheduled:[],slots:slots,lastEvent:null};
  lbEvent(s,'start','Live match shuru ho gaya hai! '+m.name+' — sab squad ko all the best, BOOYAH kiska hoga?');
  lbSave(s);return{broadcast:s}}
 const MIME={'.html':'text/html','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
@@ -825,6 +825,8 @@ const __pgaHandler=async(req,res)=>{
      nextAt:on?Date.now()+interval*1000:null};
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='voice'){s.voice=lbVoice(b.voice);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='rgb'){s.rgbOn=!!b.on;s.seq=(s.seq||0)+1;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='borderText'){s.borderText=String(b.borderText||'').trim().slice(0,60);s.seq=(s.seq||0)+1;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='say'){const text=String(b.text||'').trim().slice(0,300);
     if(!text)return send(res,400,{error:'Pehle kuch type karo, phir AI se bulwao'});
     if(b.voice)s.voice=lbVoice(b.voice);
