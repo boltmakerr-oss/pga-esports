@@ -17256,11 +17256,16 @@ function speechText(t){
   bhai:'bhaai',bhaiyo:'bhaaiyo',dekho:'dekho',aagaya:'aa gayaa',aagayi:'aa gayi'};
  return String(t||'').replace(/[A-Za-z]+/g,function(w){
   var k=w.toLowerCase();return map[k]||w})}
-function pickVoice(){
+function pickVoice(gender){
  var vs=speechSynthesis.getVoices()||[];
  var female=/female|heera|kalpana|priya|veena|lekha|swara|zira|samantha|google हिन्दी|google hindi/i;
  var male=/male|hemant|ravi|madhur|prabhat|david|daniel/i;
  function find(re,lang){return vs.find(function(x){return lang.test(x.lang)&&re.test(x.name)})}
+ if(gender==='female')
+  return find(female,/^hi/i)||find(female,/en[-_]IN/i)
+   ||vs.find(function(x){return /^hi/i.test(x.lang)&&!male.test(x.name)})
+   ||vs.find(function(x){return /en[-_]IN/i.test(x.lang)&&!male.test(x.name)})
+   ||vs.find(function(x){return /^hi/i.test(x.lang)})||null;
  return find(male,/^hi/i)||find(male,/en[-_]IN/i)
   ||vs.find(function(x){return /en[-_]IN/i.test(x.lang)&&!female.test(x.name)})
   ||vs.find(function(x){return /^hi/i.test(x.lang)&&!female.test(x.name)})
@@ -17268,20 +17273,27 @@ function pickVoice(){
   ||vs.find(function(x){return /^hi/i.test(x.lang)})||null}
 if(window.speechSynthesis){try{speechSynthesis.getVoices();
  speechSynthesis.onvoiceschanged=function(){pickVoice()}}catch(e){}}
-function speak(text){
+function speak(text,gender){
  if(!voiceOn||!window.speechSynthesis)return;
  var page=$('page-live');
  var watching=(page&&page.classList.contains('on'))||adminOpen();
  if(!watching||document.hidden)return;
  try{var u=new SpeechSynthesisUtterance(speechText(text));
-  var v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-IN';
-  u.rate=1.05;u.pitch=0.9; /* male esports awaaz */
+  var v=pickVoice(gender);if(v){u.voice=v;u.lang=v.lang}else u.lang='en-IN';
+  u.rate=1.05;u.pitch=gender==='female'?1.1:0.9;
   speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+var schTimer=null;
+function armScheduleTimer(s){
+ clearTimeout(schTimer);
+ if(!s||!s.scheduled||!s.scheduled.length)return;
+ var next=Math.min.apply(null,s.scheduled.map(function(x){return x.at}));
+ var wait=Math.max(300,next-Date.now()+300);
+ schTimer=setTimeout(function(){load()},Math.min(wait,2147483000))}
 function applyState(s){
- state=s;
+ state=s;armScheduleTimer(s);
  if(s&&s.lastEvent&&s.lastEvent.seq>lastSeq){
   var fresh=Date.now()-(s.lastEvent.at||0)<20000;
-  if(lastSeq>0&&fresh)speak(s.lastEvent.text);
+  if(lastSeq>0&&fresh)speak(s.lastEvent.text,s.lastEvent.voice);
   lastSeq=s.lastEvent.seq}
  renderClient();renderAdmin()}
 function load(){
@@ -17334,6 +17346,21 @@ function renderAdmin(){
   +'<p id="lbAdminMsg" style="font-weight:800;margin:10px 0 0">'
   +(s?(s.on?'🔴 LIVE chal raha hai — '+esc(s.title):'⏹ Live band hai — '+esc(s.title)):'Abhi live shuru nahi hai')+'</p>';
  if(head.__html!==headHtml&&!typing){head.__html=headHtml;head.innerHTML=headHtml;bindHead()}
+ var vm=$('lbVoiceMale'),vf=$('lbVoiceFemale');
+ var curVoice=(s&&s.voice)||'male';
+ if(vm){vm.style.background=curVoice==='male'?'linear-gradient(180deg,#2563eb,#1d4ed8)':'';
+  vm.style.borderColor=curVoice==='male'?'#2563eb':''}
+ if(vf){vf.style.background=curVoice==='female'?'linear-gradient(180deg,#db2777,#be185d)':'';
+  vf.style.borderColor=curVoice==='female'?'#db2777':''}
+ var sl=$('lbScheduledList');
+ if(sl){var sch=(s&&s.scheduled)||[];
+  var slHtml=sch.length?sch.map(function(x){
+   var t=new Date(x.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit'});
+   return '<div style="display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px">'
+    +'<span style="flex:1;font-weight:800">⏰ '+t+' · '+(x.voice==='female'?'👩 Female':'👨 Male')+'<br>'+esc(x.text)+'</span>'
+    +'<button type="button" class="lb-tog" style="flex:none" data-lb-cancel="'+esc(x.id)+'">✕</button></div>'}).join('')
+   :'<p style="opacity:.75;font-weight:700;margin:0">Timer par kuch nahi laga hai.</p>';
+  if(sl.__html!==slHtml){sl.__html=slHtml;sl.innerHTML=slHtml}}
  if(!s||!s.slots||!s.slots.length){rows.innerHTML='';rows.__html='';return}
  var rowsHtml=s.slots.map(function(sl){
   return '<div class="lb-ad-slot'+(sl.elim?' elim':'')+'">'
@@ -17398,16 +17425,60 @@ setInterval(function(){
   +'<h3 style="margin:0 0 10px;letter-spacing:1px">🎙️ TYPE COMMENTARY</h3>'
   +'<p style="opacity:.9;font-weight:700;margin:0 0 10px">Jo type karoge, AI male voice wahi bolegi — send karte hi fast bolne lagegi. Hinglish me likho, sahi padhegi.</p>'
   +'<div class="field"><textarea id="lbSayInput" rows="3" maxlength="300" placeholder="e.g. Kya shot mara hai! Last zone me sirf 2 squad bache hain!"></textarea></div>'
-  +'<button type="button" class="lb-big" id="lbSayBtn" style="background:linear-gradient(180deg,#7c3aed,#5b21b6);color:#fff;width:100%">🎙️ AI SE BULWAO</button></div>'
+  +'<div style="display:flex;gap:8px;margin-bottom:10px">'
+  +'<button type="button" class="lb-tog" id="lbVoiceMale">👨 Male Voice</button>'
+  +'<button type="button" class="lb-tog" id="lbVoiceFemale">👩 Female Voice</button></div>'
+  +'<button type="button" class="lb-big" id="lbSayBtn" style="background:linear-gradient(180deg,#7c3aed,#5b21b6);color:#fff;width:100%">🎙️ AI SE BULWAO</button>'
+  +'<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">'
+  +'<b style="letter-spacing:1px">⏰ TIMER — likha hua time par auto bolega</b>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">'
+  +'<button type="button" class="lb-tog" data-lb-delay="10">10 second</button>'
+  +'<button type="button" class="lb-tog" data-lb-delay="30">30 second</button>'
+  +'<button type="button" class="lb-tog" data-lb-delay="60">1 minute</button>'
+  +'<button type="button" class="lb-tog" data-lb-delay="300">5 minute</button></div>'
+  +'<div class="field"><label>Ya apna time (second me)</label>'
+  +'<input id="lbDelayInput" inputmode="numeric" placeholder="e.g. 120 = 2 minute baad"></div>'
+  +'<button type="button" class="lb-big" id="lbTimerBtn" style="background:linear-gradient(180deg,#f59e0b,#d97706);color:#1a1000;width:100%">⏰ TIMER LAGAO</button>'
+  +'<div id="lbScheduledList" style="margin-top:12px"></div></div></div>'
   +'<div id="lbAdminRows" style="margin-top:14px"></div></section>';
  boxes.appendChild(d);
  $('pgaLbAdminBtn').addEventListener('click',function(){setOpen(!openBox)});
+ var selVoice='male';
+ function setVoiceUI(){var vm=$('lbVoiceMale'),vf=$('lbVoiceFemale');
+  if(vm)vm.style.background=selVoice==='male'?'linear-gradient(180deg,#2563eb,#1d4ed8)':'';
+  if(vf)vf.style.background=selVoice==='female'?'linear-gradient(180deg,#db2777,#be185d)':''}
+ var vmB=$('lbVoiceMale'),vfB=$('lbVoiceFemale');
+ if(vmB)vmB.onclick=function(){selVoice='male';setVoiceUI();
+  post({action:'voice',voice:'male'}).catch(function(){})};
+ if(vfB)vfB.onclick=function(){selVoice='female';setVoiceUI();
+  post({action:'voice',voice:'female'}).catch(function(){})};
+ var selDelay=0;
+ d.querySelectorAll('[data-lb-delay]').forEach(function(b){
+  b.onclick=function(){selDelay=+b.getAttribute('data-lb-delay');
+   d.querySelectorAll('[data-lb-delay]').forEach(function(x){x.style.background=''});
+   b.style.background='linear-gradient(180deg,#f59e0b,#d97706)';b.style.color='#1a1000';
+   var di=$('lbDelayInput');if(di)di.value=selDelay}});
+ var tb=$('lbTimerBtn');
+ if(tb)tb.onclick=function(){var inp=$('lbSayInput');var text=inp?inp.value.trim():'';
+  var di=$('lbDelayInput');var delay=parseInt(di&&di.value)||selDelay;
+  var m=$('lbAdminMsg');
+  if(!text){if(m)m.textContent='⚠️ Pehle kuch type karo';return}
+  if(!delay){if(m)m.textContent='⚠️ Timer ka time chuno ya second me dalo';return}
+  tb.disabled=true;
+  post({action:'schedule',text:text,voice:selVoice,delaySec:delay})
+   .then(function(){if(m)m.textContent='⏰ Timer lag gaya — '+delay+' second baad '+(selVoice==='female'?'female':'male')+' voice bolegi';
+    var i2=$('lbSayInput');if(i2)i2.value=''})
+   .catch(function(e){if(m)m.textContent='⚠️ '+e.message})
+   .finally(function(){tb.disabled=false})};
+ d.addEventListener('click',function(e){
+  var c=e.target.closest?e.target.closest('[data-lb-cancel]'):null;
+  if(c)post({action:'cancelSchedule',id:c.getAttribute('data-lb-cancel')}).catch(function(){})});
  var sb=$('lbSayBtn');
  if(sb)sb.onclick=function(){var inp=$('lbSayInput');var text=inp?inp.value.trim():'';
   var m=$('lbAdminMsg');
   if(!text){if(m)m.textContent='⚠️ Pehle kuch type karo';return}
   sb.disabled=true;
-  post({action:'say',text:text}).then(function(){
+  post({action:'say',text:text,voice:selVoice}).then(function(){
    if(m)m.textContent='🎙️ AI bol raha hai: '+text;
    var i2=$('lbSayInput');if(i2)i2.value=''})
    .catch(function(e){if(m)m.textContent='⚠️ '+e.message})

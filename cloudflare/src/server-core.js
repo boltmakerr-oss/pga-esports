@@ -477,7 +477,12 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
    Admin ek tap me kill/dead/revival/eliminated/BOOYAH update karega. ===== */
 const lbGet=()=>{const s=parseJ(getSet('live_broadcast','null'));return s&&typeof s==='object'?s:null};
 const lbSave=s=>setSet('live_broadcast',JSON.stringify(s));
-const lbEvent=(s,type,text)=>{s.seq=(s.seq||0)+1;s.lastEvent={seq:s.seq,type:type,text:text,at:Date.now()}};
+const lbEvent=(s,type,text,voice)=>{s.seq=(s.seq||0)+1;s.lastEvent={seq:s.seq,type:type,text:text,voice:voice||s.voice||'male',at:Date.now()}};
+const lbDue=s=>{if(!s||!Array.isArray(s.scheduled)||!s.scheduled.length)return s;
+ const due=s.scheduled.filter(x=>x.at<=Date.now()).sort((a,b)=>a.at-b.at);
+ if(!due.length)return s;
+ s.scheduled=s.scheduled.filter(x=>x.at>Date.now());
+ const last=due[due.length-1];lbEvent(s,'say',last.text,last.voice);lbSave(s);return s};
 function lbStart(matchId,videoUrl){
  const m=getMatch(matchId);if(!m)return{error:'Match not found'};
  const md=MODES[m.mode]||MODES.squad;
@@ -491,7 +496,7 @@ function lbStart(matchId,videoUrl){
  const old=lbGet();
  const s={on:true,matchId:m.id,title:m.name,mode:m.mode,map:m.map||'Bermuda',
   videoUrl:String(videoUrl||(old&&old.videoUrl)||'').slice(0,500),
-  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,slots:slots,lastEvent:null};
+  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:(old&&old.voice)||'male',scheduled:[],slots:slots,lastEvent:null};
  lbEvent(s,'start','Live match shuru ho gaya hai! '+m.name+' — sab squad ko all the best, BOOYAH kiska hoga?');
  lbSave(s);return{broadcast:s}}
 const MIME={'.html':'text/html','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.js':'text/javascript','.css':'text/css','.png':'image/png','.txt':'text/plain','.xml':'application/xml'};
@@ -789,7 +794,7 @@ const __pgaHandler=async(req,res)=>{
       Data hi nahi bhejte dusro ko — sirf UI chhupana nahi hai. */
    const adm=adminAuth(req);const a=adm?null:authLite(req);
    const isDeadly=a&&(String(a.uid)==='8777611118'||a.pgaid==='#10001');
-   return send(res,200,{broadcast:(adm||isDeadly)?lbGet():null})}
+   return send(res,200,{broadcast:(adm||isDeadly)?lbDue(lbGet()):null})}
   if(p==='/api/admin/live-broadcast'&&req.method==='POST'){const adm=adminAuth(req);if(!adm)return send(res,401,{error:'Admin login required'});
    const act=String(b.action||'');
    if(act==='start'){const r=lbStart(b.matchId,b.videoUrl);if(r.error)return send(res,404,{error:r.error});return send(res,200,{ok:true,broadcast:r.broadcast})}
@@ -800,9 +805,21 @@ const __pgaHandler=async(req,res)=>{
    if(act==='video'){const url=String(b.videoUrl||'').trim().slice(0,500);
     if(url&&!/^https:\/\//.test(url))return send(res,400,{error:'Live video link https:// se shuru hona chahiye'});
     s.videoUrl=url;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='voice'){s.voice=b.voice==='female'?'female':'male';lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='say'){const text=String(b.text||'').trim().slice(0,300);
     if(!text)return send(res,400,{error:'Pehle kuch type karo, phir AI se bulwao'});
-    lbEvent(s,'say',text);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+    if(b.voice)s.voice=b.voice==='female'?'female':'male';
+    lbEvent(s,'say',text,s.voice);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='schedule'){const text=String(b.text||'').trim().slice(0,300);
+    if(!text)return send(res,400,{error:'Pehle kuch type karo, phir timer lagao'});
+    const delay=Math.min(86400,Math.max(1,parseInt(b.delaySec)||0));
+    if(!delay)return send(res,400,{error:'Timer ka time second me dalo'});
+    s.scheduled=Array.isArray(s.scheduled)?s.scheduled:[];
+    s.scheduled.push({id:'sch-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+     text:text,voice:b.voice==='female'?'female':'male',at:Date.now()+delay*1000});
+    s.scheduled.sort((a,b2)=>a.at-b2.at);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='cancelSchedule'){s.scheduled=(s.scheduled||[]).filter(x=>x.id!==String(b.id||''));
+    lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    const slot=s.slots.find(x=>x.slot===parseInt(b.slot));
    if(!slot)return send(res,404,{error:'Slot not found'});
    if(act==='kill'){const d=parseInt(b.delta)||1;slot.kills=Math.max(0,(slot.kills||0)+d);
