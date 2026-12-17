@@ -14297,7 +14297,7 @@ header img,.logo img{filter:drop-shadow(0 0 14px #ff2d55) drop-shadow(0 4px 6px 
 #pgaChatsRow{flex:none}
 #pgaChatsBtn{position:static;width:100%}
 /* ADMIN HOME DECORATE + STABLE (v0.14): hilna band, hero stats */
-#adminModal .sheet{overflow-anchor:none;overscroll-behavior:contain;scrollbar-gutter:stable}
+#adminModal .sheet{overflow-anchor:none;overscroll-behavior:contain;scrollbar-gutter:auto}
 .admin-section-box{overflow-anchor:none;scroll-margin-top:12px}
 .admin-panel.on,.admin-box-collapsible.open .admin-box-body{animation:none!important}
 #adminHero{position:relative;overflow:hidden;border-radius:22px;padding:16px;margin:0 0 14px;
@@ -18025,10 +18025,12 @@ body.pga-perf2 .auth-bg .scan,body.pga-perf2 .auth-bg .gridfloor,
 body.pga-perf2 .auth-bg .zone,body.pga-perf2 .auth-bg .tracer,
 body.pga-perf2 .auth-bg .hill,body.pga-perf2 .auth-bg .cross{display:none!important}
 body.pga-perf2 .auth-bg .clip,body.pga-perf2 .auth-bg .eagle{animation:none!important}
-/* pga-scrollbar-hide */
-/* scrollbar line kahin na dikhe (admin/client/box sab), scroll chalta rahe */
-*{scrollbar-width:none!important;-ms-overflow-style:none!important}
-*::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}
+/* pga-scrollbar-hide v2 (Abdullah 2026-12-17): scrollbar line kahin na
+   dikhe — admin/client/har box/har page, scroll chalta rahe. App ke
+   andar WebView ki native scrollbar bhi band hai (v1.9). */
+html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important;scrollbar-gutter:auto!important}
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{width:0!important;height:0!important;display:none!important;background:transparent!important}
+*::-webkit-scrollbar-thumb,*::-webkit-scrollbar-track{background:transparent!important;border:0!important}
 </style>
 <script id="pga-lag-flicker-fix-js">
 /* Lag + flicker fix: (1) data na badla ho to pura page dobara render nahi

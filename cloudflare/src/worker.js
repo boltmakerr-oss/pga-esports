@@ -176,13 +176,12 @@ async function sendFcm(env, db, targets, title, body) {
         headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: {
           token,
-          notification: { title: String(title || 'PGA ESPORTS'), body: String(body || '') },
+          /* Data-only (Abdullah 2026-12-17): notification payload hone par
+             app band/background me system khud notification dikhata tha
+             aur music nahi bajta tha. Data-only se app ki service har
+             state me notification banati hai aur music bajati hai. */
           data: { title: String(title || 'PGA ESPORTS'), body: String(body || '') },
-          android: { priority: 'high', notification: {
-            channel_id: 'pga_match_alerts_v2', sound: 'pga_notif',
-            icon: 'ic_launcher', color: '#E10600', visibility: 'PUBLIC',
-            notification_priority: 'PRIORITY_HIGH',
-          } },
+          android: { priority: 'high', ttl: '86400s' },
         } }),
       });
       if (r.ok) sent++;
