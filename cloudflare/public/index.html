@@ -2825,7 +2825,7 @@ body.day .chat-input input,body.day .ban-controls select{
     <label class="proof-btn">📎 SEND PROOF PHOTO / VIDEO
       <input type="file" id="proofFile" accept="image/*,video/*" class="hidden">
     </label>
-    <div class="proof-warn">⚠️ Warning: The admin will review every clip/photo you send. If hack, panel, edited or fake proof is found, the clip will be <b>removed</b> and your account can be <b>banned</b>.</div>
+    <div class="proof-warn">⚠️ Warning: The admin will review every clip/photo you send. Edited, AI-generated or fake proof will be <b>removed</b> and your account can be <b>banned</b>.<br>Note: Edited or AI-generated pictures are not accepted as proof.</div>
     <div id="proofPreview" class="hidden"></div>
   </div>
   <div id="pgaChatsRow" class="hidden" style="flex:none;padding:8px 12px 0">
@@ -3457,8 +3457,8 @@ body.day .chat-input input,body.day .ban-controls select{
   <div class="warn-card">
     <div class="warn-title" style="margin-top:0">⚠️ CLIP WARNING</div>
     <p class="warn-note">The admin will <b>review</b> every clip/photo you send.<br>
-    If a hack, panel, edited or fake clip is found, the clip will be <b>REMOVED</b> and your account can be <b>BANNED</b>.<br>
-    Send only genuine gameplay proof.</p>
+    If an edited, AI-generated or fake clip is found, the clip will be <b>REMOVED</b> and your account can be <b>BANNED</b>.<br>
+    Send only genuine gameplay proof.<br>Note: Edited or AI-generated pictures are not accepted as proof.</p>
     <div style="display:flex;gap:10px;margin-top:20px">
       <button class="btn btn-ghost" id="clipWarnCancel" type="button" style="flex:1">Cancel</button>
       <button class="btn btn-gold" id="clipWarnOk" type="button" style="flex:1">I Understand — Send</button>
@@ -5190,8 +5190,8 @@ function botReply(qRaw){
     return L("Yo "+name+"! 🦅 PGA AI Support hazir hai.\n🔥 Abhi "+liveN+" match LIVE, "+upN+" upcoming hai.\nSlot booking, Room ID, timing, rules, ban/warning ya proof complaint — bolo kya chahiye?",
       "Yo "+name+"! 🦅 PGA AI Support here.\n🔥 "+liveN+" match LIVE, "+upN+" upcoming right now.\nSlot booking, Room ID, timing, rules, ban/warning or proof complaint — what do you need?");
   if(/proof|complaint|report|cheat|hacker ne|hack kiya|galat hua|shikayat/.test(q))
-    return L("🛡️ Complaint pakki hogi, bas PROOF chahiye bhai — bina proof koi action nahi hota.\n1️⃣ Neeche 📎 PROOF PHOTO / VIDEO button se screenshot ya clip bhejo\n2️⃣ Admin proof review karega\n3️⃣ Hacker pakda gaya to seedha BAN 🚫\n⚠️ Dhyan rahe: edited/fake proof ya hack clip bheja to tumhara clip remove hoga aur account ban ho sakta hai.",
-      "🛡️ Your complaint will be taken seriously — but PROOF is mandatory, no proof = no action.\n1️⃣ Send screenshot/clip from the 📎 PROOF PHOTO / VIDEO button below\n2️⃣ Admin will review the proof\n3️⃣ Hacker confirmed = direct BAN 🚫\n⚠️ Edited/fake proof or a hack clip will be removed and your account can be banned.");
+    return L("🛡️ Complaint pakki hogi, bas PROOF chahiye bhai — bina proof koi action nahi hota.\n1️⃣ Neeche 📎 PROOF PHOTO / VIDEO button se screenshot ya clip bhejo\n2️⃣ Admin proof review karega\n3️⃣ Hacker pakda gaya to seedha BAN 🚫\n⚠️ Note: Edited, AI-generated or fake proof will be removed and your account can be banned.",
+      "🛡️ Your complaint will be taken seriously — but PROOF is mandatory, no proof = no action.\n1️⃣ Send screenshot/clip from the 📎 PROOF PHOTO / VIDEO button below\n2️⃣ Admin will review the proof\n3️⃣ Hacker confirmed = direct BAN 🚫\n⚠️ Note: Edited, AI-generated or fake proof will be removed and your account can be banned.");
   if(/ban|freeze|warning|warn|account band|block/.test(q)){
     if(u&&u.ban)return L("🚫 "+name+", tumhare account par ban laga hai.\nReason: "+(u.ban.reason||"For breaking the rules")+"\n"+(u.ban.until?"⏳ Ban khatam: "+new Date(u.ban.until).toLocaleString("en-IN")+" — the timer is running live on the ban screen.":"Admin unban karega tabhi khulega.")+"\nGalti se ban laga lagta hai to 📎 proof bhejo, admin review karega.",
       "🚫 "+name+", your account is banned.\nReason: "+(u.ban.reason||"Rule break")+"\n"+(u.ban.until?"⏳ Ban ends: "+new Date(u.ban.until).toLocaleString("en-IN")+" — live timer is on the ban screen.":"It opens only when admin unbans.")+"\nIf this is a mistake, send 📎 proof and admin will review.");
@@ -5239,8 +5239,8 @@ function botReply(qRaw){
     return L("⭐ Booking par +50 XP, match khelne par +100 XP milta hai. Level My Profile me dikhta hai.","⭐ Booking gives +50 XP, playing gives +100 XP. Level shows in My Profile.");
   }
   if(/clip|video|recording|footage|edit|reel/.test(q))
-    return L("🎬 Clip bhejna hai to neeche 📎 PROOF button se photo/video bhej sakte ho.\n⚠️ Warning: har clip admin review karega — hack/panel/edited clip mila to clip REMOVE hoga aur account BAN ho sakta hai. Sirf asli gameplay bhejo bhai.",
-      "🎬 To send a clip, use the 📎 PROOF button below for photo/video.\n⚠️ Warning: every clip is reviewed by admin — hack/panel/edited clip will be REMOVED and the account can be BANNED. Send only real gameplay.");
+    return L("🎬 Clip bhejna hai to neeche 📎 PROOF button se photo/video bhej sakte ho.\n⚠️ Warning: Every clip is reviewed by admin — an edited, AI-generated or fake clip will be REMOVED and the account can be BANNED. Send only real gameplay.",
+      "🎬 To send a clip, use the 📎 PROOF button below for photo/video.\n⚠️ Warning: Every clip is reviewed by admin — an edited, AI-generated or fake clip will be REMOVED and the account can be BANNED. Send only real gameplay.");
   if(/mode|clash|lone|kalahari|purgatory|alpine|solo|duo|squad|map|bermuda/.test(q))
     return L("🎮 Modes: Solo 48×1, Duo 24×2, Squad 12×4. Maps: Bermuda, Kalahari, Purgatory, Alpine aur bhi. Match box tap karo, andar mode/map/slots/timer sab dikhega 🏝️",
       "🎮 Modes: Solo 48×1, Duo 24×2, Squad 12×4. Maps: Bermuda, Kalahari, Purgatory, Alpine and more. Tap a match box for mode/map/slots/timer 🏝️");
@@ -8364,7 +8364,7 @@ document.addEventListener("change",function(e){
       return;
     }
     if(typeof addMsg==="function")
-      addMsg("📎 Proof received: "+file.name+"\nThe admin will review it. If a hacker is caught, BAN is certain 🚫\n⚠️ Remember — fake/edited proof or a hack clip means clip removal + your account can be banned.","bot");
+      addMsg("📎 Proof received: "+file.name+"\nThe admin will review it. If a hacker is caught, BAN is certain 🚫\n⚠️ Remember — edited, AI-generated or fake proof means clip removal + your account can be banned.","bot");
     readProofFile(file,"complaint").then(function(proof){
       var u=me();
       var list=complaints();
@@ -8823,7 +8823,7 @@ function accountStatusText(u){
     lines.push("⚠️ An ADMIN WARNING is running — "+h+" hours "+m+" minutes left.");
     lines.push("⏳ Warning ends: "+new Date(u.warning.until).toLocaleString("en-IN"));
     lines.push("📌 Warning note: "+u.warning.text);
-    lines.push("🎬 To remove the warning, send a clean training/room gameplay clip with the 📎 PROOF button. The admin can review the clip and remove the warning. A fake/hack clip can lead to a ban.");
+    lines.push("🎬 To remove the warning, send a clean training/room gameplay clip with the 📎 PROOF button. The admin can review the clip and remove the warning. An edited, AI-generated or fake clip can lead to a ban.");
   }
   if(!has)lines.push("✅ This account has no Ban, Warning or Freeze right now. The account is active.");
   lines.push("👑 To talk to the admin, write: Talk to Admin");
@@ -9746,7 +9746,7 @@ document.addEventListener("change",function(e){
 },true);
 function uploadPendingProof(){
   var file=pendingProofFile;if(!file)return;
-  addMsg("📎 Proof received: "+file.name+"\nThe admin will review it. If a hacker is caught, BAN is certain 🚫\n⚠️ Remember — fake/edited proof or a hack clip means clip removal + your account can be banned.","bot");
+  addMsg("📎 Proof received: "+file.name+"\nThe admin will review it. If a hacker is caught, BAN is certain 🚫\n⚠️ Remember — edited, AI-generated or fake proof means clip removal + your account can be banned.","bot");
   readProofFile(file,"complaint").then(function(proof){
     var u=me(),list=complaints();
     list.unshift(Object.assign({
