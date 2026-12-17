@@ -18361,6 +18361,10 @@ function load(){
   .then(function(j){
     if(j&&j.latestCode){state=j;
       try{localStorage.setItem('pga_appver_cache',JSON.stringify(j))}catch(e){}}
+    else if(!state){ /* server purana ho to bhi timer chale */
+      try{state=JSON.parse(localStorage.getItem('pga_appver_cache')||'null')}catch(e){}
+      if(!state)state=DEF;
+    }
     render();
   }).catch(function(){
     if(!state){
