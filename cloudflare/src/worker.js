@@ -754,11 +754,49 @@ async function isolateFetchInner(request, env, ctx) {
   headers.set('X-PGA-Mode', 'isolate-fallback');
   return new Response(out.body, { status: out.status, headers });
 }
+/* SPEED TARADEEB (Abdullah 2026-12-18): main cheezein pehle, baaki peeche.
+   Chat/typing/message, booking, slot, Room ID, admin match setting,
+   live broadcast border/kill = FAST lane. Analytics/profile bhaari/
+   ad board/purani list = slow lane, main ke peeche khadi rahegi. */
+const PGA_FAST = /(\/api\/(book|cancel-booking|matches|support|admin\/(matches|room|message|live-broadcast|broadcast)|live-broadcast|call\/|live-mic\/|notifications|chats|typing))/;
+let isoBusy = false; const isoFastQ = [], isoSlowQ = [];
+function isoPump() {
+  if (isoBusy) return;
+  const job = isoFastQ.shift() || isoSlowQ.shift();
+  if (!job) return;
+  isoBusy = true;
+  job.run().then(job.res, job.rej).finally(() => { isoBusy = false; isoPump(); });
+}
 function isolateFetch(request, env, ctx) {
-  const run = () => isolateFetchInner(request, env, ctx);
-  const out = isoQueue.then(run, run);
-  isoQueue = out.then(() => {}, () => {});
-  return out;
+  const pth = new URL(request.url).pathname;
+  const fast = PGA_FAST.test(pth) || pth === '/api/session-check';
+  return new Promise((res, rej) => {
+    (fast ? isoFastQ : isoSlowQ).push({ run: () => isolateFetchInner(request, env, ctx), res, rej });
+    isoPump();
+  });
+}
+/* TEESRA RASTA — sirf padhne wala cache: asal server aur backup dono
+   atkein to aakhiri sahi jawab dikhta rahe, khaali page kabhi nahi.
+   Sirf bina-login wale GET (public-state/matches/app-version), koi
+   Room ID/password isme nahi jata kyunki bina token ke wo milta hi nahi. */
+const pgaReadCache = {};
+const PGA_CACHE_PATHS = ['/api/public-state', '/api/matches', '/api/app-version'];
+async function pgaCacheSave(request, res) {
+  try {
+    const pth = new URL(request.url).pathname;
+    if (request.method !== 'GET' || !PGA_CACHE_PATHS.includes(pth)) return;
+    if (request.headers.get('Authorization')) return;
+    if (res.status !== 200) return;
+    pgaReadCache[pth] = { body: await res.clone().text(), at: Date.now() };
+  } catch (e) {}
+}
+function pgaCacheServe(request) {
+  const pth = new URL(request.url).pathname;
+  const c = pgaReadCache[pth];
+  if (!c || request.method !== 'GET' || request.headers.get('Authorization')) return null;
+  return new Response(c.body, { status: 200, headers: {
+    'Content-Type': 'application/json', 'X-PGA-Mode': 'read-cache',
+    'X-PGA-Cache-Age': String(Math.round((Date.now() - c.at) / 1000)) } });
 }
 
 /* LIVE SYNC LONG-POLL: socket band ho (backup mode) to client ek request
@@ -854,9 +892,13 @@ export default {
         if (request.headers.get('Upgrade') === 'websocket')
           return new Response(JSON.stringify({ error: 'Server error', detail: String((e && e.stack) || e).slice(0,600) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
         try { res = await isolateFetch(request, env, ctx); }
-        catch (e2) { return new Response(JSON.stringify({ error: 'Server error', detail: String((e2 && e2.stack) || e2).slice(0,600), doError: String((e && e.message) || e).slice(0,200) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); }
+        catch (e2) {
+          const cached = pgaCacheServe(request); /* teesra rasta */
+          if (cached) return cached;
+          return new Response(JSON.stringify({ error: 'Server error', detail: String((e2 && e2.stack) || e2).slice(0,600), doError: String((e && e.message) || e).slice(0,200) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); }
       }
       // 101 WebSocket upgrade ko haath mat lagao (CORS header wahan chahiye bhi nahi)
+      pgaCacheSave(request, res);
       if (!allowed || res.status === 101) return res;
       const headers = new Headers(res.headers);
       for (const [k, v] of Object.entries(corsHeaders(origin))) headers.set(k, v);
