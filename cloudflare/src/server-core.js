@@ -608,6 +608,11 @@ const __pgaHandler=async(req,res)=>{
  if(p.startsWith('/api/')){
   const b=req.method==='POST'?await body(req):{};
   if(b.__tooBig)return send(res,413,{error:'Proof file is too large. Send a smaller photo/clip.'});
+  if(p==='/api/diag'){const out={at:now(),turso:TURSO_ON,journalOn,restoreOk:tursoRestoreOk,tables:{}};
+   for(const t of TABLES){try{out.tables[t]=db.prepare('SELECT COUNT(*) c FROM '+t).get().c}catch(e){out.tables[t]='ERR: '+e.message}}
+   try{out.appVer=pgaAppVer()}catch(e){out.appVer='ERR: '+e.message}
+   try{out.matchCount=allMatches().length}catch(e){out.matchCount='ERR: '+e.message}
+   return send(res,200,out)}
   if(!['/api/signup','/api/login','/api/logout','/api/me','/api/matches','/api/match','/api/forgot','/api/support','/api/support/mine','/api/support/presence','/api/profile/pfp','/api/profile/banner'].includes(p)||p.startsWith('/api/call/')&&!p.startsWith('/api/admin/')){
     const ba=auth(req);if(ba&&ba.status!=='active')return send(res,403,{error:banMessage(ba),banned:true,account:pub(ba)});}
   if(p==='/api/signup'&&req.method==='POST'){
