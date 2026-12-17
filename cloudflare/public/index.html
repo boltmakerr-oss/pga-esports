@@ -18355,7 +18355,7 @@ function myCode(){
   }catch(e){return 0}
 }
 var ME=myCode();
-var state=null,dismissed=false,tickTimer=null;
+var state=null,dismissed=false,dismissedDl=0,tickTimer=null;
 function fmt(ms){if(ms<0)ms=0;var s=Math.floor(ms/1000);
   var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
   function p(n){return (n<10?'0':'')+n}return p(h)+':'+p(m)+':'+p(x)}
@@ -18369,7 +18369,7 @@ function render(){
   if(!old||!dl){removeGate();return}
   var left=dl-Date.now();
   var blocked=left<=0;
-  if(!blocked&&dismissed){var gg=gateEl();if(gg)gg.remove();
+  if(!blocked&&dismissed&&dismissedDl===dl){var gg=gateEl();if(gg)gg.remove();
     if(!tickTimer)tickTimer=setInterval(render,1000);return}
   var g=gateEl();
   if(!g){
@@ -18405,7 +18405,7 @@ function render(){
       'font-weight:800;font-size:14px;cursor:pointer">Later</button></div>';
     document.body.appendChild(g);
     document.getElementById('pgaVerLater').onclick=function(){
-      dismissed=true;var gg=gateEl();if(gg)gg.remove();
+      dismissed=true;dismissedDl=(state&&state.deadline)||0;var gg=gateEl();if(gg)gg.remove();
       if(!tickTimer)tickTimer=setInterval(render,1000)};
   }
   var title=document.getElementById('pgaVerTitle');
@@ -18433,7 +18433,8 @@ function render(){
   if(!tickTimer)tickTimer=setInterval(render,1000);
 }
 function load(){
-  fetch(apiBase()+'/api/app-version').then(function(r){return r.json()})
+  ME=myCode();
+  fetch(apiBase()+'/api/app-version',{cache:'no-store'}).then(function(r){return r.json()})
   .then(function(j){
     if(j&&j.latestCode){state=j;
       try{localStorage.setItem('pga_appver_cache',JSON.stringify(j))}catch(e){}}
@@ -18450,9 +18451,9 @@ function load(){
     render();
   });
 }
-if(ME){load();setInterval(load,15000);
+load();setInterval(load,5000);
   document.addEventListener('visibilitychange',function(){
-    if(!document.hidden)load()});}
+    if(!document.hidden)load()});
 
 /* Admin Settings: latest version ghoshit karo, timer wahi se chalega.
    Website admin aur app admin dono me dikhega. */
