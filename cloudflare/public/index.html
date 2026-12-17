@@ -2276,6 +2276,13 @@ body.day .chat-input input,body.day .ban-controls select{
 .admin-box>h3{font-size:clamp(14.5px,4.2vw,17px);letter-spacing:.6px;line-height:1.25}
 .home-sec h2{font-size:clamp(18px,5.4vw,27px)}
 .slot .team{font-size:clamp(13px,3.8vw,16px);line-height:1.25}
+/* SLOT EAGLE FIX (Abdullah 2026-12-17): eagle upar beech me apni alag
+   jagah par, SLOT number uske neeche — number kabhi nahi chhupega,
+   naye slot (Solo 48 tak) bane to bhi yahi rule chalega */
+.slot{padding:42px 10px 12px;background:linear-gradient(160deg,rgba(22,38,90,.92),rgba(10,19,48,.94))}
+.slot.sel{background:linear-gradient(160deg,rgba(90,62,4,.95),rgba(40,28,2,.96))}
+.slot .slot-eagle{top:8px;right:auto;left:50%;transform:translateX(-50%);width:26px;height:26px;pointer-events:none}
+.slot b{display:block;white-space:nowrap}
 /* chhote stat box: label ek line, font box ke hisaab se */
 .stat,.pstat{min-width:0;padding-left:2px;padding-right:2px}
 .stat b,.pstat b{font-size:clamp(15px,4.6vw,21px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
