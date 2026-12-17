@@ -14233,7 +14233,7 @@ window.renderAdminSupport=function(){
 if(atok()){
   api("/api/admin/me","GET",null,true).then(function(r){
     setServerAdmin(r.admin);
-  }).catch(function(){localStorage.removeItem("pga_admin_token")});
+  }).catch(function(e){if(e&&e.status===401)localStorage.removeItem("pga_admin_token")}); /* AUDIT FIX: backup mode ke ek 500 par admin logout nahi hoga */
 }
 
 /* Admin Settings: permanent DB status + Backup/Restore (data kabhi gayab na ho) */
@@ -14291,7 +14291,8 @@ if(atok()){
  window.__pgaDeviceId=did;
  var of=window.fetch;window.fetch=function(u,o){try{if(typeof u==='string'&&/\/api\/(signup|login)/.test(u)&&o&&o.body){var b=JSON.parse(o.body);b.deviceId=did;o.body=JSON.stringify(b)}}catch(e){}return of.apply(this,arguments)};
  function tok(k){try{return localStorage.getItem(k)}catch(e){return null}}
- function syncState(){fetch('/api/public-state').then(r=>{if(!r.ok)throw new Error('state '+r.status);return r.json()}).then(j=>{if(j.winner)localStorage.setItem('pga_winner',JSON.stringify(j.winner));if(Array.isArray(j.rankings)&&j.rankings.length)window.__pgaRankings=j.rankings;try{if(window.renderRankings)renderRankings()}catch(e){}try{if(window.renderHomeProfile)renderHomeProfile()}catch(e){}}).catch(()=>{})} /* LEADERBOARD FIX: error jawab par purane naam kabhi mat mitao */
+ try{var __rc=JSON.parse(localStorage.getItem('pga_rankings_cache')||'[]');if(__rc.length)window.__pgaRankings=__rc}catch(e){}
+ function syncState(){fetch('/api/public-state').then(r=>{if(!r.ok)throw new Error('state '+r.status);return r.json()}).then(j=>{if(j.winner)localStorage.setItem('pga_winner',JSON.stringify(j.winner));if(Array.isArray(j.rankings)&&j.rankings.length){window.__pgaRankings=j.rankings;try{localStorage.setItem('pga_rankings_cache',JSON.stringify(j.rankings))}catch(e){}}try{if(window.renderRankings)renderRankings()}catch(e){}try{if(window.renderHomeProfile)renderHomeProfile()}catch(e){}}).catch(()=>{})} /* LEADERBOARD FIX: error jawab par purane naam kabhi mat mitao */
  syncState();window.__pgaPoll(function(){if(!document.hidden)syncState()},20000,120000);
  /* admin UID tabs + swipe reply + colors */
  var style=document.createElement('style');style.textContent='.pga-uid-tab{display:inline-block;margin:4px;padding:8px 12px;border-radius:999px;background:#2a0a12;color:#ffd84d;border:1px solid #ff2d55;font-weight:800;cursor:pointer}.pga-msg-red{color:#ff3b57!important;font-weight:800}.pga-uid-yellow{color:#ffd84d!important}';document.head.appendChild(style);
@@ -14999,9 +15000,10 @@ setInterval(function(){var el=document.getElementById('chatStatus');
 
 var seenAdminKey='pga_chats_seen_admin';
 function seenAdmin(){try{return JSON.parse(localStorage.getItem(seenAdminKey)||'{}')}catch(e){return{}}}
+var __lastMyTickets=null;
 function myTickets(cb){
  if(!tok())return cb([]);
- api('/api/support/mine').then(function(r){cb(r.tickets||[])}).catch(function(){cb([])});
+ api('/api/support/mine').then(function(r){if(Array.isArray(r.tickets))__lastMyTickets=r.tickets;cb(__lastMyTickets||[])}).catch(function(){cb(__lastMyTickets||[])}); /* AUDIT FIX: ek fail poll par poori chat gayab nahi hogi */
 }
 /* bell panel ke liye admin message list + PGA Chats badge count */
 window.__pgaMineAdmin=[];
@@ -15682,13 +15684,14 @@ function applyBanner(){
  /* Account badla/logout: purana banner usi second hatao, fetch ka wait nahi */
  if(t!==lastTok){lastTok=t;lastBanner='';img.src='eagle-640.jpg?v=2'}
  if(!t)return;
- fetch('/api/me',{headers:{Authorization:'Bearer '+t}}).then(function(r){return r.json()}).then(function(j){
+ if(window.__bannerBusy)return;window.__bannerBusy=1;
+ fetch('/api/me',{headers:{Authorization:'Bearer '+t}}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){window.__bannerBusy=0;
   if((localStorage.getItem('pga_api_token')||'')!==t)return; /* purana jawab, account badal chuka */
   var bn=(j.account&&j.account.banner)||'';
   if(bn!==lastBanner){lastBanner=bn;img.src=bn||'eagle-640.jpg?v=2'}
- }).catch(function(){});
+ }).catch(function(){window.__bannerBusy=0});
 }
-applyBanner();setInterval(function(){if(!document.hidden)applyBanner()},3000);
+applyBanner();setInterval(function(){if(!document.hidden)applyBanner()},60000); /* AUDIT FIX: har 3s poora /api/me = limit khane wala sabse bada chor; banner badalna 7 din me ek baar hai */
 })();
 </script>
 
