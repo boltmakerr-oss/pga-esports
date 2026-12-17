@@ -16971,7 +16971,7 @@ setInterval(function(){
  if(!boxes||document.getElementById('pgaCallHistBox'))return;
  var d=document.createElement('div');d.className='admin-section-box';d.id='pgaCallHistBox';d.dataset.section='calls';
  d.innerHTML='<button class="admin-nav-btn" type="button" id="pgaCallHistBtn" aria-label="Call History panel">'
-  +'<span style="font-size:38px;line-height:1;filter:drop-shadow(0 0 10px rgba(34,197,94,.8))">📞</span>'
+  +'<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(2 2) scale(.83)"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></g></svg>'
   +'<span class="admin-tile-name">Call History</span>'
   +'<span class="admin-tile-open">'+(openBox?'✕ Close':'Open')+'</span>'
   +'<span class="anav-badge hidden" id="pgaCallHistBadge">0</span></button>'
@@ -17376,7 +17376,10 @@ var state=null,lastSeq=0,voiceOn=true,prevSlots={},flashMap={},flashTimer=null,c
 try{voiceOn=localStorage.getItem('pga_lb_voice')!=='0'}catch(e){}
 var css=document.createElement('style');
 css.textContent=
-'.lb-wrap{position:relative;margin:16px 0 16px;border:1.5px solid rgba(255,45,85,.55);border-radius:18px;overflow:visible;background:linear-gradient(165deg,rgba(60,8,24,.92),rgba(9,15,34,.97));box-shadow:0 14px 34px rgba(0,0,0,.5)}'
+'#pgaLbAdminBox{--acc:#ff2d55;--accSoft:rgba(255,45,85,.32)}'
++'#pgaLbAdminBox:not(.open) #pgaLbAdminPanel{display:none!important}'
++'#pgaLbAdminBox.open #pgaLbAdminPanel{display:block!important}'
++'.lb-wrap{position:relative;margin:16px 0 16px;border:1.5px solid rgba(255,45,85,.55);border-radius:18px;overflow:visible;background:linear-gradient(165deg,rgba(60,8,24,.92),rgba(9,15,34,.97));box-shadow:0 14px 34px rgba(0,0,0,.5)}'
 +'.lb-head{display:flex;align-items:center;gap:10px;padding:12px 14px;flex-wrap:wrap}'
 +'.lb-live{background:#ff2d55;color:#fff;font-weight:900;letter-spacing:1px;border-radius:8px;padding:4px 10px;font-size:13px;animation:lbPulse 1.2s ease-in-out infinite}'
 +'@keyframes lbPulse{50%{opacity:.55}}'
@@ -17797,10 +17800,10 @@ setInterval(function(){
  var d=document.createElement('div');d.className='admin-section-box';
  d.id='pgaLbAdminBox';d.dataset.section='broadcast';
  d.innerHTML='<button class="admin-nav-btn" type="button" id="pgaLbAdminBtn" aria-label="Live Broadcast panel">'
-  +'<span style="font-size:38px;line-height:1;filter:drop-shadow(0 0 10px rgba(255,45,85,.85))">🔴</span>'
+  +'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/><path d="M8.1 8.1a5.5 5.5 0 0 0 0 7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></svg>'
   +'<span class="admin-tile-name">Live Broadcast</span>'
   +'<span class="admin-tile-open">Open</span></button>'
-  +'<section class="admin-panel" id="pgaLbAdminPanel" style="padding:12px 10px 4px">'
+  +'<section class="admin-panel" data-panel="broadcast" id="pgaLbAdminPanel" style="padding:12px 10px 4px">'
   +'<div class="lb-sec" style="margin-top:0;border-color:rgba(255,45,85,.65)"><h3>🎮 MATCH CONTROL</h3><div id="lbAdminHead"></div></div>'
   +'<div class="lb-sec"><h3>🎯 SLOT UPDATE — Kill / Dead / Revival / Eliminated / BOOYAH</h3><div id="lbAdminRows"></div></div>'
   +'<div id="lbSayBox" class="lb-sec" style="border:2px solid #7c3aed;border-radius:18px;padding:14px;background:linear-gradient(165deg,rgba(76,29,149,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(124,58,237,.35)">'
@@ -18257,6 +18260,176 @@ if(typeof clientNotifications==='function'&&!window.__pgaTestFilter){
       return !TESTRE.test(String((it.title||'')+' '+(it.text||'')))});
   };
 }
+})();
+</script>
+<script id="pga-app-version-gate">
+/* APP VERSION GATE (Abdullah 2026-12-17): naya version aate hi purane app
+   par timer popup, 24 ghante baad pura block — sirf "new version install
+   karo" popup, kuch nahi chalega. Sirf purane APP par, website par kabhi
+   nahi, naye version par kabhi nahi. Admin Settings se latest version +
+   timer ghoshit/band hota hai. */
+(function(){'use strict';
+var DEF={latestVersion:'1.4',latestCode:5,deadline:1797583800000,updateUrl:''};
+function apiBase(){try{return typeof base==='function'?base():''}catch(e){return ''}}
+function myCode(){
+  try{
+    var A=window.PgaApp;
+    if(!A||typeof A.isApp!=='function'||!A.isApp())return 0; /* website = 0, block kabhi nahi */
+    if(typeof A.appVersionCode==='function'){var c=parseInt(A.appVersionCode());if(c>0)return c}
+    /* purane app me version number nahi tha, feature se pehchan:
+       notification wala = v1.4 (code 5), screenshot-protection wala =
+       v1.3 (code 4), usse purana = code 3 ya kam */
+    if(typeof A.notify==='function')return 5;
+    if(typeof A.setSecure==='function')return 4;
+    return 3;
+  }catch(e){return 0}
+}
+var ME=myCode();
+var state=null,dismissed=false,tickTimer=null;
+function fmt(ms){if(ms<0)ms=0;var s=Math.floor(ms/1000);
+  var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+  function p(n){return (n<10?'0':'')+n}return p(h)+':'+p(m)+':'+p(x)}
+function gateEl(){return document.getElementById('pgaVerGate')}
+function removeGate(){var g=gateEl();if(g)g.remove();
+  if(tickTimer){clearInterval(tickTimer);tickTimer=null}}
+function render(){
+  if(!ME||!state)return;
+  var old=ME<(state.latestCode||0);
+  var dl=state.deadline||0;
+  if(!old||!dl){removeGate();return}
+  var left=dl-Date.now();
+  var blocked=left<=0;
+  if(!blocked&&dismissed){removeGate();return}
+  var g=gateEl();
+  if(!g){
+    g=document.createElement('div');g.id='pgaVerGate';
+    g.style.cssText='position:fixed;inset:0;z-index:999999;display:flex;'+
+      'align-items:center;justify-content:center;padding:20px;'+
+      'background:rgba(3,5,13,.88);backdrop-filter:blur(3px)';
+    g.innerHTML='<div style="max-width:360px;width:100%;text-align:center;'+
+      'background:linear-gradient(160deg,#1a0b14,#0a0a1a);'+
+      'border:2px solid #ff2d55;border-radius:24px;padding:26px 22px;'+
+      'box-shadow:0 0 34px rgba(255,45,85,.55);color:#fff;font-family:inherit">'+
+      '<img src="/eagle-640.jpg?v=2" alt="" style="width:84px;height:84px;'+
+      'border-radius:50%;object-fit:cover;border:2px solid #ffb300;'+
+      'box-shadow:0 0 18px rgba(255,179,0,.7)">'+
+      '<h2 id="pgaVerTitle" style="margin:14px 0 8px;font-size:22px;'+
+      'letter-spacing:.5px"></h2>'+
+      '<p id="pgaVerText" style="margin:0 0 12px;font-weight:700;'+
+      'line-height:1.45;color:#ffd7de"></p>'+
+      '<div id="pgaVerTimer" style="font-size:34px;font-weight:900;'+
+      'color:#ffb300;text-shadow:0 0 14px rgba(255,179,0,.8);'+
+      'margin:6px 0 16px;font-variant-numeric:tabular-nums"></div>'+
+      '<a id="pgaVerInstall" href="#" target="_blank" rel="noopener" '+
+      'style="display:none;background:linear-gradient(135deg,#ffb300,#ff7a00);'+
+      'color:#1a1200;font-weight:900;border-radius:999px;padding:13px 20px;'+
+      'text-decoration:none;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.45)">'+
+      '⬇️ Install New Version</a>'+
+      '<button id="pgaVerLater" type="button" style="display:block;'+
+      'margin:14px auto 0;background:none;border:none;color:#9fb4d8;'+
+      'font-weight:800;font-size:14px;cursor:pointer">Later</button></div>';
+    document.body.appendChild(g);
+    document.getElementById('pgaVerLater').onclick=function(){
+      dismissed=true;removeGate()};
+  }
+  var title=document.getElementById('pgaVerTitle');
+  var text=document.getElementById('pgaVerText');
+  var timer=document.getElementById('pgaVerTimer');
+  var install=document.getElementById('pgaVerInstall');
+  var later=document.getElementById('pgaVerLater');
+  if(blocked){
+    title.textContent='⛔ Old Version Stopped';
+    text.textContent='This old version of PGA ESPORTS has stopped working. '+
+      'Please install the new version v'+state.latestVersion+' to continue.';
+    timer.textContent='00:00:00';
+    later.style.display='none';
+    try{document.querySelectorAll('audio').forEach(function(a){a.pause()})}catch(e){}
+  }else{
+    title.textContent='🔄 New Version Available';
+    text.textContent='PGA ESPORTS v'+state.latestVersion+' is here! '+
+      'This old version will stop working when the timer ends. '+
+      'Install the new version now.';
+    timer.textContent=fmt(left);
+    later.style.display='block';
+  }
+  if(state.updateUrl){install.href=state.updateUrl;install.style.display='inline-block'}
+  else install.style.display='none';
+  if(!tickTimer)tickTimer=setInterval(render,1000);
+}
+function load(){
+  fetch(apiBase()+'/api/app-version').then(function(r){return r.json()})
+  .then(function(j){
+    if(j&&j.latestCode){state=j;
+      try{localStorage.setItem('pga_appver_cache',JSON.stringify(j))}catch(e){}}
+    render();
+  }).catch(function(){
+    if(!state){
+      try{state=JSON.parse(localStorage.getItem('pga_appver_cache')||'null')}catch(e){}
+      if(!state)state=DEF;
+    }
+    render();
+  });
+}
+if(ME){load();setInterval(load,60000);
+  document.addEventListener('visibilitychange',function(){
+    if(!document.hidden)load()});}
+
+/* Admin Settings: latest version ghoshit karo, timer wahi se chalega.
+   Website admin aur app admin dono me dikhega. */
+setInterval(function(){
+  var panel=document.querySelector('[data-panel="settings"]');
+  var at='';try{at=localStorage.getItem('pga_admin_token')||''}catch(e){}
+  if(!panel||!at||document.getElementById('pgaVerBox'))return;
+  var box=document.createElement('div');box.className='card';box.id='pgaVerBox';
+  box.innerHTML='<h3>📱 APP VERSION / UPDATE TIMER</h3>'+
+   '<p id="pgaVerStatus" style="font-weight:700;margin:8px 0">Load ho raha hai…</p>'+
+   '<div class="field"><label>Latest version (jaise 1.5)</label>'+
+   '<input id="pgaVerVersion" placeholder="1.5"></div>'+
+   '<div class="field"><label>Version code (jaise 6)</label>'+
+   '<input id="pgaVerCode" type="number" min="1" placeholder="6"></div>'+
+   '<div class="field"><label>Timer ghante (24 = ek din baad purana band)</label>'+
+   '<input id="pgaVerHours" type="number" min="1" value="24"></div>'+
+   '<div class="field"><label>Install link (store link, khaali bhi chalega)</label>'+
+   '<input id="pgaVerUrl" placeholder="https://…"></div>'+
+   '<button class="btn btn-gold btn-sm" type="button" id="pgaVerDeclare">🚀 Naya Version Ghoshit Karo — Timer Start</button> '+
+   '<button class="btn btn-ghost btn-sm" type="button" id="pgaVerCancel">Timer Band Karo</button>'+
+   '<p id="pgaVerMsg" style="font-weight:700;margin:8px 0 0"></p>'+
+   '<p style="opacity:.8;font-weight:600;font-size:13px">Purane app par timer popup aayega, time khatm hote hi pura block — sirf new version install wala popup. Website aur naye version par kuch nahi hoga.</p>';
+  panel.appendChild(box);
+  function msg(t){document.getElementById('pgaVerMsg').textContent=t}
+  function show(j){
+    var st=document.getElementById('pgaVerStatus');
+    if(!j||!j.latestCode){st.textContent='Status load nahi hua.';return}
+    document.getElementById('pgaVerVersion').value=j.latestVersion||'';
+    document.getElementById('pgaVerCode').value=j.latestCode||'';
+    document.getElementById('pgaVerUrl').value=j.updateUrl||'';
+    st.textContent='Latest: v'+j.latestVersion+' (code '+j.latestCode+') · '+
+      (j.deadline?('Purana band hoga: '+new Date(j.deadline).toLocaleString()+
+        ' · bacha time '+fmt(j.deadline-Date.now())):'Timer band hai');
+  }
+  function refresh(){fetch(apiBase()+'/api/app-version')
+    .then(function(r){return r.json()}).then(show)
+    .catch(function(){show(null)})}
+  function post(body,ok){
+    fetch(apiBase()+'/api/admin/app-version',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+at},
+      body:JSON.stringify(body)})
+    .then(function(r){return r.json()}).then(function(j){
+      if(j&&j.ok){msg('✅ '+ok);show(j);state=j;render()}
+      else msg('⚠️ '+((j&&j.error)||'Save nahi hua'))})
+    .catch(function(){msg('⚠️ Save nahi hua, dobara try karo.')});
+  }
+  document.getElementById('pgaVerDeclare').onclick=function(){
+    post({action:'declare',
+      version:document.getElementById('pgaVerVersion').value.trim(),
+      code:parseInt(document.getElementById('pgaVerCode').value)||0,
+      hours:Number(document.getElementById('pgaVerHours').value)||24,
+      updateUrl:document.getElementById('pgaVerUrl').value.trim()},
+      'Naya version ghoshit ho gaya, purane app par timer chal gaya.')};
+  document.getElementById('pgaVerCancel').onclick=function(){
+    post({action:'cancel'},'Timer band ho gaya, purana app chalta rahega.')};
+  refresh();
+},1500);
 })();
 </script>
 </body>

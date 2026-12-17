@@ -268,6 +268,17 @@ const pgaToday=()=>{const r=db.prepare('SELECT * FROM analytics_daily WHERE day=
   bookings:r.bookings||0,avgDurationSec:r.duration_count?Math.round((r.duration_sec||0)/r.duration_count):0,
   durationCount:r.duration_count||0,adImpressions:r.ad_impressions||0,adClicks:r.ad_clicks||0}};
 const pgaSponsor=()=>({image:getSet('sponsor_image',''),link:getSet('sponsor_link','')});
+/* APP VERSION GATE (Abdullah 2026-12-17): naya version ghoshit hote hi purane
+   app par 24 ghante ka timer, uske baad pura block — sirf "new version
+   install karo" popup. Website par block nahi, sirf purane app par.
+   Default: latest v1.4 (code 5), deadline 2026-12-18 08:50 IST.
+   Admin Settings se naya version + timer badal/band kar sakta hai. */
+const PGA_APPVER_DEFAULT_DEADLINE=1797583800000; /* 2026-12-18 08:50 IST */
+const pgaAppVer=()=>{const dl=getSet('app_update_deadline','');
+ return {latestVersion:getSet('app_latest_version','1.4'),
+  latestCode:parseInt(getSet('app_latest_code','5'))||5,
+  deadline:dl===''?PGA_APPVER_DEFAULT_DEADLINE:(parseInt(dl)||0),
+  updateUrl:getSet('app_update_url',''),serverTime:Date.now()}};
 const pgaAdsAll=()=>{try{const a=JSON.parse(getSet('ads_json','[]'));if(Array.isArray(a)&&a.length)return a}catch(e){}
  const sp=pgaSponsor();return sp.image&&sp.link?[{id:'ad-1',type:'image',media:[sp.image],link:sp.link,start:'',end:'',active:true}]:[]};
 const pgaAdsAuto=()=>getSet('ads_auto','1')!=='0';
@@ -887,6 +898,24 @@ const __pgaHandler=async(req,res)=>{
     if(slot.booyah)lbEvent(s,'booyah','BOOYAH! '+slot.team+' ne match jeet liya hai! '+slot.kills+' kills ke saath champion!');
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    return send(res,400,{error:'Unknown action'})}
+  if(p==='/api/app-version'&&req.method==='GET'){
+   return send(res,200,pgaAppVer())}
+  if(p==='/api/admin/app-version'&&req.method==='POST'){
+   if(!adminAuth(req))return send(res,401,{error:'Admin login required'});
+   const act=String(b.action||'declare');
+   if(act==='cancel'){setSet('app_update_deadline','0');
+    return send(res,200,{ok:true,...pgaAppVer()})}
+   const version=String(b.version||'').trim();
+   const code=parseInt(b.code)||0;
+   const hours=Math.max(1,Math.min(720,Number(b.hours)||24));
+   const url=String(b.updateUrl||'').trim().slice(0,500);
+   if(!/^\d+(\.\d+){0,3}$/.test(version))return send(res,400,{error:'Version sahi likho, jaise 1.5'});
+   if(code<1||code>9999)return send(res,400,{error:'Version code number likho, jaise 6'});
+   if(url&&!/^https:\/\//.test(url))return send(res,400,{error:'Install link https:// se shuru hona chahiye'});
+   setSet('app_latest_version',version);setSet('app_latest_code',String(code));
+   setSet('app_update_url',url);
+   setSet('app_update_deadline',String(Date.now()+Math.round(hours*3600000)));
+   return send(res,200,{ok:true,...pgaAppVer()})}
   if(p==='/api/public-state'){settleEndedBookings();
    /* LOAD FIX: rankings/winner 8s cache — har phone ka poll DB nahi marega */
    if(global.__pubState&&global.__pubState.v===dataVersion&&Date.now()-global.__pubState.at<8000)
