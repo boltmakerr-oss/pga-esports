@@ -452,7 +452,7 @@ function settleEndedBookings(){const t=Date.now();if(t-__settleAt<4000)return;__
     playerNotif(rid,'🏆 '+r.name+' played! +100 XP boost — Total Matches '+(a?a.matches:1)+', Level '+(Math.floor(Math.sqrt(((a&&a.xp)||0)/100))+1)+'.','winner');}}
  }catch(e){}}
 function pubMatch(m,a,admin){const md=MODES[m.mode]||MODES.squad;let o={};try{o=JSON.parse(m.opts||'{}')}catch{}
- const booked=db.prepare('SELECT slot,team FROM bookings WHERE match_id=? ORDER BY slot').all(m.id);
+ const booked=db.prepare('SELECT bk.slot,bk.team,a.pfp AS cap_pfp FROM bookings bk LEFT JOIN accounts a ON a.id=bk.captain_id WHERE bk.match_id=? ORDER BY bk.slot').all(m.id).map(x=>({slot:x.slot,team:x.team,captainPfp:(x.cap_pfp&&String(x.cap_pfp).startsWith('data:image/')&&x.cap_pfp.length<=200000)?x.cap_pfp:''})); /* SLOT PFP (Abdullah 2026-12-17): booked slot par captain ki PFP, na ho to client eagle dikhayega */
  const mine=a?isBooked(m,a):null,vis=roomVisible(m)&&(admin||!!mine);
  return{id:m.id,title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,matchEndTime:o.endTime||null,bookingOpen:bookingOpen(m),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
  myBooking:mine?{slot:mine.slot,team:mine.team,players:JSON.parse(mine.players),rank:mine.rank||''}:null,
@@ -1204,9 +1204,9 @@ const __pgaHandler=async(req,res)=>{
      return send(res,200,{results,counts:{booked:results.filter(r=>r.status==='booked').length,registered:results.filter(r=>r.status==='registered').length,unregistered:results.filter(r=>r.status==='unregistered').length}});
    }
    if(p==='/api/admin/squads'){const mid=u.searchParams.get('matchId');
-     const rows=(mid?db.prepare('SELECT b.*,a.name captain,a.uid captain_uid,m.name match_name FROM bookings b JOIN accounts a ON a.id=b.captain_id LEFT JOIN matches m ON m.id=b.match_id WHERE b.match_id=? ORDER BY b.slot').all(mid)
-       :db.prepare('SELECT b.*,a.name captain,a.uid captain_uid,m.name match_name FROM bookings b JOIN accounts a ON a.id=b.captain_id LEFT JOIN matches m ON m.id=b.match_id ORDER BY m.match_time,b.slot').all());
-     return send(res,200,{squads:rows.map(r=>({matchId:r.match_id,matchName:r.match_name,slot:r.slot,team:r.team,captain:r.captain,captainUid:r.captain_uid,players:JSON.parse(r.players),rank:r.rank||'Diamond',mode:r.mode,at:r.created?new Date(r.created).getTime():Date.now()}))})}
+     const rows=(mid?db.prepare('SELECT b.*,a.name captain,a.uid captain_uid,a.pfp cap_pfp,m.name match_name FROM bookings b JOIN accounts a ON a.id=b.captain_id LEFT JOIN matches m ON m.id=b.match_id WHERE b.match_id=? ORDER BY b.slot').all(mid)
+       :db.prepare('SELECT b.*,a.name captain,a.uid captain_uid,a.pfp cap_pfp,m.name match_name FROM bookings b JOIN accounts a ON a.id=b.captain_id LEFT JOIN matches m ON m.id=b.match_id ORDER BY m.match_time,b.slot').all());
+     return send(res,200,{squads:rows.map(r=>({matchId:r.match_id,matchName:r.match_name,slot:r.slot,team:r.team,captain:r.captain,captainUid:r.captain_uid,captainPfp:(r.cap_pfp&&String(r.cap_pfp).startsWith('data:image/')&&r.cap_pfp.length<=200000)?r.cap_pfp:'',players:JSON.parse(r.players),rank:r.rank||'Diamond',mode:r.mode,at:r.created?new Date(r.created).getTime():Date.now()}))})}
    if(p==='/api/admin/matches'&&req.method==='GET')return send(res,200,{matches:allMatches().map(m=>pubMatch(m,null,true))});
    if(p==='/api/admin/matches'&&req.method==='POST'){const r=saveMatch(b,null);if(r.error)return send(res,400,{error:r.error});
      db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run('Match created',r.match.name+' at '+(r.match.match_time||'time not set'),now());

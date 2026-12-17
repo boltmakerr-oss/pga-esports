@@ -2324,6 +2324,7 @@ body.day .chat-input input,body.day .ban-controls select{
 .slot{padding:42px 10px 12px;background:linear-gradient(160deg,rgba(22,38,90,.92),rgba(10,19,48,.94))}
 .slot.sel{background:linear-gradient(160deg,rgba(90,62,4,.95),rgba(40,28,2,.96))}
 .slot .slot-eagle{top:8px;right:auto;left:50%;transform:translateX(-50%);width:26px;height:26px;pointer-events:none}
+.slot .slot-eagle.slot-pfp{border-color:rgba(45,255,143,.9);box-shadow:0 0 12px rgba(45,255,143,.65)}
 .slot b{display:block;white-space:nowrap}
 /* HEADING FIX (Abdullah 2026-12-17): UPCOMING MATCHES jaisi heading
    upar-neeche bikhri thi — flex me text aur span alag item ban kar
@@ -4707,6 +4708,20 @@ document.addEventListener("input",function(e){
       c.classList.toggle("full",e.target.value.length>=14);}
   }
 });
+/* SLOT PFP (Abdullah 2026-12-17): booked slot par book karne wale
+   (captain) ki PFP eagle ki jagah; PFP na lagayi ho to eagle default.
+   Server captainPfp bhejta hai; apni booking par local PFP turant. */
+function slotPfpSrc(b){
+  if(b&&b.captainPfp&&/^data:image\//.test(b.captainPfp))return b.captainPfp;
+  if(b&&b.email){var u=(typeof userByUid==="function")?userByUid(b.email):null;
+    if(u&&u.pfp&&/^data:image\//.test(u.pfp))return u.pfp;}
+  return "eagle.jpg";
+}
+function slotImgHTML(b){
+  var src=slotPfpSrc(b);
+  return '<img class="slot-eagle'+(src!=="eagle.jpg"?" slot-pfp":"")+'" src="'+esc(src)+
+    '" alt="" onerror="this.onerror=null;this.src=\'eagle.jpg\'">';
+}
 function slotsHTML(pickMode,m){
   m=m||settings;
   var html="",total=slotCount(m),open=bookingOpen(m);
@@ -4715,7 +4730,7 @@ function slotsHTML(pickMode,m){
     html+='<div class="slot '+(b?(mine?"mine":"taken"):"")+(pickMode&&!b?" pick":"")+
       '" style="animation-delay:'+Math.min((n-1)*18,260)+'ms" '+
       (pickMode?'data-pick="'+n+'" role="button" tabindex="0"':"")+'>'+
-      '<img class="slot-eagle" src="eagle.jpg" alt="">'+
+      slotImgHTML(b)+
       '<b>SLOT '+n+'</b>'+
       (b?'<div class="'+teamNameClass(b.team).trim()+'">'+esc(b.team)+'</div><div class="st">'+(mine?"✅ Your team":"🔴 Booked")+'</div>'
         :(open?'<div class="team" style="color:var(--green)">OPEN</div><div class="st">'+perSlot(m)+(perSlot(m)===1?" player":" players")+'</div>'
@@ -4992,7 +5007,7 @@ $("#bookForm").addEventListener("submit",function(e){e.preventDefault();
     for(var k=0;k<bp.length;k++)
       if(seen[bp[k].uid]){err.textContent="⚠️ One player is already booked in another slot (UID "+bp[k].uid+").";return}
   }
-  bookings.push({slot:pickedSlot,team:bookedTeam,email:sessionEmail,players:players,rank:rank,mode:mi.key,map:settings.map,matchId:settings.id,matchName:settings.name,at:Date.now(),counted:false});
+  bookings.push({slot:pickedSlot,team:bookedTeam,email:sessionEmail,captainPfp:(me()&&me().pfp)||"",players:players,rank:rank,mode:mi.key,map:settings.map,matchId:settings.id,matchName:settings.name,at:Date.now(),counted:false});
   bookings.sort(function(a,b){return a.slot-b.slot});
   save("pga_bookings",bookings);
   /* admin panel me turant message: kisne kaunsa slot book kiya */
@@ -5750,7 +5765,7 @@ function adminSlotsHTML(m){
   for(var n=1;n<=total;n++){
     var b=slotBooking(n,m);
     html+='<div class="slot '+(b?"taken":"")+'">'+
-      '<img class="slot-eagle" src="eagle.jpg" alt="">'+
+      slotImgHTML(b)+
       '<b>SLOT '+n+'</b>'+
       (b?'<div class="'+teamNameClass(b.team).trim()+'">'+esc(b.team)+'</div><div class="st">👑 '+
           esc((b.players&&b.players[0]&&b.players[0].ign)||"Captain")+
@@ -13077,11 +13092,12 @@ function toDemoMatch(m,adminSquads){
   var old=(typeof matchById==="function")?matchById(m.id):null;
   var bk=(m.booked||[]).map(function(x){
     if(m.myBooking&&m.myBooking.slot===x.slot)return{slot:x.slot,team:m.myBooking.team,
-      email:sessionEmail,players:(m.myBooking.players||[]).map(function(p){
+      email:sessionEmail,captainPfp:x.captainPfp||((typeof me==="function"&&me()&&me().pfp)||""),
+      players:(m.myBooking.players||[]).map(function(p){
       return{ign:p.name||p.ign,uid:p.uid}}),rank:m.myBooking.rank||"Diamond",at:Date.now()};
-    return{slot:x.slot,team:x.team,email:"slot"+m.id+"-"+x.slot,players:[],rank:"Diamond",at:Date.now()}});
+    return{slot:x.slot,team:x.team,email:"slot"+m.id+"-"+x.slot,captainPfp:x.captainPfp||"",players:[],rank:"Diamond",at:Date.now()}});
   if(adminSquads)bk=adminSquads.filter(function(x){return x.matchId===m.id}).map(function(x){
-    return{slot:x.slot,team:x.team,email:String(x.captainUid),
+    return{slot:x.slot,team:x.team,email:String(x.captainUid),captainPfp:x.captainPfp||"",
       players:(x.players||[]).map(function(p){return{ign:p.name||p.ign,uid:p.uid}}),
       rank:x.rank||"Diamond",at:x.at||Date.now()}});
   return normalizeMatch(Object.assign({},old||{},{id:m.id,name:m.name||m.title,type:m.type||"free",
