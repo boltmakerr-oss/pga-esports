@@ -38,7 +38,7 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match('/index.html').then(hit => hit || new Response(
       '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<body style="background:#0a0a1a;color:#fff;font-family:sans-serif;text-align:center;padding:60px 20px">' +
-      '<h2>PGA ESPORTS</h2><p>Internet band hai. Net on karke dobara kholo.</p></body>',
+      '<h2>PGA ESPORTS</h2><p>No internet connection. Turn on your net and open again.</p></body>',
       { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))));
     return;
   }
