@@ -4215,7 +4215,7 @@ if(settingsBtnEl)settingsBtnEl.addEventListener("click",function(){
 var BASE_RULES=[
   "🚫 <b>Hackers / panel users are strictly not allowed</b> — if caught, the team is permanently banned.",
   "💎 <b>Minimum Diamond rank</b> is required for every player.",
-  "🆔 Only players with a <b>registered UID</b> can play — unregistered players will be kicked from the room.",
+  "🆔 App registration is not required — but only the <b>UID/Name given in the slot</b> may play the match. Anyone else will be kicked from the room.",
   "🔑 Room ID + Password + QR Code are shown only to <b>booked teams</b> — do not share with anyone.",
   "⏰ Join the room <b>10 minutes before</b> match time — a late team can lose its slot.",
   "🤝 Keep the same team name and IGN as your booking, so checking stays fast."
@@ -4238,7 +4238,7 @@ function rulesHTML(m){
   }).concat((m.extraRules||[]).map(function(r){return "📌 "+esc(r)}));
   return '<div class="rules"><h3>📜 MATCH RULES</h3><ul>'+
     items.map(function(r){return "<li>"+r+"</li>"}).join("")+
-    '</ul>'+groupJoinNoteHTML(m)+'</div>';
+    '</ul></div>';
 }
 /* chhota attractive match box — naam, date, time, mode, slots, timer */
 function matchCardHTML(m,i,featured,freeBig){
@@ -5057,8 +5057,8 @@ function botReply(qRaw){
     return L("🏆 Prize/entry har match box par likha hai bhai — FREE match me entry ₹0. Winner ka faisla match ke baad admin record me save hota hai. Hack se jeeta to prize bhi gaya, account bhi 🚫",
       "🏆 Prize/entry is written on every match box — FREE match entry is ₹0. Winner is saved in admin match records after the match. Win by hack = prize gone, account gone 🚫");
   if(/rule|hacker|hack|panel|allowed|mana/.test(q))
-    return L("📜 Rules pakke hain bhai:\n🚫 Hack/panel = PERMANENT BAN, koi excuse nahi\n💎 Har player minimum Diamond\n🆔 Sirf registered UID khelega, bahar wala kick\n🔑 Room ID share kiya to ban\n⚠️ Warning mili hai to 1 din gameplay review me rahega\nPoore rules match box ke neeche hain.",
-      "📜 Rules are strict:\n🚫 Hack/panel = PERMANENT BAN, no excuses\n💎 Minimum Diamond for every player\n🆔 Only registered UIDs play, outsiders get kicked\n🔑 Sharing Room ID = ban\n⚠️ A warning means 1 day of gameplay review\nFull rules are under the match box.");
+    return L("📜 Rules pakke hain bhai:\n🚫 Hack/panel = PERMANENT BAN, koi excuse nahi\n💎 Har player minimum Diamond\n🆔 Slot me diya UID/Name hi khelega, dusra banda kick\n🔑 Room ID share kiya to ban\n⚠️ Warning mili hai to 1 din gameplay review me rahega\nPoore rules match box ke neeche hain.",
+      "📜 Rules are strict:\n🚫 Hack/panel = PERMANENT BAN, no excuses\n💎 Minimum Diamond for every player\n🆔 Only the UID/Name given in the slot plays, anyone else gets kicked\n🔑 Sharing Room ID = ban\n⚠️ A warning means 1 day of gameplay review\nFull rules are under the match box.");
   if(/rank|diamond|platinum|gold|heroic|grandmaster/.test(q))
     return L("💎 Har player ka minimum Diamond rank chahiye bhai. Usse neeche wali team book nahi kar sakti. Rank up karo aur wapas aao 🔥",
       "💎 Minimum Diamond rank is required for every player. Teams below Diamond cannot book. Rank up and come back 🔥");
@@ -6813,7 +6813,7 @@ function answerIntent(intent,lang,q){
    case "timing":return detailFor("timing",lang);
    case "prize":return ("This is a FREE MATCH — entry is free, it's for practice + XP 🏆\n• Booking = +50 XP, playing = +100 XP\n• If a match ever has a prize, it will be announced in the app first — never pay anyone without that");
    case "fee":return ("Entry is completely FREE — ₹0 🎟️ If anyone asks for money for a slot, don't pay; that's fraud.");
-   case "rules":return ("Match rules in detail 📜\n🚫 Hackers / panel users are banned permanently\n💎 Minimum "+f.minRank+" rank for every player\n🆔 Only registered UIDs play; unregistered players get kicked\n🔑 Never share the Room ID\n⏰ Join 10 minutes early or your slot may be cancelled");
+   case "rules":return ("Match rules in detail 📜\n🚫 Hackers / panel users are banned permanently\n💎 Minimum "+f.minRank+" rank for every player\n🆔 Only the UID/Name given in the slot plays; anyone else gets kicked\n🔑 Never share the Room ID\n⏰ Join 10 minutes early or your slot may be cancelled");
    case "rank":return ("Minimum "+f.minRank+" rank is required for every player 💎\n• Even your lowest-ranked teammate must be "+f.minRank+" or above\n• Below that, booking is blocked — push rank first");
    case "hacker":return ("Zero tolerance for hackers / panel users 🚫\n• Caught = permanent account ban\n• If you spot one, complain with screen-recording proof — action needs proof");
    case "proof":return ("Complaints need PROOF 🛡️ — without proof they aren't accepted, same rule for everyone.\n1️⃣ Keep screen recording on during the match\n2️⃣ Screenshot the offender with their name visible\n3️⃣ Tell me what happened — proof-backed cases get checked and acted on fast");
