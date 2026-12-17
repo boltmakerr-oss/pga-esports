@@ -9076,7 +9076,7 @@ window.handleChat=function(v){
     var uid=supportFlow.uid;
     supportFlow=null;
     addSupportMessage(uid,"user",raw);
-    addMsg("✅ Your message has reached the admin board with UID "+uid+".\nℹ️ When the admin messages, it will show in 🦅 PGA Chats — open the 🦅 PGA Chats button below the AI chat; the admin's message will not come in the AI chat.\nTo send proof, use the 📎 SEND PROOF PHOTO / VIDEO button now.","bot");
+    addMsg("✅ Your message has reached the admin board with UID "+uid+".\nℹ️ When the admin messages, it will show in 🦅 PGA Chats — open the 🦅 PGA Chats button below the AI chat; the admin message will not come in the AI chat.\nTo send proof, use the 📎 SEND PROOF PHOTO / VIDEO button now.","bot");
     return;
   }
   /* DUSRA ADMIN CONNECT (Abdullah 2026-12-15): client bole to dusre admin ko
@@ -14519,7 +14519,7 @@ document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var el
  var typing=document.createElement('div');typing.className='pga-toast';typing.innerHTML='PGA AI typing <span class="pga-typing"><i></i><i></i><i></i></span>';document.body.appendChild(typing);setTimeout(function(){typing.remove()},1400);
  setTimeout(function(){if(discRe.test(v)){joined=false;localStorage.setItem('pga_admin_joined','0');injectChat('✅ Okay warrior. Whenever you want, write 👑 Talk to Admin to message the admin — the admin reply will show in 🦅 PGA Chats.')}
  else if(joinRe.test(v)){if(joined){injectChat('ℹ️ Your message is with the admin. When the admin replies, it will show in 🦅 PGA Chats below, not here in the AI chat — open that to see it.')}
- else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message sent to the admin. ℹ️ When the admin replies, it will show in 🦅 PGA Chats (the button below the AI chat) — the admin's message will not come in the AI chat.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(e){injectChat('⚠️ Message did not reach the admin: '+e.message+' — please send again.')}) /* CHAT FIX v0.53: fail chup nahi, saaf dikhega */}}},1500)},true);
+ else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message sent to the admin. ℹ️ When the admin replies, it will show in 🦅 PGA Chats (the button below the AI chat) — the admin message will not come in the AI chat.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(e){injectChat('⚠️ Message did not reach the admin: '+e.message+' — please send again.')}) /* CHAT FIX v0.53: fail chup nahi, saaf dikhega */}}},1500)},true);
 /* banner 16:9 default eagle */
 function bannerUI(){if(document.getElementById('pgaBannerBox'))return;var host=[].slice.call(document.querySelectorAll('*')).find(function(e){return e.children.length===0&&/PROFILE PHOTO|PFP|Profile/i.test(e.textContent||'')});if(!host)return;var box=document.createElement('div');box.className='pga-card';box.id='pgaBannerBox';box.innerHTML='<b>🖼️ Profile Banner (16:9)</b><div id="pgaBannerPrev" style="aspect-ratio:16/9;background:#0b1226 url(eagle-640.jpg?v=2) center/contain no-repeat;border-radius:14px;margin:8px 0"></div><input type="file" accept="image/*" id="pgaBannerFile" class="pga-in"><button class="pga-btn" id="pgaBannerSave">Save Banner</button> <button class="pga-btn" id="pgaBannerClear">Default Eagle</button>';host.parentElement.appendChild(box);
  api('/api/me').then(function(j){if(j.account&&j.account.banner)document.getElementById('pgaBannerPrev').style.backgroundImage='url('+j.account.banner+')';document.getElementById('pgaBannerPrev').style.backgroundSize='cover'}).catch(function(){});
@@ -19292,7 +19292,7 @@ function newPc(){
 function candKey(c){return (c&&c.candidate||'')+'|'+(c&&c.sdpMid||'')}
 
 /* ================= ADMIN: mic bhejna ================= */
-var mic={on:false,starting:false,stream:null,sessionId:'',peers:{},
+var mic={on:false,starting:false,stream:null,sessionId:'',peers:{},polls:0,lastPollAt:0,
  pollTimer:null,pollBusy:false,wakeLock:null,msg:''};
 function peerConnected(p){
  var st=p.pc&&(p.pc.connectionState||p.pc.iceConnectionState);
@@ -19320,7 +19320,7 @@ function paintAdmin(){
   if(pc)pc.textContent='🎧 '+c.listening+' sun rahe hain'}}
 function makePeer(vid){
  var pc=newPc();
- var peer={pc:pc,offer:'',ice:[],remoteIce:{},answerApplied:false,
+ var peer={pc:pc,offer:'',ice:[],remoteIce:{},pendingIce:[],answerApplied:false,
   born:Date.now(),offerSentAt:0};
  mic.peers[vid]=peer;
  mic.stream.getAudioTracks().forEach(function(t){
@@ -19351,6 +19351,7 @@ function adminPoll(now){
   var p=mic.peers[vid];
   if(p.offer&&!p.answerApplied){offers[vid]=p.offer;p.offerSentAt=Date.now()}
   if(p.ice.length&&!peerConnected(p))ice[vid]=p.ice});
+ mic.polls++;mic.lastPollAt=Date.now();
  api('/api/live-mic/admin-poll',
    {sessionId:mic.sessionId,offers:offers,ice:ice},atok())
   .then(function(j){
@@ -19366,11 +19367,15 @@ function adminPoll(now){
        &&!peerConnected(p)){dropPeer(v.vid);makePeer(v.vid).catch(function(){});return}
     if(v.answer&&!p.answerApplied){
      p.answerApplied=true;
-     p.pc.setRemoteDescription({type:'answer',sdp:v.answer}).catch(function(){})}
+     p.pc.setRemoteDescription({type:'answer',sdp:v.answer})
+      .then(function(){p.pendingIce.forEach(function(cand){
+        p.pc.addIceCandidate(cand).catch(function(){})});p.pendingIce=[]})
+      .catch(function(){})}
     (v.ice||[]).forEach(function(cand){
      var k=candKey(cand);
      if(p.remoteIce[k])return;p.remoteIce[k]=true;
-     p.pc.addIceCandidate(cand).catch(function(){})})});
+     if(p.pc.remoteDescription)p.pc.addIceCandidate(cand).catch(function(){});
+     else p.pendingIce.push(cand)})});
    Object.keys(mic.peers).forEach(function(vid){
     if(!seen[vid])dropPeer(vid)});
    paintAdmin()})
@@ -19467,9 +19472,9 @@ function injectPill(){
 
 /* ================= CLIENT: commentary sunna ================= */
 var viewer={sessionId:'',vid:'',pc:null,stream:null,answer:'',ice:[],
- remoteIce:{},offerApplied:'',connected:false,audible:false,
+ remoteIce:{},pendingIce:[],offerApplied:'',connected:false,audible:false,
  playBlocked:false,userMuted:false,pollTimer:null,pollBusy:false,
- knownOn:false,knownSession:'',canWatch:null,joining:false};
+ knownOn:false,knownSession:'',canWatch:null,joining:false,polls:0,lastIce:0};
 function newVid(){
  return 'v-'+Math.random().toString(36).slice(2,10)
   +Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
@@ -19511,7 +19516,7 @@ function joinViewer(sessionId){
  if(viewer.sessionId===sessionId&&viewer.pollTimer)return;
  leaveViewer(false);
  viewer.sessionId=sessionId;viewer.vid=newVid();
- viewer.answer='';viewer.ice=[];viewer.remoteIce={};
+ viewer.answer='';viewer.ice=[];viewer.remoteIce={};viewer.pendingIce=[];
  viewer.offerApplied='';viewer.connected=false;viewer.playBlocked=false;
  fetchIce();
  viewer.pollTimer=setInterval(viewerPoll,700);
@@ -19537,8 +19542,9 @@ function viewerPoll(){
  var body={sessionId:viewer.sessionId,vid:viewer.vid};
  if(viewer.answer&&!viewer.connected)body.answer=viewer.answer;
  if(viewer.ice.length&&!viewer.connected)body.ice=viewer.ice;
+ viewer.polls++;
  api('/api/live-mic/viewer-poll',body)
-  .then(function(j){
+  .then(function(j){viewer.lastIce=(j.ice||[]).length;
    viewer.pollBusy=false;
    if(!viewer.sessionId)return;
    if(!j.on){viewer.knownOn=false;leaveViewer(false);renderBar();return}
@@ -19546,12 +19552,14 @@ function viewerPoll(){
     if(viewer.pc&&viewer.offerApplied){
      /* naya offer = admin ne peer dobara banaya, hum bhi fresh bano */
      try{viewer.pc.close()}catch(e){}
-     viewer.pc=null;viewer.answer='';viewer.ice=[];viewer.remoteIce={};
+     viewer.pc=null;viewer.answer='';viewer.ice=[];viewer.remoteIce={};viewer.pendingIce=[];viewer.pendingIce=[];
      viewer.connected=false}
     viewer.offerApplied=j.offer;
     var pc=viewerPc();
     pc.setRemoteDescription({type:'offer',sdp:j.offer})
-     .then(function(){return pc.createAnswer()})
+     .then(function(){viewer.pendingIce.forEach(function(cand){
+       pc.addIceCandidate(cand).catch(function(){})});viewer.pendingIce=[];
+      return pc.createAnswer()})
      .then(function(ans){ans.sdp=tuneSdp(ans.sdp);
       return pc.setLocalDescription(ans)})
      .then(function(){viewer.answer=pc.localDescription.sdp;viewerPoll()})
@@ -19559,7 +19567,9 @@ function viewerPoll(){
    (j.ice||[]).forEach(function(cand){
     var k=candKey(cand);
     if(viewer.remoteIce[k])return;viewer.remoteIce[k]=true;
-    if(viewer.pc)viewer.pc.addIceCandidate(cand).catch(function(){})});
+    if(viewer.pc&&viewer.pc.remoteDescription)
+     viewer.pc.addIceCandidate(cand).catch(function(){});
+    else viewer.pendingIce.push(cand)});
    renderBar()})
   .catch(function(){viewer.pollBusy=false})}
 
@@ -19673,7 +19683,18 @@ window.__pgaMicDebug=function(){
   playBlocked:viewer.playBlocked,audioPaused:audioEl.paused,
   hasStream:!!viewer.stream,
   audioTracks:viewer.stream?viewer.stream.getAudioTracks().length:0,
-  audioUnlocked:audioUnlocked,micAudibleFlag:!!window.__pgaMicAudible}};
+  audioUnlocked:audioUnlocked,micAudibleFlag:!!window.__pgaMicAudible,
+  canWatch:viewer.canWatch,hasToken:!!(tok()||atok()),
+  iceState:viewer.pc?viewer.pc.iceConnectionState:'',
+  connState:viewer.pc?viewer.pc.connectionState:'',
+  adminIceStates:Object.keys(mic.peers).map(function(v){
+   return mic.peers[v].pc.iceConnectionState}),
+  viewerLocalIce:viewer.ice.length,viewerPolls:viewer.polls,viewerLastIce:viewer.lastIce,adminPolls:mic.polls,
+  viewerRemoteIce:Object.keys(viewer.remoteIce).length,
+  viewerPendingIce:viewer.pendingIce.length,
+  adminPeerIce:Object.keys(mic.peers).map(function(v){var q=mic.peers[v];
+   return {local:q.ice.length,remote:Object.keys(q.remoteIce).length,
+    pending:q.pendingIce.length,answer:q.answerApplied}})}};
 window.__pgaMicStats=function(){
  var jobs=[];
  if(viewer.pc)jobs.push(viewer.pc.getStats().then(function(st){
