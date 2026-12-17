@@ -17350,7 +17350,7 @@ function renderAds(ads){if(adClosed)return;
   var ad=ads[i%ads.length];box.innerHTML='';
   if(ad.house)ad=fallbackAd(slotName);
   var a=document.createElement('a');a.href=ad.link||'#';a.target='_blank';
-  a.rel='noopener sponsored';a.style.cssText='display:block;position:relative';
+  a.rel='noopener sponsored';a.style.cssText='display:block;position:relative;text-decoration:none;color:inherit';
   a.appendChild(ad.house?houseAdEl(ad):adMediaEl(ad));
   if(ad.house)a.addEventListener('click',function(ev){ev.preventDefault()});
   var tag=document.createElement('span');tag.textContent='SPONSOR';
