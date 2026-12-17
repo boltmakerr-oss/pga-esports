@@ -224,10 +224,29 @@ export class PgaServer {
       'PGA_BREVO_API_KEY','BREVO_API_KEY','PGA_RESEND_API_KEY','RESEND_API_KEY',
       'PGA_OTP_FROM','OTP_FROM','PGA_TURN_URLS','PGA_TURN_USERNAME','PGA_TURN_CREDENTIAL',
       'PGA_OWNER_PASSWORD']) if (this.env[k]) env[k] = this.env[k];
+    /* QUOTA FIX (2026-12-17): DO SQLite free tier rows-written limit
+       (100k/day) har deploy ke Turso restore (delete+insert pura data)
+       se khatam ho gayi, pura server band ho gaya. Ab DB memory wale
+       node:sqlite me chalta hai — cold start par Turso se restore,
+       har write Turso journal se permanent. DO storage quota lagega
+       hi nahi. node:sqlite na mile to purana DO SQLite fallback. */
+    let DatabaseSync = null;
+    try {
+      const sqlite = await import('node:sqlite');
+      const RealDB = sqlite.DatabaseSync;
+      DatabaseSync = class extends RealDB { constructor() { super(':memory:'); } };
+      const probe = new DatabaseSync();
+      probe.exec('CREATE TABLE _probe(x)'); probe.exec('DROP TABLE _probe');
+      this.dbMode = 'memory-sqlite';
+    } catch (e) {
+      DatabaseSync = makeDatabaseSync(this.ctx.storage.sql);
+      this.dbMode = 'do-sqlite-fallback';
+    }
+    globalThis.__pgaDbMode = this.dbMode;
     this.core = createPgaServer({
       http: makeHttpShim(), fs: fsShim, path: pathShim,
       crypto: nodeCrypto, zlib: nodeZlib,
-      DatabaseSync: makeDatabaseSync(this.ctx.storage.sql), env,
+      DatabaseSync, env,
     });
     // Turso restore pura hone tak ruko — aadha data par request nahi chalega
     await this.core.initPromise;
