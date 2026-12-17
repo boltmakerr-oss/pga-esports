@@ -2387,6 +2387,59 @@ body.day .chat-input input,body.day .ban-controls select{
   font-weight:900;letter-spacing:.4px;color:#ffb3c1}
 .lb-unlock{margin-left:auto;min-height:44px;border-radius:12px;cursor:pointer;font-weight:900;
   border:1.5px solid var(--gold);background:rgba(255,197,49,.14);color:#ffe9a8;padding:8px 14px}
+
+/* ARROW CENTER FIX (Abdullah 2026-12-17): View All / arrow upar-neeche
+   tha — ab words ke center line me, box wala arrow box ke beech me,
+   premium gol chip + saaf chevron, admin + client dono jagah */
+.home-sec{align-items:center}
+.home-sec h2{display:flex;align-items:center;gap:.35em;min-height:38px;line-height:1.1}
+.home-sec .sec-link{display:inline-flex;align-items:center;gap:7px;line-height:1;
+  min-height:38px;padding:4px 2px 4px 6px;white-space:nowrap}
+.home-sec .sec-link b{flex:none;width:24px;height:24px;border-radius:50%;font-size:0;
+  display:inline-flex;align-items:center;justify-content:center;color:#fff;
+  background:linear-gradient(180deg,#ff4d6d,#c40024);
+  border:1px solid rgba(255,120,150,.75);box-shadow:0 0 12px rgba(255,20,50,.55)}
+.home-sec .sec-link b::after{content:"";width:7px;height:7px;margin-left:-3px;
+  border-top:2.5px solid #fff;border-right:2.5px solid #fff;transform:rotate(45deg)}
+.home-sec .sec-link:active b{transform:scale(.94)}
+body.day .home-sec .sec-link{color:#141b2e}
+/* MY BOOKING box: arrow box ke beech me (khali box), text uske neeche na jaye */
+.myb-top{align-items:center}
+.myb-arrow{font-size:0;line-height:1;box-shadow:0 0 14px rgba(255,20,50,.45)}
+.myb-arrow::after{content:"";width:9px;height:9px;margin-left:-4px;
+  border-top:3px solid #fff;border-right:3px solid #fff;transform:rotate(45deg)}
+.myb-box:not(:has(.myb-row)){padding-right:60px}
+.myb-box:not(:has(.myb-row)) .myb-arrow{position:absolute;right:14px;top:50%;
+  transform:translateY(-50%);z-index:2}
+.myb-row{align-items:center}
+.myb-row .go{flex:none;width:28px;height:28px;border-radius:50%;font-size:0;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:rgba(0,180,255,.16);border:1px solid rgba(55,224,255,.65);
+  box-shadow:0 0 10px rgba(0,180,255,.35)}
+.myb-row .go::after{content:"";width:8px;height:8px;margin-left:-3px;
+  border-top:2.5px solid #37e0ff;border-right:2.5px solid #37e0ff;transform:rotate(45deg)}
+/* map + mode card arrow: gol chip ke beech me saaf chevron */
+.map-card .map-arrow,.mode .mode-arrow{font-size:0;line-height:1}
+.map-card .map-arrow::after,.mode .mode-arrow::after{content:"";width:6px;height:6px;
+  margin-left:-2px;border-top:2.2px solid #fff;border-right:2.2px solid #fff;
+  transform:rotate(45deg)}
+/* match box / admin pill / tap line: shabd aur arrow ek center line me */
+.match-box .mb-foot{align-items:center}
+.match-box .mb-open{display:inline-flex;align-items:center;gap:6px;line-height:1}
+.admin-tile-open{display:inline-flex;align-items:center;gap:6px;line-height:1}
+.hf-tap{display:flex;align-items:center;justify-content:center;gap:8px;line-height:1}
+.arr{flex:none;display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;border-radius:50%;font-size:0;line-height:1;
+  background:rgba(255,197,49,.18);border:1px solid rgba(255,197,49,.7);
+  box-shadow:0 0 9px rgba(255,180,0,.35)}
+.arr::after{content:"";width:6px;height:6px;margin-left:-2px;
+  border-top:2.2px solid currentColor;border-right:2.2px solid currentColor;
+  transform:rotate(45deg)}
+.arr.up::after{margin-left:0;margin-top:3px;transform:rotate(-45deg)}
+.admin-tile-open .arr{background:rgba(16,19,31,.14);border-color:rgba(16,19,31,.4);box-shadow:none}
+.btn .arr{width:20px;height:20px}
+.linkbtn{display:inline-flex;align-items:center;gap:6px;line-height:1}
+.back-row{align-items:center}
 </style>
 </head>
 <body>
@@ -4413,7 +4466,7 @@ function matchCardHTML(m,i,featured,freeBig){
     '<span class="slotbar" style="display:block"><i style="width:'+
       (total?taken/total*100:0)+'%"></i></span>'+
     '<span class="mb-foot"><span class="mb-timer" data-match-timer="'+esc(m.id)+'">'+
-      esc(matchTimerText(m))+'</span><span class="mb-open">Open →</span></span>'+
+      esc(matchTimerText(m))+'</span><span class="mb-open">Open <span class="arr"></span></span></span>'+
     '</span></button>';
 }
 function emptyMatchHTML(title,text,btnAction,btnText){
@@ -4606,7 +4659,7 @@ function renderHomeFeatured(){
     ' aria-label="Open FREE MATCHES"><span class="hf-body">'+
     (anyLive?'<span class="hf-badge live">🔴 LIVE NOW</span>':"")+
     '<span class="hf-name">FREE MATCHES</span>'+
-    '<span class="hf-tap">👆 TAP TO OPEN →</span>'+
+    '<span class="hf-tap">👆 TAP TO OPEN <span class="arr"></span></span>'+
     '</span></button>';
 }
 /* ---- RANKINGS: zyada kills wala top, phir XP ---- */
@@ -5819,7 +5872,7 @@ function renderAdminFrontMatch(){
     '<span class="slotbar" style="display:block"><i style="width:'+
       (mi.slots?taken/mi.slots*100:0)+'%"></i></span>'+
     '<span class="mb-foot"><span class="mb-timer" data-match-timer="'+esc(m.id)+'">'+
-      esc(matchTimerText(m))+'</span><span class="mb-open">✏️ Edit / Manage →</span></span>'+
+      esc(matchTimerText(m))+'</span><span class="mb-open">✏️ Edit / Manage <span class="arr"></span></span></span>'+
     '</span></button>';
 }
 function renderAdminMatchList(){
@@ -7737,7 +7790,7 @@ function buildAdminSectionBoxes(){
       sub.className="admin-tile-sub";sub.textContent=subs[name]||"";
       btn.appendChild(sub);
       var openPill=document.createElement("span");
-      openPill.className="admin-tile-open";openPill.textContent="Open →";
+      openPill.className="admin-tile-open";openPill.innerHTML='Open <span class="arr"></span>';
       btn.appendChild(openPill);
       btn.classList.remove("on");
       btn.setAttribute("aria-expanded","false");
@@ -7786,7 +7839,7 @@ window.showAdminPanel=function(name,keepScroll){
     b.setAttribute("aria-selected",on?"true":"false");
     b.setAttribute("aria-expanded",on?"true":"false");
     var pill=b.querySelector(".admin-tile-open");
-    if(pill)pill.textContent=on?"Close ↑":"Open →";
+    if(pill)pill.innerHTML=on?'Close <span class="arr up"></span>':'Open <span class="arr"></span>';
   });
   if(!name){updateAdminBadges();return}
   if(!keepScroll){
@@ -12443,7 +12496,7 @@ function upcomingSlideHTML(){
     (m.prizePool>0?' · 🏆 ₹'+m.prizePool:"")+'<br>🎟️ '+taken+'/'+mi.slots+' booked'+
     (mine?' · <b style="color:var(--green)">✅ SLOT '+mine.slot+' BOOKED</b>':"")+'</div>'+
     '<span class="hs-timer" data-match-timer="'+esc(m.id)+'">'+esc(matchTimerText(m))+'</span>'+
-    '<div class="hs-actions"><button class="btn btn-gold btn-sm" type="button" data-action="open-match" data-match="'+esc(m.id)+'">🏆 Open Match →</button></div></div>';
+    '<div class="hs-actions"><button class="btn btn-gold btn-sm" type="button" data-action="open-match" data-match="'+esc(m.id)+'">🏆 Open Match <span class="arr"></span></button></div></div>';
 }
 function bookingSlideHTML(){
   var mineList=sortedMatches(matches).map(function(m){
@@ -12469,7 +12522,7 @@ function bookingSlideHTML(){
     '<div class="hs-meta">👥 '+esc(mine.team)+' · '+mi.icon+' '+mi.label+' · 🏝️ '+esc(mapLabel(m))+
     '<br>🗓️ '+esc(fmtTime(m.matchTime))+'<br>'+roomLine+'</div>'+
     '<span class="hs-timer" data-match-timer="'+esc(m.id)+'">'+esc(matchTimerText(m))+'</span>'+
-    '<div class="hs-actions"><button class="btn btn-gold btn-sm" type="button" data-action="goto-bookings">🎟️ My Bookings →</button>'+
+    '<div class="hs-actions"><button class="btn btn-gold btn-sm" type="button" data-action="goto-bookings">🎟️ My Bookings <span class="arr"></span></button>'+
     '<button class="btn btn-cyan btn-sm" type="button" data-action="open-match" data-match="'+esc(m.id)+'">🏆 Match Detail</button></div></div>';
 }
 window.__slideIdx=0;window.__slidePauseUntil=0;
@@ -18101,6 +18154,12 @@ window.pgaPhoneNotify=function(title,body,tag){
   if(inApp()&&PgaApp.notify){
     try{if(PgaApp.notify(title,body,String(tag||'pga'))){return true}}catch(e){}
   }
+  if(inApp()&&!PgaApp.notify){ /* purana app: phone notification wala hissa hi nahi hai */
+    playMusic();
+    if(!window.__pgaOldAppNotifWarned){window.__pgaOldAppNotifWarned=1;
+      try{toast('📱 Phone notification ke liye naya PGA ESPORTS app install karo')}catch(e){}}
+    return false;
+  }
   playMusic();
   if(window.Notification&&Notification.permission==='granted'){
     var opts={body:body,icon:'eagle-640.jpg?v=2',badge:'icon-192.png',
@@ -18139,9 +18198,11 @@ function addBtn(){
       return;
     }
     if(inApp()&&PgaApp.requestNotif){try{PgaApp.requestNotif()}catch(e){}
-      setTimeout(function(){paintBtn(btn);
-        if(permState()==='granted')pgaPhoneNotify('🔔 PGA ESPORTS',
-          'Phone notifications are ON. Match alerts will come here.','pga-test');},1200);
+      var tries=0,iv=setInterval(function(){tries++;paintBtn(btn);
+        if(permState()==='granted'){clearInterval(iv);
+          pgaPhoneNotify('🔔 PGA ESPORTS',
+            'Phone notifications are ON. Match alerts will come here.','pga-test');}
+        else if(tries>30)clearInterval(iv);},500);
       return;}
     if(window.Notification&&Notification.requestPermission){
       Notification.requestPermission().then(function(st){paintBtn(btn);
@@ -18157,6 +18218,13 @@ function addBtn(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addBtn);
 else addBtn();
+/* App permission Allow dabate hi native yahan batata hai — turant test
+   phone notification + music, guess-timer par nirbhar nahi. */
+window.__pgaNotifPerm=function(ok){
+  var b=document.getElementById('pgaPhoneNotifBtn');if(b)paintBtn(b);
+  if(ok)pgaPhoneNotify('🔔 PGA ESPORTS',
+    'Phone notifications are ON. Match alerts will come here.','pga-test');
+};
 
 /* Naya in-app notification aaye to phone notification + music bhi.
    Purana announceNewNotifs background (document.hidden) me ruk jata tha
@@ -18170,7 +18238,9 @@ window.announceNewNotifs=function(first){
   fresh.forEach(function(it){announcedNotifs[it.id]=1});
   try{localStorage.setItem('pga_announced_notifs',
     JSON.stringify(Object.keys(announcedNotifs).slice(-300)))}catch(e){}
-  if(__annFirst){__annFirst=false;paintClientNotifBadge();return}
+  if(__annFirst){__annFirst=false;
+    fresh=fresh.filter(function(it){return Date.now()-(it.at||0)<900000});
+    if(!fresh.length){paintClientNotifBadge();return}}
   if(!fresh.length)return;
   var it=fresh[0];
   if(!document.hidden)toast('🔔 '+it.title);
@@ -18306,24 +18376,28 @@ function render(){
     g.style.cssText='position:fixed;inset:0;z-index:999999;display:flex;'+
       'align-items:center;justify-content:center;padding:20px;'+
       'background:rgba(3,5,13,.88);backdrop-filter:blur(3px)';
-    g.innerHTML='<div style="max-width:360px;width:100%;text-align:center;'+
+    g.innerHTML='<div style="box-sizing:border-box;max-width:360px;width:100%;'+
+      'max-height:92dvh;overflow:hidden;text-align:center;'+
       'background:linear-gradient(160deg,#1a0b14,#0a0a1a);'+
-      'border:2px solid #ff2d55;border-radius:24px;padding:26px 22px;'+
+      'border:2px solid #ff2d55;border-radius:24px;padding:26px 20px;'+
       'box-shadow:0 0 34px rgba(255,45,85,.55);color:#fff;font-family:inherit">'+
       '<img src="/eagle-640.jpg?v=2" alt="" style="width:84px;height:84px;'+
       'border-radius:50%;object-fit:cover;border:2px solid #ffb300;'+
       'box-shadow:0 0 18px rgba(255,179,0,.7)">'+
-      '<h2 id="pgaVerTitle" style="margin:14px 0 8px;font-size:22px;'+
-      'letter-spacing:.5px"></h2>'+
+      '<h2 id="pgaVerTitle" style="margin:14px 0 8px;font-size:clamp(18px,5.4vw,22px);'+
+      'letter-spacing:.5px;overflow-wrap:break-word"></h2>'+
       '<p id="pgaVerText" style="margin:0 0 12px;font-weight:700;'+
-      'line-height:1.45;color:#ffd7de"></p>'+
+      'line-height:1.45;color:#ffd7de;overflow-wrap:break-word"></p>'+
       '<div id="pgaVerTimer" style="font-size:34px;font-weight:900;'+
       'color:#ffb300;text-shadow:0 0 14px rgba(255,179,0,.8);'+
       'margin:6px 0 16px;font-variant-numeric:tabular-nums"></div>'+
       '<a id="pgaVerInstall" href="#" target="_blank" rel="noopener" '+
-      'style="display:none;background:linear-gradient(135deg,#ffb300,#ff7a00);'+
-      'color:#1a1200;font-weight:900;border-radius:999px;padding:13px 20px;'+
-      'text-decoration:none;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.45)">'+
+      'style="box-sizing:border-box;display:block;width:100%;max-width:100%;'+
+      'background:linear-gradient(135deg,#ffb300,#ff7a00);'+
+      'color:#1a1200;font-weight:900;border-radius:999px;padding:13px 14px;'+
+      'text-decoration:none;font-size:clamp(14px,4.4vw,16px);line-height:1.25;'+
+      'white-space:normal;overflow-wrap:break-word;text-align:center;'+
+      'box-shadow:0 6px 18px rgba(0,0,0,.45)">'+
       '⬇️ Install New Version</a>'+
       '<button id="pgaVerLater" type="button" style="display:block;'+
       'margin:14px auto 0;background:none;border:none;color:#9fb4d8;'+
@@ -18352,8 +18426,9 @@ function render(){
     timer.textContent=fmt(left);
     later.style.display='block';
   }
-  if(state.updateUrl){install.href=state.updateUrl;install.style.display='inline-block'}
-  else install.style.display='none';
+  install.style.display='block'; /* install text hamesha box ke andar dikhe */
+  if(state.updateUrl){install.href=state.updateUrl;install.onclick=null}
+  else{install.href='#';install.onclick=function(e){e.preventDefault()}}
   if(!tickTimer)tickTimer=setInterval(render,1000);
 }
 function load(){
