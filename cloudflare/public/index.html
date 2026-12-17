@@ -17417,7 +17417,7 @@ function renderAdmin(){
   var slHtml=sch.length?sch.map(function(x){
    var t=new Date(x.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit'});
    return '<div style="display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px">'
-    +'<span style="flex:1;font-weight:800">⏰ '+t+' · '+({ 'hi-male':'👨 Hindi Male','hi-female':'👩 Hindi Female','en-male':'👨 English Male','en-female':'👩 English Female',male:'👨 Hindi Male',female:'👩 Hindi Female'}[x.voice]||x.voice)+'<br>'+esc(x.text)+'</span>'
+    +'<span style="flex:1;font-weight:800">⏰ '+t+' · '+({ 'hi-male':'👨 Hinglish Male','hi-female':'👩 Hinglish Female','en-male':'👨 English Male','en-female':'👩 English Female',male:'👨 Hinglish Male',female:'👩 Hinglish Female'}[x.voice]||x.voice)+'<br>'+esc(x.text)+'</span>'
     +'<button type="button" class="lb-tog" style="flex:none" data-lb-cancel="'+esc(x.id)+'">✕</button></div>'}).join('')
    :'<p style="opacity:.75;font-weight:700;margin:0">Timer par kuch nahi laga hai.</p>';
   if(sl.__html!==slHtml){sl.__html=slHtml;sl.innerHTML=slHtml}}
@@ -17486,8 +17486,8 @@ setInterval(function(){
   +'<p style="opacity:.9;font-weight:700;margin:0 0 10px">Jo type karoge, AI male voice wahi bolegi — send karte hi fast bolne lagegi. Hinglish me likho, sahi padhegi.</p>'
   +'<div class="field"><textarea id="lbSayInput" rows="3" maxlength="300" placeholder="e.g. Kya shot mara hai! Last zone me sirf 2 squad bache hain!"></textarea></div>'
   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
-  +'<button type="button" class="lb-tog" data-lb-voice="hi-male">👨 Hindi Male</button>'
-  +'<button type="button" class="lb-tog" data-lb-voice="hi-female">👩 Hindi Female</button>'
+  +'<button type="button" class="lb-tog" data-lb-voice="hi-male">👨 Hinglish Male</button>'
+  +'<button type="button" class="lb-tog" data-lb-voice="hi-female">👩 Hinglish Female</button>'
   +'<button type="button" class="lb-tog" data-lb-voice="en-male">👨 English Male</button>'
   +'<button type="button" class="lb-tog" data-lb-voice="en-female">👩 English Female</button></div>'
   +'<button type="button" class="lb-big" id="lbSayBtn" style="background:linear-gradient(180deg,#7c3aed,#5b21b6);color:#fff;width:100%">🎙️ AI SE BULWAO</button>'
