@@ -117,10 +117,16 @@ export class PgaServer {
     try { await this.ctx.storage.setAlarm(Date.now() + 60000); } catch (e) {}
   }
   broadcastChange() {
-    const msg = JSON.stringify({ type: 'change', at: Date.now() });
-    for (const ws of this.ctx.getWebSockets('push')) {
-      try { ws.send(msg); } catch (e) {}
-    }
+    // SPEED: ek request ke kai writes ek hi push me jayein (40ms coalesce) —
+    // phone par push ki baadh nahi, phir bhi 1 second se bahut pehle pahunche
+    if (this._bcTimer) return;
+    this._bcTimer = setTimeout(() => {
+      this._bcTimer = null;
+      const msg = JSON.stringify({ type: 'change', at: Date.now() });
+      for (const ws of this.ctx.getWebSockets('push')) {
+        try { ws.send(msg); } catch (e) {}
+      }
+    }, 40);
   }
   async fetch(request) {
     await this.init();

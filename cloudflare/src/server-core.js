@@ -521,7 +521,7 @@ const __pgaHandler=async(req,res)=>{
    const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,a.id,now());pgaBump('logins');
    return send(res,200,{token:t,account:pub(a)});
   }
-  if(p==='/api/logout'){const t=(req.headers.authorization||'').replace('Bearer ','');db.prepare('DELETE FROM sessions WHERE token=?').run(t);return send(res,200,{ok:true})}
+  if(p==='/api/logout'){const t=(req.headers.authorization||'').replace('Bearer ','');db.prepare('DELETE FROM sessions WHERE token=?').run(t);try{sessCache.delete(t)}catch(e){}return send(res,200,{ok:true})}
   if(p==='/api/me'){settleEndedBookings();const lite=u.searchParams.get('lite')==='1';const a=lite?authLite(req):auth(req);
    if(a)return send(res,200,{account:lite?pubLite(a):pub(a)});
    const tk=(req.headers.authorization||'').replace('Bearer ','');

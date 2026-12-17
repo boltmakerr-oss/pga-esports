@@ -1,0 +1,18 @@
+/eagle.jpg
+  Cache-Control: public, max-age=604800
+/arena.webp
+  Cache-Control: public, max-age=604800
+/icon-192.png
+  Cache-Control: public, max-age=604800
+/icon-512.png
+  Cache-Control: public, max-age=604800
+/icon-maskable-512.png
+  Cache-Control: public, max-age=604800
+/bermuda.mp3
+  Cache-Control: public, max-age=604800
+/welcome.mp3
+  Cache-Control: public, max-age=604800
+/welcome-voice.mp3
+  Cache-Control: public, max-age=604800
+/sw.js
+  Cache-Control: no-cache
