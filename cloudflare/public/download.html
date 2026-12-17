@@ -75,10 +75,21 @@ p{color:#ffd7de;font-weight:600;line-height:1.55;margin:16px 0 4px}
 .steps b{color:#ffb300}
 .small{margin-top:22px;font-size:13px;color:#8fa3c8;font-weight:600;line-height:1.55}
 .small a{color:#ffb300}
+
+.btn{cursor:pointer;border:0;font-family:inherit}
+.btn[disabled]{opacity:.92}
+.bar{position:absolute;left:0;top:0;bottom:0;width:0%;
+ background:linear-gradient(135deg,#2ee66b,#00b84f);transition:width .2s linear}
+.btn .lbl{position:relative;z-index:2}
+.install{display:none;width:100%;margin:14px 0 6px;padding:18px 14px;border:0;cursor:pointer;
+ border-radius:999px;transform:translateZ(38px);font-family:inherit;
+ background:linear-gradient(135deg,#2ee66b,#00b84f);color:#04150a;font-weight:900;font-size:20px;
+ box-shadow:0 12px 28px rgba(0,200,90,.5),inset 0 1px 0 rgba(255,255,255,.6)}
+.saved{display:none;margin-top:10px;color:#7dffb0;font-weight:800;font-size:14px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){
  *{animation:none!important;transition:none!important}}
 </style>
-<style>/* pga-scrollbar-hide */html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}</style></head>
+</head>
 <body>
 <div class="stars"></div>
 <div class="scene">
@@ -88,7 +99,9 @@ p{color:#ffd7de;font-weight:600;line-height:1.55;margin:16px 0 4px}
  <div class="tag">FREE FIRE ARENA</div>
  <div class="latest">⭐ Latest Version <span id="ver">…</span></div>
  <p>Download the latest PGA ESPORTS app and install it. Your account, bookings and data stay safe.</p>
- <a class="btn" href="/PGA-ESPORTS.apk" download>⬇️ Download Latest APK</a>
+ <button class="btn" id="dlBtn" type="button"><span class="bar" id="dlBar"></span><span class="lbl" id="dlLbl">⬇️ Download Latest APK</span></button>
+ <button class="install" id="installBtn" type="button">📲 Install Karo</button>
+ <div class="saved" id="savedNote">✅ Download complete! File phone ke <b>Downloads</b> folder me save ho gayi hai.<br>Upar <b>Install Karo</b> dabao, ya Downloads folder se PGA-ESPORTS.apk khol kar Install karo.</div>
  <div class="steps">
   <b>1.</b> Tap the download button above.<br>
   <b>2.</b> Open the downloaded file and tap <b>Install</b>.<br>
@@ -103,6 +116,54 @@ fetch('/api/app-version',{cache:'no-store'}).then(function(r){return r.json()})
  .then(function(j){if(j&&j.latestVersion)
   document.getElementById('ver').textContent='v'+j.latestVersion;})
  .catch(function(){document.getElementById('ver').textContent='';});
+
+/* Download percent + Install flow (Abdullah order 2026-12-17):
+   button dabate hi wahi button percent dikhaye, pura hote hi Install option,
+   file Downloads folder me save ho taaki file manager se bhi install ho sake. */
+(function(){
+ var btn=document.getElementById('dlBtn'),bar=document.getElementById('dlBar'),
+     lbl=document.getElementById('dlLbl'),inst=document.getElementById('installBtn'),
+     note=document.getElementById('savedNote'),blobUrl=null,busy=false;
+ function saveFile(url){
+  var a=document.createElement('a');a.href=url;a.download='PGA-ESPORTS.apk';
+  document.body.appendChild(a);a.click();a.remove();}
+ inst.addEventListener('click',function(){
+  if(blobUrl){saveFile(blobUrl);}else{window.location.href='/PGA-ESPORTS.apk';}});
+ btn.addEventListener('click',function(){
+  if(busy)return;busy=true;btn.disabled=true;
+  inst.style.display='none';note.style.display='none';
+  bar.style.width='0%';lbl.textContent='⏳ Download shuru ho raha hai… 0%';
+  fetch('/PGA-ESPORTS.apk',{cache:'no-store'}).then(function(r){
+   if(!r.ok||!r.body)throw new Error('bad');
+   var total=parseInt(r.headers.get('content-length')||'0',10);
+   var reader=r.body.getReader(),chunks=[],got=0;
+   function pump(){return reader.read().then(function(res){
+    if(res.done)return;
+    chunks.push(res.value);got+=res.value.length;
+    if(total>0){var pc=Math.min(100,Math.floor(got*100/total));
+     bar.style.width=pc+'%';
+     lbl.textContent='⬇️ Download ho raha hai… '+pc+'% ('+(got/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB)';
+    }else{bar.style.width='60%';
+     lbl.textContent='⬇️ Download ho raha hai… '+(got/1048576).toFixed(1)+' MB';}
+    return pump();});}
+   return pump().then(function(){
+    var blob=new Blob(chunks,{type:'application/vnd.android.package-archive'});
+    if(blobUrl)URL.revokeObjectURL(blobUrl);
+    blobUrl=URL.createObjectURL(blob);
+    bar.style.width='100%';
+    lbl.textContent='✅ Download Complete — 100%';
+    saveFile(blobUrl); /* file Downloads folder me save */
+    inst.style.display='block';note.style.display='block';
+    busy=false;btn.disabled=false;
+   });
+  }).catch(function(){
+   /* fetch fail ho to seedha normal download, percent nahi dikhega */
+   bar.style.width='0%';lbl.textContent='⬇️ Download Latest APK';
+   busy=false;btn.disabled=false;
+   window.location.href='/PGA-ESPORTS.apk';
+  });
+ });
+})();
 /* halka 3D tilt — ungli/mouse ghumane par card jhukega, lag nahi */
 (function(){var c=document.getElementById('card');if(!c)return;
  function tilt(x,y){c.style.transform='rotateY('+x+'deg) rotateX('+y+'deg)'}
