@@ -478,7 +478,17 @@ function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&exi
 const lbGet=()=>{const s=parseJ(getSet('live_broadcast','null'));return s&&typeof s==='object'?s:null};
 const lbSave=s=>setSet('live_broadcast',JSON.stringify(s));
 const lbEvent=(s,type,text,voice)=>{s.seq=(s.seq||0)+1;s.lastEvent={seq:s.seq,type:type,text:text,voice:voice||s.voice||'male',at:Date.now()}};
-const lbDue=s=>{if(!s||!Array.isArray(s.scheduled)||!s.scheduled.length)return s;
+const lbFireBreakAd=(s,dur)=>{const ads=pgaAdsLive();const ad=ads&&ads[0];
+ const media=ad&&ad.media&&ad.media[0]?String(ad.media[0]).slice(0,2000000):'';
+ s.adBreak={until:Date.now()+dur*1000,durationSec:dur,
+  media:(/^(https:\/\/|data:image\/|data:video\/)/.test(media)?media:''),
+  link:ad&&/^https:\/\//.test(ad.link||'')?ad.link:'',test:!media};
+ s.seq=(s.seq||0)+1};
+const lbDue=s=>{if(!s)return s;
+ if(s.on&&s.adAuto&&s.adAuto.on&&s.adAuto.nextAt&&s.adAuto.nextAt<=Date.now()){
+  lbFireBreakAd(s,Math.min(10,Math.max(5,s.adAuto.durationSec||8)));
+  s.adAuto.nextAt=Date.now()+Math.max(30,s.adAuto.intervalSec||300)*1000;lbSave(s);return s}
+ if(!Array.isArray(s.scheduled)||!s.scheduled.length)return s;
  const due=s.scheduled.filter(x=>x.at<=Date.now()).sort((a,b)=>a.at-b.at);
  if(!due.length)return s;
  s.scheduled=s.scheduled.filter(x=>x.at>Date.now());
@@ -806,13 +816,13 @@ const __pgaHandler=async(req,res)=>{
     if(url&&!/^https:\/\//.test(url))return send(res,400,{error:'Live video link https:// se shuru hona chahiye'});
     s.videoUrl=url;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='breakAd'){const dur=Math.min(10,Math.max(5,parseInt(b.durationSec)||8));
-    const ads=pgaAdsLive();const ad=ads&&ads[0];
-    const media=ad&&ad.media&&ad.media[0]?String(ad.media[0]).slice(0,2000000):'';
-    s.adBreak={until:Date.now()+dur*1000,durationSec:dur,
-     media:(/^(https:\/\/|data:image\/|data:video\/)/.test(media)?media:''),
-     link:ad&&/^https:\/\//.test(ad.link||'')?ad.link:'',
-     test:!media};
-    s.seq=(s.seq||0)+1;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+    lbFireBreakAd(s,dur);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='adAuto'){const on=!!b.on;
+    const interval=Math.min(3600,Math.max(30,parseInt(b.intervalSec)||300));
+    const dur=Math.min(10,Math.max(5,parseInt(b.durationSec)||8));
+    s.adAuto={on:on,intervalSec:interval,durationSec:dur,
+     nextAt:on?Date.now()+interval*1000:null};
+    lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='voice'){s.voice=b.voice==='female'?'female':'male';lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='say'){const text=String(b.text||'').trim().slice(0,300);
     if(!text)return send(res,400,{error:'Pehle kuch type karo, phir AI se bulwao'});

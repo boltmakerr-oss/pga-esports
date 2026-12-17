@@ -17300,8 +17300,11 @@ function speak(text,gender){
 var schTimer=null;
 function armScheduleTimer(s){
  clearTimeout(schTimer);
- if(!s||!s.scheduled||!s.scheduled.length)return;
- var next=Math.min.apply(null,s.scheduled.map(function(x){return x.at}));
+ if(!s)return;
+ var times=(s.scheduled||[]).map(function(x){return x.at});
+ if(s.adAuto&&s.adAuto.on&&s.adAuto.nextAt)times.push(s.adAuto.nextAt);
+ if(!times.length)return;
+ var next=Math.min.apply(null,times);
  var wait=Math.max(300,next-Date.now()+300);
  schTimer=setTimeout(function(){load()},Math.min(wait,2147483000))}
 var adTimer=null;
@@ -17367,14 +17370,14 @@ function renderAdmin(){
   +'<div class="field"><label>Live video link (YouTube live / video link)</label>'
   +'<input id="lbVideoInput" placeholder="https://youtube.com/live/…" value="'+esc(vidInput&&document.activeElement===vidInput?vidInput.value:(s?s.videoUrl||'':''))+'"></div>'
   +'<button type="button" class="btn btn-gold btn-sm" id="lbVideoBtn">📺 Video Link Lagao</button>'
-  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'
-  +'<button type="button" class="lb-big" id="lbBreakAdBtn" style="background:linear-gradient(180deg,#f59e0b,#d97706);color:#1a1000;flex:1">📢 Break Ad Chalao (8 sec)</button>'
-  +'<select id="lbBreakDur" style="min-height:56px;border-radius:14px;font-weight:900;padding:0 12px">'
-  +'<option value="5">5 sec</option><option value="8" selected>8 sec</option><option value="10">10 sec</option></select></div>'
-  +'<p style="opacity:.85;font-weight:700;margin:8px 0 0">Ad sirf video screen ke andar chalega, phir video khud wapas aa jayega. Abhi sponsor/test banner chalega, asli network approval ke baad judega.</p>'
+
   +'<p id="lbAdminMsg" style="font-weight:800;margin:10px 0 0">'
   +(s?(s.on?'🔴 LIVE chal raha hai — '+esc(s.title):'⏹ Live band hai — '+esc(s.title)):'Abhi live shuru nahi hai')+'</p>';
  if(head.__html!==headHtml&&!typing){head.__html=headHtml;head.innerHTML=headHtml;bindHead()}
+ var aas=$('lbAdAutoStatus');
+ if(aas){var aa=s&&s.adAuto;
+  aas.textContent=aa&&aa.on?('🤖 Auto ad ON — har '+Math.round(aa.intervalSec/60)+' minute me '+aa.durationSec+' sec ka ad, agla '+new Date(aa.nextAt).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}))
+   :'⏹ Auto ad band hai — manual button se jab chaho chalao'}
  var vm=$('lbVoiceMale'),vf=$('lbVoiceFemale');
  var curVoice=(s&&s.voice)||'male';
  if(vm){vm.style.background=curVoice==='male'?'linear-gradient(180deg,#2563eb,#1d4ed8)':'';
@@ -17422,13 +17425,6 @@ function bindHead(){
  if(en)en.onclick=function(){post({action:'end'}).then(function(){msg('⏹ Live band kar diya')}).catch(function(e){msg('⚠️ '+e.message)})};
  if(cl)cl.onclick=function(){if(!confirm('Live broadcast pura saaf kar dun?'))return;
   post({action:'clear'}).then(function(){msg('🗑 Saaf ho gaya')}).catch(function(e){msg('⚠️ '+e.message)})};
- var bab=$('lbBreakAdBtn');
- if(bab)bab.onclick=function(){var dur=parseInt(($('lbBreakDur')||{}).value)||8;
-  bab.disabled=true;
-  post({action:'breakAd',durationSec:dur})
-   .then(function(){msg('📢 Break ad chal raha hai — '+dur+' second me video wapas')})
-   .catch(function(e){msg('⚠️ '+e.message)})
-   .finally(function(){var b2=$('lbBreakAdBtn');if(b2)b2.disabled=false})};
  if(vb)vb.onclick=function(){var vid=$('lbVideoInput');
   post({action:'video',videoUrl:vid?vid.value.trim():''})
    .then(function(){msg('📺 Video link lag gaya')})
@@ -17476,9 +17472,40 @@ setInterval(function(){
   +'<input id="lbDelayInput" inputmode="numeric" placeholder="e.g. 120 = 2 minute baad"></div>'
   +'<button type="button" class="lb-big" id="lbTimerBtn" style="background:linear-gradient(180deg,#f59e0b,#d97706);color:#1a1000;width:100%">⏰ TIMER LAGAO</button>'
   +'<div id="lbScheduledList" style="margin-top:12px"></div></div></div>'
+  +'<div id="lbAdPanel" style="margin-top:16px;border:2px solid #f59e0b;border-radius:18px;padding:14px;background:linear-gradient(165deg,rgba(120,53,15,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(245,158,11,.3)">'
+  +'<h3 style="margin:0 0 10px;letter-spacing:1px">📢 LIVE AD PANEL</h3>'
+  +'<p style="opacity:.9;font-weight:700;margin:0 0 12px">Ad sirf live video screen ke andar chalega, YouTube ad break jaisa — border ke bahar kabhi nahi. Khatam hote hi video khud wapas. Abhi sponsor/test banner chalega, asli network approval ke baad judega.</p>'
+  +'<b style="letter-spacing:1px">✋ MANUAL — button dabao, turant ad</b>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px">'
+  +'<button type="button" class="lb-big" id="lbBreakAdBtn" style="background:linear-gradient(180deg,#f59e0b,#d97706);color:#1a1000;flex:1">📢 Break Ad Chalao</button>'
+  +'<select id="lbBreakDur" style="min-height:56px;border-radius:14px;font-weight:900;padding:0 12px">'
+  +'<option value="5">5 sec</option><option value="8" selected>8 sec</option><option value="10">10 sec</option></select></div>'
+  +'<b style="letter-spacing:1px">🤖 AUTO — timer se apne aap ad</b>'
+  +'<div class="field" style="margin-top:10px"><label>Har kitni der me ad chale</label>'
+  +'<select id="lbAdInterval"><option value="120">Har 2 minute</option>'
+  +'<option value="300" selected>Har 5 minute</option><option value="600">Har 10 minute</option>'
+  +'<option value="900">Har 15 minute</option></select></div>'
+  +'<div style="display:flex;gap:8px">'
+  +'<button type="button" class="lb-tog" id="lbAdAutoOn">🤖 Auto Ad ON</button>'
+  +'<button type="button" class="lb-tog" id="lbAdAutoOff">⏹ Auto Ad OFF</button></div>'
+  +'<p id="lbAdAutoStatus" style="font-weight:800;margin:10px 0 0"></p></div>'
   +'<div id="lbAdminRows" style="margin-top:14px"></div></section>';
  boxes.appendChild(d);
  $('pgaLbAdminBtn').addEventListener('click',function(){setOpen(!openBox)});
+ var bab=$('lbBreakAdBtn');
+ if(bab)bab.onclick=function(){var dur=parseInt(($('lbBreakDur')||{}).value)||8;
+  var m=$('lbAdminMsg');bab.disabled=true;
+  post({action:'breakAd',durationSec:dur})
+   .then(function(){if(m)m.textContent='📢 Break ad chal raha hai — '+dur+' second me video wapas'})
+   .catch(function(e){if(m)m.textContent='⚠️ '+e.message})
+   .finally(function(){bab.disabled=false})};
+ var aaOn=$('lbAdAutoOn'),aaOff=$('lbAdAutoOff');
+ if(aaOn)aaOn.onclick=function(){
+  var interval=parseInt(($('lbAdInterval')||{}).value)||300;
+  var dur=parseInt(($('lbBreakDur')||{}).value)||8;
+  post({action:'adAuto',on:true,intervalSec:interval,durationSec:dur}).catch(function(){})};
+ if(aaOff)aaOff.onclick=function(){
+  post({action:'adAuto',on:false}).catch(function(){})};
  var selVoice='male';
  function setVoiceUI(){var vm=$('lbVoiceMale'),vf=$('lbVoiceFemale');
   if(vm)vm.style.background=selVoice==='male'?'linear-gradient(180deg,#2563eb,#1d4ed8)':'';
