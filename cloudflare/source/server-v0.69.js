@@ -373,6 +373,14 @@ function autoRecordEndedMatches(){try{
   const end=matchEndMs(m);if(!end||end>t)continue;
   const key=m.id+'|'+m.match_time;
   if(db.prepare('SELECT id FROM match_records WHERE record_key=?').get(key))continue;
+  /* XP double glitch rok (2026-12-17 check): live end ke baad admin match
+     time edit kar de to record_key badal jata tha aur dusra folder ban jata
+     tha — dono folder me kills OK karne se kills/XP double ho sakta tha.
+     Same match ka folder 6 ghante ke andar pehle se hai to dusra mat banao;
+     hafte baad wahi match dobara ho to naya folder banega. */
+  const dupRec=db.prepare('SELECT start_time FROM match_records WHERE match_id=?').all(m.id)
+   .some(r=>Math.abs(new Date(r.start_time).getTime()-new Date(m.match_time).getTime())<6*3600000);
+  if(dupRec)continue;
   const bks=db.prepare('SELECT bk.*,a.uid AS cap_uid,a.name AS cap_name,a.pgaid AS cap_pgaid FROM bookings bk LEFT JOIN accounts a ON a.id=bk.captain_id WHERE bk.match_id=? ORDER BY bk.slot').all(m.id);
   const seenUid=new Set();
   const slots=bks.map(bk=>{let pl=[];try{pl=JSON.parse(bk.players||'[]')}catch{}
