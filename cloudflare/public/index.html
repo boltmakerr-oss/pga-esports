@@ -4324,6 +4324,13 @@ $("#saveGmailBtn").addEventListener("click",function(){
 /* recovery code hata — Gmail OTP hi rasta hai */
 $("#logoutBtn").addEventListener("click",function(){
   sessionEmail=null;loginStampedUid=null;enteredUid=null;save("pga_session",null);
+  /* Logout par screen ki photo/banner saaf — dusra account khule to
+     pehle ki photo ek second bhi na dikhe (Abdullah 2026-12-17) */
+  try{var __av=$("#accAvatar");if(__av)__av.src="eagle-640.jpg?v=2";
+    var __bn=$("#accBanner");if(__bn)__bn.src="eagle-640.jpg?v=2";
+    var __hp=$("#homeProfile");if(__hp)__hp.innerHTML="";
+    if(typeof pendingPfpData!=="undefined")pendingPfpData="";
+    if(window.renderPfpPreview)renderPfpPreview()}catch(e){}
   removeKey("pga_session_backup");
   try{localStorage.removeItem("pga_api_token");localStorage.setItem("pga_logged_out_lock","1")}catch(e){}
   window.__pgaLoggedOutLock=true;enterApp();toast("🚪 Logged out. See you again, warrior!");
@@ -10540,7 +10547,10 @@ function syncPfpStore(){
     var rec=store[String(u.uid)];
     if(u.pfp&&(!rec||rec.pfp!==u.pfp)){
       store[String(u.uid)]={pfp:u.pfp,at:u.pfpAt||u.lastPfpEdit||Date.now()};changed=true;
-    }else if(!u.pfp&&rec&&rec.pfp){
+    }else if(!u.pfp&&rec&&rec.pfp&&!Object.keys(store).some(function(k){
+        return k!==String(u.uid)&&store[k]&&store[k].pfp===rec.pfp})){
+      /* wahi photo dusre UID ke naam bhi hai = purani gadbad wali copy,
+         is account par mat chipkao (Abdullah glitch 2026-12-17) */
       u.pfp=rec.pfp;u.pfpAt=rec.at||Date.now();
       if(!u.lastPfpEdit)u.lastPfpEdit=rec.at||0;changed=true;
     }
@@ -13108,8 +13118,12 @@ function mapUser(a){
     wins:(typeof a.wins==="number"?a.wins:(old&&old.wins)||0),
     /* PFP/banner server se — dusre phone par wahi photo, reset nahi.
        Lite/admin jawab me field gayab ho to purana local wala bacha rahe. */
-    pfp:(a.pfp!==undefined&&a.pfp!==null&&a.pfp!=="")?a.pfp:((old&&old.pfp)||""),
-    banner:(a.banner!==undefined&&a.banner!==null&&a.banner!=="")?a.banner:((old&&old.banner)||""),
+    /* Server ne pfp/banner field bheja hai to wahi sach hai — khaali matlab
+       is account ki photo hai hi nahi. Purana local chipkane se dusre
+       account ki photo isme dikhti thi (Abdullah glitch 2026-12-17).
+       Field gayab (lite jawab) ho tabhi purana local bacha rahe. */
+    pfp:(a.pfp!==undefined)?(a.pfp||""):((old&&old.pfp)||""),
+    banner:(a.banner!==undefined)?(a.banner||""):((old&&old.banner)||""),
     pfpAt:a.pfpAt||(old&&old.pfpAt)||null,
     lastPfpEdit:a.pfpAt||(old&&old.lastPfpEdit)||null,
     editedAt:(a.editedAt!==undefined?a.editedAt:(old&&old.editedAt)||null),
@@ -13144,8 +13158,25 @@ window.__pgaHealProfile=function(a){
     var __lp=(old&&old.pfp)||"",__lb=(old&&old.banner)||"";
     try{var __st=JSON.parse(localStorage.getItem("pga_pfp_store")||"{}");
       if(!__lp&&__st[String(a.uid)]&&__st[String(a.uid)].pfp)__lp=__st[String(a.uid)].pfp;}catch(_){}
-    if(!__lp){try{var __av=document.getElementById("accAvatar");
-      if(__av&&/^data:image\//.test(__av.src||""))__lp=__av.src;}catch(_){}}
+    /* Screen par dikh rahi photo (accAvatar) KABHI mat uthao — logout ke
+       baad wahan pehle account ki photo reh jati thi aur dusre account me
+       save ho jati thi (Abdullah glitch 2026-12-17). Heal sirf isi UID
+       ke naam save photo se hoga. */
+    try{var __dup=function(photo,field){
+      if(!photo)return false;
+      var hit=false;
+      (typeof users!=="undefined"?users:[]).forEach(function(x){
+        if(x&&String(x.uid)!==String(a.uid)&&x[field]===photo)hit=true});
+      if(field==="pfp"){var __st2=JSON.parse(localStorage.getItem("pga_pfp_store")||"{}");
+        Object.keys(__st2).forEach(function(k){
+          if(k!==String(a.uid)&&__st2[k]&&__st2[k].pfp===photo)hit=true});}
+      return hit};
+      if(__lp&&__dup(__lp,"pfp")){__lp="";
+        try{var __st3=JSON.parse(localStorage.getItem("pga_pfp_store")||"{}");
+          delete __st3[String(a.uid)];
+          localStorage.setItem("pga_pfp_store",JSON.stringify(__st3))}catch(_){}}
+      if(__lb&&__dup(__lb,"banner"))__lb="";
+    }catch(_){}
     /* Lite jawab me pfp field gayab hota hai, pfpFlag sach batata hai.
        Server par photo hai to heal dobara kabhi nahi — warna har poll par
        wahi PFP toast baar-baar aata tha (2026-12-17 glitch). */
@@ -13172,6 +13203,10 @@ function setMe(a){
   /* kick ke baad purani in-flight /api/me ya sync jawab session wapas nahi layega */
   try{if(localStorage.getItem("pga_logged_out_lock")==="1"&&!localStorage.getItem("pga_api_token"))return mapUser(a)}catch(e){}
   if(window.__pgaHealProfile)window.__pgaHealProfile(a);
+  try{if(sessionEmail&&String(sessionEmail)!==String(a.uid)){
+    var __av2=document.getElementById("accAvatar");if(__av2)__av2.src="eagle-640.jpg?v=2";
+    var __bn2=document.getElementById("accBanner");if(__bn2)__bn2.src="eagle-640.jpg?v=2";
+  }}catch(e){}
   var u=mapUser(a);
   users=users.filter(function(x){return String(x.uid)!==String(u.uid)});users.push(u);
   sessionEmail=String(u.uid);save("pga_users",users);save("pga_session",sessionEmail);
@@ -15638,16 +15673,20 @@ document.addEventListener('click',function(e){
 </script>
 <script id="pga-share-banner-fix">
 (function(){'use strict';
-var lastBanner='';
+var lastBanner='',lastTok=null;
 function applyBanner(){
  var img=document.getElementById('accBanner');if(!img)return;
- var t=localStorage.getItem('pga_api_token');if(!t){if(lastBanner){img.src='eagle-640.jpg?v=2';lastBanner=''}return}
+ var t=localStorage.getItem('pga_api_token')||'';
+ /* Account badla/logout: purana banner usi second hatao, fetch ka wait nahi */
+ if(t!==lastTok){lastTok=t;lastBanner='';img.src='eagle-640.jpg?v=2'}
+ if(!t)return;
  fetch('/api/me',{headers:{Authorization:'Bearer '+t}}).then(function(r){return r.json()}).then(function(j){
+  if((localStorage.getItem('pga_api_token')||'')!==t)return; /* purana jawab, account badal chuka */
   var bn=(j.account&&j.account.banner)||'';
   if(bn!==lastBanner){lastBanner=bn;img.src=bn||'eagle-640.jpg?v=2'}
  }).catch(function(){});
 }
-applyBanner();setInterval(function(){if(!document.hidden)applyBanner()},15000);
+applyBanner();setInterval(function(){if(!document.hidden)applyBanner()},3000);
 })();
 </script>
 

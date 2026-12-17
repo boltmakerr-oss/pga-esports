@@ -1230,6 +1230,16 @@ const __pgaHandler=async(req,res)=>{
      return send(res,200,{accounts:rows.map(r=>{const x=pub(expireBan(r));delete x.banner;return x}),total});
    }
    if(p==='/api/admin/action'&&req.method==='POST'){
+     /* Galat chipki PFP/banner saaf (dusre account ki photo auto lag gayi thi,
+        Abdullah glitch 2026-12-17) — admin hi saaf kare, koi notification nahi */
+     if(b.action==='clearPfp'||b.action==='clearBanner'){
+       const tAcc=b.accountId?db.prepare('SELECT * FROM accounts WHERE id=?').get(b.accountId):(b.uid?db.prepare('SELECT * FROM accounts WHERE uid=?').get(String(b.uid).replace(/\D/g,'')):null);
+       if(!tAcc)return send(res,404,{error:'Account not found on server.'});
+       if(b.action==='clearPfp')db.prepare('UPDATE accounts SET pfp=NULL,pfp_at=NULL WHERE id=?').run(tAcc.id);
+       else db.prepare('UPDATE accounts SET banner=NULL,banner_at=NULL WHERE id=?').run(tAcc.id);
+       await flushJournal().catch(()=>false);
+       return send(res,200,{ok:true,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(tAcc.id))});
+     }
      const map={perm:'banned',banned:'banned',ban:'banned',freeze:'frozen',frozen:'frozen',temp:'banned',active:'active',unban:'active',unfreeze:'active'};
      if(!b.status&&b.action)b.status=b.action;
      if(!map[b.status])return send(res,400,{error:'Invalid ban type'});
