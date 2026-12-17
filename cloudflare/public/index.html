@@ -1173,6 +1173,11 @@ body.perf-lite .free-hero,body.perf-lite .page-hero{animation:none!important}
 .qr-note{margin-top:12px;background:rgba(255,197,49,.10);border:1.5px solid rgba(255,197,49,.65);
   border-radius:16px;padding:13px 15px;color:#fff3c4;font-weight:900;line-height:1.5;text-align:center}
 .qr-note b{color:var(--gold)}
+.slot-alert{display:block;margin-top:8px;font-size:13px;line-height:1.45;font-weight:900;
+  color:#7df9ff;text-shadow:0 0 8px rgba(0,229,255,.85),0 0 18px rgba(0,229,255,.45);
+  overflow-wrap:break-word;max-width:100%}
+.slot-alert b{color:#ff5c7a;text-shadow:0 0 8px rgba(255,51,85,.9),0 0 18px rgba(255,51,85,.5)}
+.rules li .slot-alert{margin-top:0;font-size:13.5px}
 .admin-slot-details{margin-top:12px;border:1px solid rgba(0,229,255,.35);border-radius:16px;
   background:rgba(3,6,16,.38);padding:10px}
 .admin-slot-details>summary{cursor:pointer;font-family:Orbitron;font-weight:900;letter-spacing:.6px;
@@ -4336,7 +4341,8 @@ var BASE_RULES=[
   "🆔 App registration is not required — but only the <b>UID/Name given in the slot</b> may play the match. Anyone else will be kicked from the room.",
   "🔑 Room ID + Password + QR Code are shown only to <b>booked teams</b> — do not share with anyone.",
   "⏰ Join the room <b>10 minutes before</b> match time — a late team can lose its slot.",
-  "🤝 Keep the same team name and IGN as your booking, so checking stays fast."
+  "🤝 Keep the same team name and IGN as your booking, so checking stays fast.",
+  "<span class=\"slot-alert\">🎯 Sit only on <b>your booked slot</b> — be careful, be alert bruh! Sitting on another slot will get you <b>kicked</b>.</span>"
 ];
 function groupJoinNoteHTML(m){
   m=m||settings;
@@ -4347,7 +4353,8 @@ function groupJoinNoteHTML(m){
     :per===2
     ?"NOTE: Both players must join together as a group. Joining is not possible without both players — this is an <b>esports tournament</b>, not a normal custom room."
     :"NOTE: Only the registered player may join — this is an <b>esports tournament</b>, not a normal custom room.";
-  return '<div class="qr-note">👥 '+text+'</div>';
+  return '<div class="qr-note">👥 '+text+
+    '<span class="slot-alert">🎯 Sit only on <b>your booked slot</b> — be careful, be alert bruh! Sitting on another slot will get you <b>kicked</b>.</span></div>';
 }
 function rulesHTML(m){
   m=m||settings;
