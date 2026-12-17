@@ -8378,6 +8378,8 @@ window.readProofFile=function(file,kind){
 };
 function proofHTML(proof,cls){
   if(!proof)return "";
+  if(proof.serverId&&proof.hasProof&&!proof.proofData)
+    return '<div style="margin-top:9px"><button class="btn btn-cyan btn-sm" type="button" data-proof-open="'+proof.serverId+'">📎 Proof dekho'+(proof.proofSize?' ('+Math.max(1,Math.round(proof.proofSize/1048576*10)/10)+' MB)':'')+'</button><span data-proof-slot="'+proof.serverId+'"></span></div>';
   if(proof.proofType==="image"&&proof.proofData)
     return '<img src="'+proof.proofData+'" alt="Proof photo">';
   if(proof.proofType==="video")
@@ -13358,9 +13360,9 @@ window.__pgaAdminSync=function(){
   if(window.__adminSyncPromise)return window.__adminSyncPromise;
   var __seq=(window.__adminSyncSeq=(window.__adminSyncSeq||0)+1);
   var __keepPanel=window.__adminPanel||"",__sheet=document.querySelector("#adminModal .sheet"),__keepScroll=__sheet?__sheet.scrollTop:0;
-  window.__adminSyncPromise=Promise.all([api("/api/admin/accounts","GET",null,true),
-    api("/api/admin/squads","GET",null,true),
-    api("/api/admin/matches","GET",null,true),
+  window.__adminSyncPromise=Promise.all([api("/api/admin/accounts","GET",null,true).catch(function(){return{accounts:users.map(function(u){return u._raw||u})}}),
+    api("/api/admin/squads","GET",null,true).catch(function(){return{squads:window.__lastSquads||[]}}),
+    api("/api/admin/matches","GET",null,true).catch(function(){return{matches:(typeof matches!=="undefined"?matches:[])}}),
     api("/api/admin/proofs","GET",null,true).catch(function(){return{proofs:[]}}),
     api("/api/admin/list","GET",null,true).catch(function(){return{admins:[]}}),
     api("/api/admin/tickets?lite=1","GET",null,true).catch(function(){return{tickets:window.__serverTickets||[]}}) /* CHAT FIX v0.53: lite list fast, fail par purani chat list gayab nahi */]).then(function(rs){
@@ -13374,7 +13376,7 @@ window.__pgaAdminSync=function(){
     applyMatches(rs[2].matches,rs[1].squads);
     var serverProofs=(rs[3].proofs||[]).map(function(c){
       return{id:"srv-"+c.id,serverId:c.id,uid:c.uid,ign:c.ign,name:c.name,at:c.at,
-        status:c.status,proofType:c.proofType,proofData:c.proofData,proofName:c.proofName}});
+        status:c.status,proofType:c.proofType,proofName:c.proofName,hasProof:!!c.hasProof,proofSize:c.proofSize||0}});
     var localProofs=load("pga_complaints",[]).filter(function(c){
       return String(c.id).indexOf("srv-")!==0});
     save("pga_complaints",serverProofs.concat(localProofs).slice(0,60));
@@ -13421,7 +13423,7 @@ window.__pgaNotifSync=function(){
     fresh.forEach(function(n){
       __lastNotif=Math.max(__lastNotif,n.id);
       localStorage.setItem("pga_last_notif",String(__lastNotif));
-      if(typeof pushAdminNotif==="function")pushAdminNotif(n.text,n.slot||"",n.team||"",{silent:__firstSync});
+      if(typeof pushAdminNotif==="function")pushAdminNotif(n.text,n.slot||"",n.team||"",{silent:__firstSync,kind:n.kind||undefined});
     });
     if(fresh.length&&!__firstSync)toast("🔔 "+fresh[fresh.length-1].text); /* ek toast, ek ti-ti+vibrate */
     if(fresh.length){window.__pgaAdminSync();
@@ -16572,7 +16574,7 @@ function startConnectWatch(){if(connectWatch)clearTimeout(connectWatch);
 var iceServersCache=null,iceServersAt=0;
 var FALLBACK_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
 function fetchIceServers(){if(iceServersCache&&Date.now()-iceServersAt<3600000)return Promise.resolve(iceServersCache);
- return Promise.race([api('/api/call/ice-servers'),new Promise(function(_,rej){setTimeout(function(){rej(new Error('ice timeout'))},2500)})])
+ return Promise.race([api('/api/call/ice-servers'),new Promise(function(_,rej){setTimeout(function(){rej(new Error('ice timeout'))},12000)})]) /* AUDIT FIX: backup mode me jawab 5.8s leta tha, 2.5s timeout par TURN kabhi milta hi nahi tha, call judti nahi thi */
  .then(function(r){if(r&&r.iceServers&&r.iceServers.length){iceServersCache=r.iceServers;iceServersAt=Date.now()}return iceServersCache||FALLBACK_ICE})
  .catch(function(){return iceServersCache||FALLBACK_ICE})}
 function newPc(){localIceQueue=[];/* v0.59 remoteIceQueue WIPE NAHI — ringing ke time aaye caller ICE yahi the, wipe se callee ke paas caller ka koi candidate nahi bachta tha, Connecting atka rehta tha */
@@ -16653,8 +16655,9 @@ function presence(){if(!atok())return;var on=!document.hidden; /* v0.44 admin lo
 window.__pgaPoll(presence,20000,90000);presence();
 document.addEventListener('visibilitychange',function(){lastPresence=null;presence()});
 function ownUid(){return String(localStorage.getItem('pga_session')||'').replace(/\D/g,'')}
-function pollOne(tkn){if(!tkn)return;
- api('/api/call/poll',null,tkn).then(function(r){
+var __pollBusy={};
+function pollOne(tkn){if(!tkn||__pollBusy[tkn])return;__pollBusy[tkn]=1;
+ api('/api/call/poll',null,tkn).then(function(r){__pollBusy[tkn]=0;
   (r.incoming||[]).forEach(function(c){
    if(c.state==='ended'){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;
      endedShow(adminActive()?'📵 Player cancelled the call':'📵 Admin declined the call')}return}
@@ -16690,7 +16693,8 @@ function pollOne(tkn){if(!tkn)return;
     .catch(function(){restartBusy=false})}
    (c.ice||[]).forEach(function(cand){queueRemoteIce(cand)});
   });
- }).catch(function(){})}
+ }).catch(function(){__pollBusy[tkn]=0})}
+
 function poll(){presence();if(document.hidden&&!callId)return;
  /* v0.45: dono token alag poll — admin home par ho aur player token bhi ho
     to bhi admin incoming pakka milega (pehle galat token se call gayab thi) */
@@ -17066,8 +17070,8 @@ function render(){var box=document.getElementById('pgaCallHistList');if(!box)ret
    +'<span style="font-weight:900;font-size:12.5px;display:block">'+(st[last.status]||esc(last.status))+'</span></button>'}).join('')
   +'</div>'}
 function load(){if(!atok())return;
- fetch('/api/admin/call-history',{headers:{Authorization:'Bearer '+atok()}}).then(function(r){return r.json()}).then(function(j){
-  rows=j.calls||[];render()}).catch(function(){})}
+ fetch('/api/admin/call-history',{headers:{Authorization:'Bearer '+atok()}}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+  if(Array.isArray(j.calls)){rows=j.calls;render()}}).catch(function(){})}
 window.__pgaLoadCallHistory=load;
 function setOpen(on){openBox=on;var box=document.getElementById('pgaCallHistBox');if(!box)return;
  box.classList.toggle('open',on);
@@ -17176,8 +17180,9 @@ function render(){
 function load(force){
  var tok=atok();if(!tok)return;
  fetch('/api/admin/match-records',{headers:{Authorization:'Bearer '+tok}})
- .then(function(r){return r.json()}).then(function(j){
-  var list=j.records||[];var s=JSON.stringify(list.map(function(r){return[r.id,r.status,r.updated]}));
+ .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+  if(!Array.isArray(j.records))return;
+  var list=j.records;var s=JSON.stringify(list.map(function(r){return[r.id,r.status,r.updated]}));
   var typing=document.activeElement&&$('autoRecList')&&$('autoRecList').contains(document.activeElement);
   recs=list;
   if(force||(s!==sig&&!typing)){sig=s;render()}
@@ -17397,8 +17402,8 @@ setInterval(function(){
    else msg('⚠️ '+(j.error||'Save nahi hua'))})
   .catch(function(){msg('⚠️ Save nahi hua, dobara try karo.')})}
  function load(){fetch(base()+'/api/admin/analytics?days=7',
-   {headers:{Authorization:'Bearer '+at}}).then(function(r){return r.json()})
-  .then(function(j){var t=j.today||{};
+   {headers:{Authorization:'Bearer '+at}}).then(function(r){if(!r.ok)throw 0;return r.json()})
+  .then(function(j){if(!j.today)throw 0;var t=j.today;
    document.getElementById('pgaDailyNums').textContent=
     'Aaj ('+(t.day||'')+'): bande aaye '+(t.uniques||0)+' (visit '+(t.visits||0)+
     '), naye account '+(t.signups||0)+', login '+(t.logins||0)+', booking '+
@@ -17824,7 +17829,7 @@ window.addEventListener('pagehide',function(){
 function load(){
  var t=atok()||tok();if(!t){state=null;canWatch=false;renderClient();return}
  fetch('/api/live-broadcast',{headers:{Authorization:'Bearer '+t}})
-  .then(function(r){return r.json()}).then(function(j){if(typeof j.viewers==='number')viewers=j.viewers;applyState(j.broadcast||null,j.canWatch)})
+  .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(typeof j.viewers==='number')viewers=j.viewers;applyState(j.broadcast||null,j.canWatch)})
   .catch(function(){})}
 document.addEventListener('pga-push-change',function(){
  var page=$('page-live');
@@ -18649,7 +18654,7 @@ function load(){
     render();
   });
 }
-load();setInterval(load,5000);
+load();setInterval(load,30000); /* backup mode load kam: timer local ginta hai, server 30s me ek baar */
   document.addEventListener('visibilitychange',function(){
     if(!document.hidden)load()});
 
@@ -18885,6 +18890,22 @@ setTimeout(pullSeen,600);
 window.__pgaAdminSeenPull=pullSeen;
 window.__pgaAdminSeenPush=pushSeen;
 })();
+</script>
+
+<script id="pga-proof-open">
+/* Proof list lite hai — admin tap kare tabhi asal photo/video aaye */
+document.addEventListener('click',function(e){
+ var b=e.target.closest?e.target.closest('[data-proof-open]'):null;if(!b)return;
+ var id=b.dataset.proofOpen,slot=document.querySelector('[data-proof-slot="'+id+'"]');
+ b.disabled=true;b.textContent='⏳ Proof load ho raha hai…';
+ fetch('/api/admin/proofs?id='+id,{headers:{Authorization:'Bearer '+(localStorage.getItem('pga_admin_token')||'')}})
+  .then(function(r){if(!r.ok)throw 0;return r.json()})
+  .then(function(j){var p=j.proof||{};b.remove();
+    if(slot){slot.innerHTML=(p.proofType==='video'
+      ?'<video controls playsinline style="max-width:100%;border-radius:12px;margin-top:8px" src="'+p.proofData+'"></video>'
+      :'<img alt="Proof photo" style="max-width:100%;border-radius:12px;margin-top:8px" src="'+p.proofData+'">')}})
+  .catch(function(){b.disabled=false;b.textContent='⚠️ Proof load nahi hua — dobara tap karo'});
+});
 </script>
 </body>
 </html>

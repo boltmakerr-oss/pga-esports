@@ -669,7 +669,7 @@ const __pgaHandler=async(req,res)=>{
       bhi uska dusra scrypt hash signup ko dugna slow karta tha — ab sirf
       password ka EK hash, ek tap me create. */
    let r;
-   try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id) VALUES(?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',await hashAsync(password),'',now(),deviceId||null);db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
+   try{r=db.prepare('INSERT INTO accounts(uid,gmail,name,real_name,pass,recovery,created,device_id,last_login) VALUES(?,?,?,?,?,?,?,?,?)').run(uid,gmail,name,realName||'',await hashAsync(password),'',now(),deviceId||null,now());db.prepare("UPDATE accounts SET pgaid='#'||(10000+id) WHERE id=?").run(r.lastInsertRowid);}
    catch(e){if(/UNIQUE/i.test(e.message))return send(res,409,{error:'This UID or Gmail is already registered. One UID and one Gmail can have only one account. Please log in instead.'});throw e}
    const t=tok();db.prepare('INSERT INTO sessions(token,account_id,created) VALUES(?,?,?)').run(t,r.lastInsertRowid,now());db.prepare('INSERT INTO notifications(text,created) SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM notifications WHERE text=?)').run('New player registered: '+name+' (UID '+uid+')',now(),'New player registered: '+name+' (UID '+uid+')');
    pgaBump('signups');return send(res,200,{token:t,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(r.lastInsertRowid))}); /* recovery code hata — Gmail OTP */
@@ -1218,6 +1218,8 @@ const __pgaHandler=async(req,res)=>{
    const a3=db.prepare('SELECT * FROM accounts WHERE id=?').get(a2.id);
    return send(res,200,{ok:true,uid:uid2,name:a3.name,days:days||null,permanent:on&&!days,until:until?new Date(until).getTime():null,blockCall:!!a3.block_call,blockChat:!!a3.block_chat,blockCallUntil:a3.block_call_until?new Date(a3.block_call_until).getTime():null,blockChatUntil:a3.block_chat_until?new Date(a3.block_chat_until).getTime():null,blockedAccount:a3.ban_type==='freeze'||(a3.ban_type==='temp'&&/^Blocked by admin/.test(a3.ban_reason||'')),accountUntil:a3.ban_until?new Date(a3.ban_until).getTime():null});}
   if(p==='/api/admin/call-history'){const adm2=adminAuth(req);if(!adm2)return send(res,401,{error:'Admin login required'});
+   try{db.prepare("UPDATE call_history SET status='ended',ended_at=COALESCE(ended_at,?) WHERE status='connected' AND started_at<?").run(now(),new Date(Date.now()-7200000).toISOString());
+   db.prepare("UPDATE call_history SET status='missed',ended_at=COALESCE(ended_at,?) WHERE status='ringing' AND started_at<?").run(now(),new Date(Date.now()-600000).toISOString())}catch(e){}
    const rows=db.prepare('SELECT ch.*,a.badge AS acc_badge,a.blue_tick AS acc_blue_tick FROM call_history ch LEFT JOIN accounts a ON a.uid=ch.uid ORDER BY ch.id DESC LIMIT 100').all();
    const live=new Set();try{for(const c of (global.__pgaCalls||new Map()).values())if(c.state==='ringing')live.add(c.id)}catch(e){}
    return send(res,200,{calls:rows.map(r=>({id:r.id,callId:r.call_id,direction:r.direction,uid:r.uid,name:r.name,pgaid:r.pgaid||'',badge:!!(r.acc_badge||r.acc_blue_tick),status:live.has(r.call_id)?'ringing':r.status,startedAt:r.started_at,endedAt:r.ended_at,durationSec:r.duration_sec||0,endedBy:r.ended_by||''}))});}
@@ -1387,8 +1389,15 @@ const __pgaHandler=async(req,res)=>{
      return send(res,200,{ok:true,account:pub(after)});
    }
    if(p==='/api/admin/proofs'&&req.method==='GET'){
-     const rows=db.prepare('SELECT * FROM proofs ORDER BY id DESC LIMIT 60').all();
-     return send(res,200,{proofs:rows.map(r=>({id:r.id,uid:r.uid,ign:r.ign,name:r.name,proofType:r.proof_type,proofData:r.proof_data,proofName:r.proof_name,status:r.status,at:r.created?new Date(r.created).getTime():Date.now()}))});
+     /* PROOF LITE (audit 2026-12-17): list ke saath pura 5.6MB video
+        base64 aa raha tha, admin sync 8 second sust tha. List me sirf
+        naam/status; proof tab aaye jab admin khole (?id=). */
+     const oneId=parseInt(u.searchParams.get('id')||'0')||0;
+     if(oneId){const r=db.prepare('SELECT * FROM proofs WHERE id=?').get(oneId);
+       if(!r)return send(res,404,{error:'Proof nahi mila'});
+       return send(res,200,{proof:{id:r.id,uid:r.uid,ign:r.ign,name:r.name,proofType:r.proof_type,proofData:r.proof_data,proofName:r.proof_name,status:r.status,at:r.created?new Date(r.created).getTime():Date.now()}});}
+     const rows=db.prepare('SELECT id,uid,ign,name,proof_type,proof_name,status,created,LENGTH(COALESCE(proof_data,\'\')) sz FROM proofs ORDER BY id DESC LIMIT 60').all();
+     return send(res,200,{proofs:rows.map(r=>({id:r.id,uid:r.uid,ign:r.ign,name:r.name,proofType:r.proof_type,proofName:r.proof_name,hasProof:r.sz>0,proofSize:r.sz,status:r.status,at:r.created?new Date(r.created).getTime():Date.now()}))});
    }
    if(p==='/api/admin/proofs/action'&&req.method==='POST'){
      if(b.action==='remove')db.prepare('DELETE FROM proofs WHERE id=?').run(b.id);
@@ -1598,7 +1607,11 @@ const __pgaHandler=async(req,res)=>{
      /* Purani test notification sab ke panel se hatao (Abdullah 2026-12-17) */
      const del=db.prepare("DELETE FROM notifications WHERE text LIKE '%TEST CHECK%' OR text LIKE '%PFP TEST%' OR text LIKE '%XP TEST%' OR text LIKE '%SPEED SQUAD%'").run();
      return send(res,200,{ok:true,deleted:del.changes})}
-  if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;return send(res,200,{notifications:db.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id DESC LIMIT 50').all(since).reverse()})}
+  if(p==='/api/admin/notifications'){const since=parseInt(u.searchParams.get('since')||'0')||0;
+   /* AUDIT FIX: broadcast/winner/player-ko-bheja personal message admin
+      ke account notification me ghus raha tha. Admin ko sirf server
+      event: naya account, booking, support, badge, reset. */
+   return send(res,200,{notifications:db.prepare("SELECT * FROM notifications WHERE id>? AND account_id IS NULL AND (kind IS NULL OR kind IN ('badge','reset')) ORDER BY id DESC LIMIT 50").all(since).reverse()})}
 
    if(p==='/api/admin/broadcast'&&req.method==='POST'){const text=String(b.text||b.message||'').trim().slice(0,500);if(!text)return send(res,400,{error:'Write a notification first'});
      const kind=b.kind==='bot'?'bot':'broadcast';
@@ -1607,7 +1620,13 @@ const __pgaHandler=async(req,res)=>{
        db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(text,now(),null,kind,'PGA ESPORTS');
        pgaPush({all:true},'PGA ESPORTS',text);
        return send(res,200,{ok:true,sent:db.prepare('SELECT COUNT(*) c FROM accounts').get().c,shared:true,push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null});}
-     let targets=[];if(Array.isArray(b.uids)&&b.uids.length){const seenU=new Set();for(const u of b.uids){const key=String(u);if(seenU.has(key))continue;seenU.add(key);const t=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(key,key);if(t)targets.push(t)}}else if(b.target==='booked')targets=db.prepare('SELECT DISTINCT a.* FROM accounts a JOIN bookings bk ON bk.captain_id=a.id').all();else if(b.accountId||b.pgaid||b.uid){const t=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(t)targets=[t]}else targets=db.prepare('SELECT * FROM accounts').all();
+     let targets=[];if(Array.isArray(b.uids)&&b.uids.length){const seenU=new Set();for(const u of b.uids){const key=String(u);if(seenU.has(key))continue;seenU.add(key);const t=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(key,key);if(t)targets.push(t)}}else if(b.target==='booked'){targets=db.prepare('SELECT DISTINCT a.* FROM accounts a JOIN bookings bk ON bk.captain_id=a.id').all();
+     try{const seenT=new Set(targets.map(t=>t.id));
+       for(const bk of db.prepare('SELECT players FROM bookings').all()){
+         let pls=[];try{pls=JSON.parse(bk.players||'[]')}catch(e){}
+         for(const pl of pls){const pu=String(pl.uid||'').replace(/\D/g,'');if(!pu)continue;
+           const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(pu);
+           if(a&&!seenT.has(a.id)){seenT.add(a.id);targets.push(a)}}}}catch(e){}}else if(b.accountId||b.pgaid||b.uid){const t=db.prepare('SELECT * FROM accounts WHERE id=? OR pgaid=? OR uid=?').get(b.accountId||0,b.pgaid||'',String(b.uid||''));if(t)targets=[t]}else targets=db.prepare('SELECT * FROM accounts').all();
      db.exec('BEGIN');try{for(const t of targets){const msg=text.replace(/\{name\}/gi,t.ign||t.name||'Warrior').replace(/\{ign\}/gi,t.ign||t.name||'Warrior').replace(/\{pgaid\}/gi,t.pgaid||'');db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(msg,now(),t.id,kind,'PGA ESPORTS')}db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
      pgaPush({accountIds:targets.map(t=>t.id)},'PGA ESPORTS',text);
      return send(res,200,{ok:true,sent:targets.length,push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null})}
