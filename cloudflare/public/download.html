@@ -8,36 +8,84 @@
 <link rel="icon" href="/icon-192.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;
- background:radial-gradient(900px 500px at 50% -10%,#3a0d1c 0%,transparent 60%),
- linear-gradient(160deg,#12060d,#050510 70%);color:#fff;
- font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:center}
-.card{width:100%;max-width:400px;background:linear-gradient(160deg,#1a0b14,#0a0a1a);
- border:2px solid #ff2d55;border-radius:28px;padding:34px 24px 28px;
- box-shadow:0 0 40px rgba(255,45,85,.45)}
-.logo{width:110px;height:110px;border-radius:50%;object-fit:cover;
- border:3px solid #ffb300;box-shadow:0 0 24px rgba(255,179,0,.75)}
-h1{margin:18px 0 4px;font-size:clamp(24px,7vw,32px);letter-spacing:1px}
-h1 .red{color:#ff2d55;text-shadow:0 0 16px rgba(255,45,85,.8)}
-.latest{margin:10px auto 4px;display:inline-block;background:rgba(255,179,0,.14);
- border:1px solid #ffb300;color:#ffb300;font-weight:900;border-radius:999px;
- padding:7px 18px;font-size:16px;text-shadow:0 0 10px rgba(255,179,0,.6)}
-p{color:#ffd7de;font-weight:600;line-height:1.5;margin:14px 0 4px}
-.btn{display:block;width:100%;margin:22px 0 6px;padding:17px 14px;border-radius:999px;
- background:linear-gradient(135deg,#ffb300,#ff7a00);color:#1a1200;font-weight:900;
- font-size:19px;text-decoration:none;box-shadow:0 8px 22px rgba(255,140,0,.45)}
-.btn:active{transform:scale(.98)}
-.steps{text-align:left;margin:20px auto 0;max-width:320px;color:#c9d6f2;
- font-weight:600;line-height:1.65;font-size:15px}
+body{min-height:100dvh;display:flex;align-items:center;justify-content:center;
+ padding:20px;overflow-x:hidden;color:#fff;text-align:center;
+ background:radial-gradient(900px 520px at 50% -10%,#4a0f22 0%,transparent 62%),
+ radial-gradient(700px 420px at 85% 110%,#0d2148 0%,transparent 60%),
+ linear-gradient(160deg,#14060e,#04040f 72%);
+ font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+/* halke chamakte sitare, sirf opacity animation — lag nahi */
+.stars{position:fixed;inset:0;pointer-events:none;opacity:.55;
+ background-image:radial-gradient(2px 2px at 12% 22%,#ffd7de 50%,transparent 51%),
+ radial-gradient(2px 2px at 82% 16%,#ffe9b0 50%,transparent 51%),
+ radial-gradient(2px 2px at 68% 78%,#bcd2ff 50%,transparent 51%),
+ radial-gradient(2px 2px at 24% 84%,#ffd7de 50%,transparent 51%),
+ radial-gradient(2px 2px at 45% 10%,#fff 50%,transparent 51%),
+ radial-gradient(2px 2px at 92% 55%,#ffe9b0 50%,transparent 51%);
+ animation:twinkle 3.2s ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:.3}to{opacity:.65}}
+.scene{perspective:900px;width:100%;max-width:410px}
+.card{position:relative;border-radius:30px;padding:38px 24px 30px;
+ background:linear-gradient(160deg,#1d0b16,#0a0a1e);
+ border:2px solid transparent;
+ background-clip:padding-box;
+ box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 42px rgba(255,45,85,.4),
+  inset 0 1px 0 rgba(255,255,255,.14);
+ transform-style:preserve-3d;transition:transform .25s ease-out;
+ animation:rise .7s cubic-bezier(.2,.9,.3,1.2) both}
+.card::before{content:'';position:absolute;inset:-2px;border-radius:32px;z-index:-1;
+ background:conic-gradient(from var(--a,0deg),#ff2d55,#ffb300,#2d7bff,#ff2d55);
+ animation:spin 6s linear infinite}
+@property --a{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes spin{to{--a:360deg}}
+@keyframes rise{from{opacity:0;transform:translateY(34px) rotateX(10deg)}
+ to{opacity:1;transform:translateY(0) rotateX(0)}}
+.ring{position:relative;width:132px;height:132px;margin:0 auto;transform:translateZ(46px)}
+.ring::before,.ring::after{content:'';position:absolute;inset:0;border-radius:50%;
+ border:2px solid rgba(255,179,0,.65);animation:pulse 2.6s ease-out infinite}
+.ring::after{animation-delay:1.3s;border-color:rgba(255,45,85,.6)}
+@keyframes pulse{0%{transform:scale(.86);opacity:.9}100%{transform:scale(1.28);opacity:0}}
+.logo{position:absolute;inset:11px;width:110px;height:110px;border-radius:50%;
+ object-fit:cover;border:3px solid #ffb300;
+ box-shadow:0 0 28px rgba(255,179,0,.85),0 14px 30px rgba(0,0,0,.6);
+ animation:float 3.4s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+h1{margin:22px 0 4px;font-size:clamp(27px,7.6vw,36px);letter-spacing:1.5px;
+ transform:translateZ(34px)}
+h1 .red{color:#ff2d55;text-shadow:0 0 20px rgba(255,45,85,.9)}
+.tag{color:#9fb4d8;font-weight:800;letter-spacing:3px;font-size:12px}
+.latest{margin:16px auto 2px;display:inline-block;transform:translateZ(30px);
+ background:linear-gradient(135deg,rgba(255,179,0,.24),rgba(255,122,0,.14));
+ border:1.5px solid #ffb300;color:#ffb300;font-weight:900;border-radius:999px;
+ padding:9px 22px;font-size:18px;text-shadow:0 0 12px rgba(255,179,0,.7);
+ box-shadow:0 0 20px rgba(255,179,0,.35)}
+p{color:#ffd7de;font-weight:600;line-height:1.55;margin:16px 0 4px}
+.btn{position:relative;display:block;width:100%;margin:24px 0 6px;padding:18px 14px;
+ border-radius:999px;overflow:hidden;transform:translateZ(38px);
+ background:linear-gradient(135deg,#ffc233,#ff7a00);color:#1a1200;font-weight:900;
+ font-size:20px;text-decoration:none;
+ box-shadow:0 12px 28px rgba(255,140,0,.5),inset 0 1px 0 rgba(255,255,255,.6)}
+.btn::after{content:'';position:absolute;top:0;bottom:0;width:45%;left:-60%;
+ background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);
+ transform:skewX(-20deg);animation:shine 2.8s ease-in-out infinite}
+@keyframes shine{0%,55%{left:-60%}85%,100%{left:125%}}
+.btn:active{transform:translateZ(38px) scale(.98)}
+.steps{text-align:left;margin:22px auto 0;max-width:325px;color:#c9d6f2;
+ font-weight:600;line-height:1.7;font-size:15px}
 .steps b{color:#ffb300}
-.small{margin-top:20px;font-size:13px;color:#8fa3c8;font-weight:600;line-height:1.5}
+.small{margin-top:22px;font-size:13px;color:#8fa3c8;font-weight:600;line-height:1.55}
 .small a{color:#ffb300}
+@media (prefers-reduced-motion:reduce){
+ *{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="card">
- <img class="logo" src="/eagle-640.jpg?v=2" alt="PGA ESPORTS eagle logo">
+<div class="stars"></div>
+<div class="scene">
+<div class="card" id="card">
+ <div class="ring"><img class="logo" src="/eagle-640.jpg?v=2" alt="PGA ESPORTS eagle logo"></div>
  <h1>PGA <span class="red">ESPORTS</span></h1>
+ <div class="tag">FREE FIRE ARENA</div>
  <div class="latest">⭐ Latest Version <span id="ver">…</span></div>
  <p>Download the latest PGA ESPORTS app and install it. Your account, bookings and data stay safe.</p>
  <a class="btn" href="/PGA-ESPORTS.apk" download>⬇️ Download Latest APK</a>
@@ -49,11 +97,22 @@ p{color:#ffd7de;font-weight:600;line-height:1.5;margin:14px 0 4px}
  <p class="small">Old version band ho gaya ho to yahi latest version install karo, sab chal jayega.<br>
  Website: <a href="/">pgaesports.pages.dev</a></p>
 </div>
+</div>
 <script>
 fetch('/api/app-version',{cache:'no-store'}).then(function(r){return r.json()})
  .then(function(j){if(j&&j.latestVersion)
   document.getElementById('ver').textContent='v'+j.latestVersion;})
  .catch(function(){document.getElementById('ver').textContent='';});
+/* halka 3D tilt — ungli/mouse ghumane par card jhukega, lag nahi */
+(function(){var c=document.getElementById('card');if(!c)return;
+ function tilt(x,y){c.style.transform='rotateY('+x+'deg) rotateX('+y+'deg)'}
+ document.addEventListener('pointermove',function(e){
+  var r=c.getBoundingClientRect();
+  var dx=(e.clientX-(r.left+r.width/2))/r.width;
+  var dy=(e.clientY-(r.top+r.height/2))/r.height;
+  tilt(Math.max(-9,Math.min(9,dx*12)),Math.max(-9,Math.min(9,-dy*12)));},
+  {passive:true});
+ document.addEventListener('pointerleave',function(){tilt(0,0)});})();
 </script>
 </body>
 </html>
