@@ -13197,7 +13197,7 @@ function toDemoMatch(m,adminSquads){
     matchTime:m.matchTime?new Date(m.matchTime).getTime():null,
     matchEndTime:m.matchEndTime?new Date(m.matchEndTime).getTime():null,
     timeSetByAdmin:!!m.matchTime,
-    connectCode:m.connectCode||"",
+    connectCode:m.connectCode||(old&&old.connectCode)||"", /* public /api/matches me code hota hi nahi (client ko kabhi nahi) — admin sync se aaya code yahan bacha rahe, warna har poll par code gayab ho jata tha (Abdullah 2026-12-17) */
     roomId:m.room?m.room.roomId:(m.roomId||""),roomPass:m.room?m.room.password:(m.roomPass||""),roomQr:m.room?(m.room.qr||""):(m.roomQr||""),roomNote:m.roomNote||"",
     bookings:bk,createdAt:m.createdAt||(old&&old.createdAt)||Date.now()}));
 }
@@ -17831,6 +17831,18 @@ function renderAdmin(){
   +'<div style="border:2px solid var(--green);border-radius:16px;padding:12px;margin-bottom:12px;background:linear-gradient(135deg,rgba(48,209,88,.16),rgba(9,15,34,.92))">'
   +'<b style="font-size:17px;letter-spacing:.5px">🔗 MATCH CONNECT CODE</b>'
   +'<p style="opacity:.92;font-weight:700;margin:8px 0 10px">Admin Panel ke match box se code copy karke yahan paste karo — code dalte hi <b>pura match fully connect</b> ho jayega: Solo/Duo/Squad mode khud pehchan lega, saare slot, squad naam, har player ka naam, kitne bande hain, khaali slot — sab apne aap aa jayega.</p>'
+  +'<p style="font-weight:900;margin:0 0 8px;color:var(--green)">👇 Tumhare match ka code YAHIN hai — kahin aur dhundhna nahi hai:</p>'
+  +(matchesCache.length?matchesCache.map(function(m){
+     return '<div style="border:1.5px solid var(--green);border-radius:14px;padding:12px;margin-bottom:10px;background:rgba(48,209,88,.10)">'
+      +'<b style="font-size:17px">'+esc(m.name)+' <span style="color:var(--muted);font-size:13px">('+esc(String(m.mode||'').toUpperCase())+')</span></b><br>'
+      +(m.connectCode?'<span class="lb-code-val" style="display:inline-block;margin:8px 0;font-size:24px;font-weight:900;letter-spacing:2px;color:var(--green)">'+esc(m.connectCode)+'</span>'
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+        +'<button type="button" class="lb-big" data-lb-code-use="'+esc(m.connectCode)+'" style="background:linear-gradient(180deg,#30d158,#1a9e46);color:#04150a;flex:1;min-height:52px">🔗 Yahi code lagao</button>'
+        +'<button type="button" class="lb-big lb-tog" data-lb-code-copy="'+esc(m.connectCode)+'" style="min-height:52px">📋 Copy</button></div>'
+        :'<span style="font-weight:800;color:var(--muted)">Code load ho raha hai… box band karke dobara kholo</span>')
+      +'</div>'}).join('')
+    :'<p style="font-weight:800;margin:0 0 10px">⏳ Match load ho raha hai…</p>')
+  +'<p style="opacity:.85;font-weight:700;margin:0 0 10px">Code sirf admin ko dikhta hai, client ko kabhi nahi. Yahi code Matches box me match ke naam ke neeche bhi hai.</p>'
   +(s?'<p style="font-weight:900;margin:0 0 10px;color:var(--green)">✅ Connected: '+esc(s.title)+' · '+esc(modeLbl)+' · '+bookedN+'/'+totalN+' slots booked · '+playersN+' players · '+(totalN-bookedN)+' empty slots</p>':'')
   +'<div class="field"><label>Match code paste karo</label>'
   +'<input id="lbCodeInput" placeholder="PGA-XXXXXX" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:2px;font-weight:900" value="'+esc(codeInput&&document.activeElement===codeInput?codeInput.value:'')+'"></div>'
@@ -17910,6 +17922,16 @@ function renderAdmin(){
    +'</div></div>'}).join('');
  if(rows.__html!==rowsHtml){rows.__html=rowsHtml;rows.innerHTML=rowsHtml}}
 function bindHead(){
+ document.querySelectorAll('[data-lb-code-use]').forEach(function(b){b.onclick=function(){
+  var ci=$('lbCodeInput');if(ci){ci.value=b.getAttribute('data-lb-code-use');
+   ci.scrollIntoView({behavior:'smooth',block:'center'})}
+  var m=$('lbAdminMsg');if(m)m.textContent='🔗 Code bhar diya hai — ab CONNECT MATCH dabao, pura match connect ho jayega.'}});
+ document.querySelectorAll('[data-lb-code-copy]').forEach(function(b){b.onclick=function(){
+  var code=b.getAttribute('data-lb-code-copy');
+  var m=$('lbAdminMsg');
+  function done(){if(m)m.textContent='📋 Match code copy ho gaya — neeche paste karke CONNECT MATCH dabao.'}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(done).catch(function(){if(m)m.textContent='🔗 Match code upar dikh raha hai, wahi type kar do.'});
+  else if(m)m.textContent='🔗 Match code upar dikh raha hai, wahi type kar do.'}});
  var st=$('lbStartBtn'),en=$('lbEndBtn'),cl=$('lbClearBtn'),vb=$('lbVideoBtn'),bb=$('lbBorderBtn'),cb=$('lbConnectBtn');
  function msg(t){var m=$('lbAdminMsg');if(m)m.textContent=t}
  if(cb)cb.onclick=function(){var ci=$('lbCodeInput');var code=ci?ci.value.trim().toUpperCase():'';
