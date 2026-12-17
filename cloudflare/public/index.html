@@ -2798,7 +2798,7 @@ body.day .home-sec .sec-link{color:#141b2e}
             <li><span class="bt">✓</span><span><b>Trusted identity</b> — your PGAID is marked verified, so slot, room and complaint checks are quicker.</span></li>
             <li><span class="bt">✓</span><span><b>First information</b> — verified warriors get match, room and update information first in notifications.</span></li>
           </ul>
-          <p style="color:var(--muted);font-weight:700;font-size:14.5px;margin:8px 0 0">ℹ️ <b style="color:var(--gold)">PGA Badge criteria:</b> Level 7+ · 25 official PGA matches · 100 official kills · 3 BOOYAH wins · clean record (no ban / warning). Criteria complete hone ke baad bhi badge sirf <b style="color:var(--gold)">admin approval after gameplay check</b> se milega — bina criteria pura kiye koi request admin ko nahi jayegi.</p>
+          <p style="color:var(--muted);font-weight:700;font-size:14.5px;margin:8px 0 0">ℹ️ <b style="color:var(--gold)">PGA Badge criteria:</b> Level 7+ · 25 official PGA matches · 100 official kills · 3 BOOYAH wins · clean record (no ban / warning). Even after completing the criteria, the badge is given only after <b style="color:var(--gold)">admin approval after gameplay check</b> — no request reaches the admin before the criteria are complete.</p>
           <p id="tickReqNote" style="color:var(--muted);font-weight:700;font-size:14.5px;margin:8px 0 0"></p>
         </div>
         <div style="margin-top:12px">
@@ -2809,7 +2809,7 @@ body.day .home-sec .sec-link{color:#141b2e}
         </div>
         <div style="margin-top:12px">
           <button class="btn btn-ghost btn-sm" id="forgotInsideBtn" type="button">🔑 Forgot Password (Gmail OTP)</button>
-          <p style="color:var(--muted);font-weight:700;font-size:14.5px;margin:7px 0 0">Password bhool jao to Gmail par code aayega — code paste karke new password set karo. New password database me update ho jayega, purana password band ho jayega.</p>
+          <p style="color:var(--muted);font-weight:700;font-size:14.5px;margin:7px 0 0">Forgot your password? A code will come to your Gmail — paste the code and set a new password. The new password updates in the database and the old password stops working.</p>
         </div>
         <div style="clear:both;margin-top:16px"><button class="btn btn-red btn-sm" id="logoutBtn" type="button">🚪 Logout</button></div>
       </div>
@@ -4565,7 +4565,7 @@ function renderMatchLists(){
       "goto-all","🏠 Back to Home");
   el=$("#freeMatchCount");
   if(el)el.innerHTML="<b>"+free.length+"</b> FREE MATCHES · <b>"+freeLive+
-    "</b> live · <b>"+freeUp+"</b> upcoming — tap a box, slots book karo andar.";
+    "</b> live · <b>"+freeUp+"</b> upcoming — tap a box to book your slot inside.";
 }
 /* box click -> andar: hero, timer, Room ID/password, saare slots, rules */
 function matchDetailHTML(m){
@@ -4873,7 +4873,7 @@ function renderMyBookingHome(){
   }
   box.innerHTML='<div class="myb-box" data-action="goto-bookings" role="button" tabindex="0" aria-label="My booking — view all booked matches">'+
     '<div class="myb-top"><img src="eagle-640.jpg?v=2" alt="PGA eagle"><div class="t"><b>🎟️ '+mineList.length+' match'+(mineList.length>1?'es':'')+' booked ✅</b>'+
-    '<small>Tap a match — seedha uska slot page khulega</small></div><span class="myb-arrow">→</span></div>'+
+    '<small>Tap a match — its slot page opens directly</small></div><span class="myb-arrow">→</span></div>'+
     mineList.map(function(x){
       var m=x.m,mine=x.b,mi=modeInfo(m);
       return '<button class="myb-row" type="button" data-action="open-match" data-match="'+esc(m.id)+'" aria-label="Open '+esc(m.name)+' slot '+mine.slot+'">'+
@@ -5044,6 +5044,7 @@ function tickCountdown(){
   if(window.__matchSig&&window.__matchSig!==sig&&me()&&
      $("#bookModal").classList.contains("hidden")){
     window.__matchSig=sig;renderAll();
+    try{if(window.__pgaPhaseNotify)window.__pgaPhaseNotify()}catch(e){}
     /* phase badla (booking khula/band, password time, live, end) — server
        se taaza data lao taaki password bina refresh 1 second me aa jaye */
     if(window.__pgaSync)window.__pgaSync();
@@ -5363,7 +5364,7 @@ function botReply(qRaw){
     return L("💎 Har player ka minimum Diamond rank chahiye bhai. Usse neeche wali team book nahi kar sakti. Rank up karo aur wapas aao 🔥",
       "💎 Minimum Diamond rank is required for every player. Teams below Diamond cannot book. Rank up and come back 🔥");
   if(/xp|level|profile|matches played|mera data/.test(q)){
-    if(u)return "⭐ "+name+" ki profile:\nMatches: "+(u.matches||0)+"\nLevel: "+levelOf(u.xp)+"\nXP: "+(u.xp||0)+"\nSlot booking +50 XP, match khelne par +100 XP 🔥";
+    if(u)return "⭐ "+name+"'s profile:\nMatches: "+(u.matches||0)+"\nLevel: "+levelOf(u.xp)+"\nXP: "+(u.xp||0)+"\nSlot booking +50 XP, playing a match +100 XP 🔥";
     return L("⭐ Booking par +50 XP, match khelne par +100 XP milta hai. Level My Profile me dikhta hai.","⭐ Booking gives +50 XP, playing gives +100 XP. Level shows in My Profile.");
   }
   if(/clip|video|recording|footage|edit|reel/.test(q))
@@ -6329,7 +6330,7 @@ window.handleChat=function(v){
         return;
       }
       authFlow.step="code";
-      addMsg("✅ Gmail matched!\n📧 Code tumhare Gmail par bheja jayega — Login page → Forgot password me code paste karo, chat me mat bhejo.\nIf you do not have the code, send a profile screenshot in Login page → Forgot password → Admin Approval; after admin approval this flow continues.","bot");
+      addMsg("✅ Gmail matched!\n📧 The code will be sent to your Gmail — paste it in Login page → Forgot password, do not send it in chat.\nIf you do not have the code, send a profile screenshot in Login page → Forgot password → Admin Approval; after admin approval this flow continues.","bot");
       return;
     }
     if(authFlow.step==="code"){
@@ -6340,11 +6341,11 @@ window.handleChat=function(v){
       }
       var code=normRecovery(v);
       if(/^\d{6}$/.test(v.trim())){
-        addMsg("ℹ️ Code chat me mat bhejo — Login page → Forgot password me paste karo.","bot");
+        addMsg("ℹ️ Do not send the code in chat — paste it in Login page → Forgot password.","bot");
         return;
       }
       if(!u||!u.recoveryHash){
-        addMsg("⚠️ Login page → Forgot password (Gmail OTP) use karo, ya profile screenshot se Admin Approval lo.","bot");
+        addMsg("⚠️ Use Login page → Forgot password (Gmail OTP), or take Admin Approval with a profile screenshot.","bot");
         return;
       }
       var uid2=authFlow.uid;
@@ -6353,7 +6354,7 @@ window.handleChat=function(v){
           authFlow={step:"newpass",uid:uid2};
           addMsg("✅ Code is correct! Now write your NEW PASSWORD in chat (numbers only, letters only, or a mix — longer than 8 is fine).","bot");
         }else{
-          addMsg("⚠️ Wrong code. Login page → Forgot password me sahi Gmail code paste karo.","bot");
+          addMsg("⚠️ Wrong code. Paste the correct Gmail code in Login page → Forgot password.","bot");
         }
       });
       return;
@@ -6383,7 +6384,7 @@ window.handleChat=function(v){
   }
   if(/forgot|password bhool|reset password|recovery|otp/.test(q)){
     authFlow=null;
-    addMsg("🔐 Password reset chat me nahi hota — code/password chat me kabhi mat bhejo.\n👉 Login page par jao → Forgot password → apna UID + Gmail likho → Gmail par 6-digit code aayega → code paste karo → new password popup me new password set karo.\n🎉 Phir new password se login karo, purana password band ho jayega.","bot");
+    addMsg("🔐 Password reset does not happen in chat — never send your code/password in chat.\n👉 Go to the Login page → Forgot password → enter your UID + Gmail → a 6-digit code will come to your Gmail → paste the code → set your new password in the popup.\n🎉 Then log in with the new password; the old password will stop working.","bot");
     if(typeof showAuthForm==="function"&&!$("#authView").classList.contains("hidden"))showAuthForm("forgot");
     return;
   }
@@ -7094,12 +7095,12 @@ function detailFor(intent,lang){
 function answerIntent(intent,lang,q){
   var f=liveFacts(),u=me(),name=u?u.name.split(" ")[0]:"warrior";
   switch(intent){
-   case "ban_status":if(!u)return ("Login karo bhai, phir main tumhara pura warning/ban status bata dunga 🦅");
+   case "ban_status":if(!u)return ("Log in first, warrior, then I will show your full warning/ban status 🦅");
      var wc2=u.warningCount||(u.discipline&&u.discipline.warningCount)||0,fc2=u.freezeCount||(u.discipline&&u.discipline.freezeCount)||0,tc2=u.tempBanCount||(u.discipline&&u.discipline.tempBanCount)||0,pc2=u.permBanCount||(u.discipline&&u.discipline.permBanCount)||0;
-     return ("🛡️ "+name+", tumhara Account Discipline Status:\n⚠️ Warnings: "+wc2+"/5"+(wc2>=5?" — 5 complete, account FREEZE rule lagta hai":" — "+(5-wc2)+" warning aur = seedha FREEZE")+"\n🧊 Freeze: "+fc2+"/3 — 3 freeze = Temporary Ban\n⏳ Temporary Ban: "+tc2+"/3 — 3 temp ban = PERMANENT Ban\n🚫 Permanent Ban: "+pc2+" baar\n📌 Current status: "+(u.ban?(u.ban.type==="perm"?"🚫 PERMANENT BAN":u.ban.type==="freeze"?"🧊 FROZEN":"⏳ TEMPORARY BAN"):"✅ Active — clean khelo, Booyah tumhara hai")+(u.warning?"\n⚠️ Active warning: "+u.warning.text:"")+"\n💡 Rule yaad rakho: 5 Warning = Freeze · 3 Freeze = Temp Ban · 3 Temp Ban = Permanent. Clean khelo, tension free raho 🦅");
+     return ("🛡️ "+name+", your Account Discipline Status:\n⚠️ Warnings: "+wc2+"/5"+(wc2>=5?" — 5 complete, the account FREEZE rule applies":" — "+(5-wc2)+" more warning(s) = direct FREEZE")+"\n🧊 Freeze: "+fc2+"/3 — 3 freezes = Temporary Ban\n⏳ Temporary Ban: "+tc2+"/3 — 3 temp bans = PERMANENT Ban\n🚫 Permanent Ban: "+pc2+" time(s)\n📌 Current status: "+(u.ban?(u.ban.type==="perm"?"🚫 PERMANENT BAN":u.ban.type==="freeze"?"🧊 FROZEN":"⏳ TEMPORARY BAN"):"✅ Active — play clean, the Booyah is yours")+(u.warning?"\n⚠️ Active warning: "+u.warning.text:"")+"\n💡 Remember the rule: 5 Warnings = Freeze · 3 Freezes = Temp Ban · 3 Temp Bans = Permanent. Play clean, stay tension-free 🦅");
    case "guide_esports":chatCtx.guideMenu=true;var dayIdx=Math.floor(Date.now()/86400000)%7;
-     var daily=["🎯 Aaj ka focus: Headshot drag — training ground me 10 min one-tap practice","🧱 Aaj ka focus: Gloo wall speed — rush me wall + reload combo practice karo","🗺️ Aaj ka focus: Bermuda rotation — zone edge play, early rotate","🔫 Aaj ka focus: MP40 close fight — custom 1v1 me spray control","👥 Aaj ka focus: Team callouts — enemy position bolna seekho","🎧 Aaj ka focus: Sound sense — footsteps sun ke position guess karo","🏆 Aaj ka focus: Final zone — position pehle, kill baad me"][dayIdx];
-     return ("🦅 Esports Member Guide — Series 1\n"+daily+"\n\nMain tumhe step-by-step guide dunga. Number select karo:\n1️⃣ PGA member kaise bane (account + pehla match)\n2️⃣ Pro player roadmap (daily practice plan)\n3️⃣ Team/Squad kaise banaye aur join kare\n\nBas 1, 2 ya 3 likh do — main next guide dunga. Roz naya guide milega, bas 'daily guide' likhna 🔥");
+     var daily=["🎯 Today's focus: Headshot drag — 10 min one-tap practice in the training ground","🧱 Today's focus: Gloo wall speed — practice the wall + reload combo while rushing","🗺️ Today's focus: Bermuda rotation — zone edge play, rotate early","🔫 Today's focus: MP40 close fight — spray control in custom 1v1","👥 Today's focus: Team callouts — learn to call enemy positions","🎧 Today's focus: Sound sense — guess positions from footsteps","🏆 Today's focus: Final zone — position first, kills after"][dayIdx];
+     return ("🦅 Esports Member Guide — Series 1\n"+daily+"\n\nI will guide you step by step. Select a number:\n1️⃣ How to become a PGA member (account + first match)\n2️⃣ Pro player roadmap (daily practice plan)\n3️⃣ How to make and join a Team/Squad\n\nJust type 1, 2 or 3 — I will give the next guide. A new guide every day, just type 'daily guide' 🔥");
    case "account_safe":return ("🔐 Your PGA account is protected, "+name+".\n• Password is stored hashed on the server — never in plain text\n• Login works only with your PGAID/Gmail/UID + password\n• One UID + one Gmail + one device = one account, so nobody can clone your ID\n• Room ID/QR is shown only to booked players, never publicly\n• Forgot password? Gmail OTP code comes only to your registered Gmail — never share that code with anyone, not even in chat\n⚠️ Keep your password private and your account stays safe.");
    case "leaderboard":var sorted=(typeof users!=="undefined"?users.slice():[]).sort(function(a,b){return (b.kills||0)-(a.kills||0)||(b.xp||0)-(a.xp||0)});var myIdx=u?sorted.findIndex(function(x){return String(x.uid)===String(u.uid)}):-1;var top=sorted[0];return ("🏆 Leaderboard grows ONLY from official PGA matches.\n"+(u?("You: "+(myIdx>=0?"Rank #"+(myIdx+1):"not ranked yet")+" · 🎯 "+(u.kills||0)+" kills · ⭐ "+(u.xp||0)+" XP · Level "+levelOf(u.xp)+"\n"+(top&&String(top.uid)!==String(u.uid)?("Top player has 🎯 "+(top.kills||0)+" kills — you need "+Math.max(0,(top.kills||0)-(u.kills||0)+1)+" more official kills to pass the top.\n"):"You are at the top — keep playing official matches to stay there 🔥\n")):"Login to see your exact rank.\n")+"1 official kill = +10 XP, official match = +100 XP, BOOYAH = +100 XP. More official kills = higher rank, live.");
    case "gun_attr":return ("🔫 Gun attributes (base, no skin):\n• MP40 — Damage 48 · Fire Rate 83 · Range 22 · Reload 48 · Magazine 20 — close-range king\n• M1887 — Damage 100 · Fire Rate 42 · Range 21 · Reload 76 · Magazine 2 — one-tap shotgun\n• M1014 — Damage 94 · Fire Rate 38 · Range 10 · Reload 20 · Magazine 6\n• AWM — Damage 90 · Fire Rate 27 · Range 91 · Reload 62 · Magazine 5 — long-range sniper\n• Woodpecker — Damage 85 · Fire Rate 38 · Range 63 · Reload 41 — marksman, headshot beast\n• SCAR — Damage 53 · Fire Rate 61 · Range 60 · Reload 41 — stable mid-range AR\n• AK47 — Damage 61 · Fire Rate 56 · Range 72 · Reload 41 — high damage, more recoil\n• Groza — Damage 61 · Fire Rate 56 · Range 75 · Reload 48 — crate AR, very strong\n• UMP — Damage 48 · Fire Rate 75 · Range 31 · Reload 55 — balanced SMG\n• Vector — Damage 47 · Fire Rate 81 · Range 25 · Reload 40 — akimbo spray\n💡 Skin attributes (+damage/+range) change these numbers in-game. Ask any gun name for its role and best use.");
@@ -7108,7 +7109,7 @@ function answerIntent(intent,lang,q){
    case "unbook":if(!f.myMatches.length)return ("You have no active booking to cancel 🎟️ Book a slot from the Upcoming tab first.");chatCtx.pendingUnbook=f.myMatches[0].id;return ("⚠️ Cancel your booking for "+f.myMatches[0].name+" Slot "+myBooking(f.myMatches[0]).slot+"?\nType YES to confirm unbook, or NO to keep it.\nNote: booking XP (+50) will be removed.");
    case "greeting":return ("Hi "+name+"! 🦅 I'm PGA AI Support — ask me anything: account help, tournament timing, Free Fire tips, going pro, rules. I'll answer in detail. What do you want to know?");
    case "account_create":return detailFor("account_create",lang);
-   case "login_help":return ("Login works in three ways 🔐\n• PGAID (e.g. PGAID #10001) + password\n• Gmail + password\n• Free Fire game UID + password\n• If the password is wrong, check caps/numbers — or reset it from 'Forgot password?' — Gmail par code aayega, code paste karke new password set karo, code chat me kabhi mat bhejo\n• Once logged in, you stay logged in until logout");
+   case "login_help":return ("Login works in three ways 🔐\n• PGAID (e.g. PGAID #10001) + password\n• Gmail + password\n• Free Fire game UID + password\n• If the password is wrong, check caps/numbers — or reset it from 'Forgot password?' — a code will come to your Gmail, paste the code and set a new password, never send the code in chat\n• Once logged in, you stay logged in until logout");
    case "logout":return ("Open the Account tab and tap the red Logout button under My Profile 🚪\nAfter logout you'll need your UID + password again, so keep it safe.");
    case "profile_edit":return ("Edit your profile in My Profile (Account tab) ✏️\n• You can change IGN and UID\n• 🖼️ Set your PFP from the gallery — it stays saved permanently and shows on Home/Profile/Rankings at every login\n• PFP and profile edits can each be changed only once every 7 days, so double-check before saving");
    case "booking":return detailFor("booking",lang);
@@ -7166,9 +7167,9 @@ function smartReply(qRaw){
   chatCtx.turns++;
   if(chatCtx.guideMenu&&/^[123]$/.test(q)){
     chatCtx.guideMenu=false;
-    if(q==="1")return ("1️⃣ PGA Member banne ka pura guide 🦅\nStep 1: Sign Up karo — IGN + Free Fire UID + Gmail, PGAID turant milega (#10001 se start)\nStep 2: Upcoming tab me match box kholo, timer dekho\nStep 3: BOOK SLOT — apni squad ke 4 player IGN+UID bharo\nStep 4: Match se 10 min pehle Room ID/QR Bookings tab me unlock hoga\nStep 5: Official match khelo — kills se leaderboard, XP, level badhega\n🏆 25 official match + 100 kills + Level 7 = PGA Badge ke layak!\nAur guide chahiye? 'daily guide' likho 🔥");
-    if(q==="2")return ("2️⃣ Pro Player Roadmap 🏆\n📅 Roz 2-3 ghante focused practice (classic grind nahi, custom 1v1/2v2)\n🎯 Ek role pakdo: Rusher / Sniper / Support — usi me master bano\n🎥 Apne match record karo, galti dekho: position, gloo timing, callout\n👥 Fixed team ke saath daily scrim, clear communication\n🏟️ PGA official matches khelo — pressure me khelna yahi seekhoge\n⭐ Consistency > ek din ka hero. Roz 'daily guide' likho, naya focus dunga 🔥");
-    return ("3️⃣ Team/Squad Guide 👥\n• 4 dost fix karo: 1 Rusher, 1 Sniper, 1 Support, 1 IGL (leader)\n• Sabka PGA account + Diamond rank minimum rakho\n• Har match me same squad khelo — chemistry hi jeet hai\n• Booking me sabke sahi IGN+UID bharo, galat UID = kick + ban risk\n• Match se pehle 10 min room me aa jao, sab 4 ek saath join karo\n🦅 Squad ready hai to Upcoming me slot book karo! Aur guide: 'daily guide' 🔥");
+    if(q==="1")return ("1️⃣ Full guide to becoming a PGA Member 🦅\nStep 1: Sign Up — IGN + Free Fire UID + Gmail, you get your PGAID instantly (starts from #10001)\nStep 2: Open a match box in the Upcoming tab and check the timer\nStep 3: BOOK SLOT — fill your squad's 4 player IGN+UID\nStep 4: Room ID/QR unlocks in the Bookings tab 10 min before the match\nStep 5: Play official matches — kills grow your leaderboard, XP and level\n🏆 25 official matches + 100 kills + Level 7 = ready for the PGA Badge!\nWant more guides? Type 'daily guide' 🔥");
+    if(q==="2")return ("2️⃣ Pro Player Roadmap 🏆\n📅 2-3 hours of focused practice daily (not classic grind, custom 1v1/2v2)\n🎯 Pick one role: Rusher / Sniper / Support — master that one\n🎥 Record your matches and review mistakes: position, gloo timing, callouts\n👥 Daily scrims with a fixed team, clear communication\n🏟️ Play PGA official matches — this is where you learn to play under pressure\n⭐ Consistency beats one-day heroics. Type 'daily guide' daily for a new focus 🔥");
+    return ("3️⃣ Team/Squad Guide 👥\n• Fix 4 friends: 1 Rusher, 1 Sniper, 1 Support, 1 IGL (leader)\n• Everyone needs a PGA account + minimum Diamond rank\n• Play with the same squad every match — chemistry wins games\n• Fill everyone's correct IGN+UID in booking; wrong UID = kick + ban risk\n• Enter the room 10 min before the match, all 4 join together\n🦅 Squad ready? Book your slot in Upcoming! More guides: 'daily guide' 🔥");
   }
   if(chatCtx.pendingUnbook){
     var mid=chatCtx.pendingUnbook;chatCtx.pendingUnbook=null;
@@ -9030,12 +9031,12 @@ function deliverAdminReplies(announceEmpty){
   });
   if(delivered){
     th.unreadUser=0;saveSupportThreads(all);paintSupportBadge();
-    addMsg("💬 Admin ne message bheja hai — wo 🦅 PGA Chats me show hoga, AI chat ke neeche wala 🦅 PGA Chats button kholo.","bot");
+    addMsg("💬 The admin has sent a message — it will show in 🦅 PGA Chats. Open the 🦅 PGA Chats button below the AI chat.","bot");
   }else if(announceEmpty){
     var lastAdmin=null;
     th.messages.forEach(function(msg){if(msg.from==="admin")lastAdmin=msg});
-    if(lastAdmin)addMsg("💬 Admin ka message 🦅 PGA Chats me hai — AI chat ke neeche wala 🦅 PGA Chats button khol kar dekho.\nTo send a new message, write Talk to Admin.","bot");
-    else addMsg("⏳ Your message is on the admin board — wait for the reply. ℹ️ Admin ka message 🦅 PGA Chats me show hoga (AI chat ke neeche wala button).","bot");
+    if(lastAdmin)addMsg("💬 The admin's message is in 🦅 PGA Chats — open the 🦅 PGA Chats button below the AI chat to see it.\nTo send a new message, write Talk to Admin.","bot");
+    else addMsg("⏳ Your message is on the admin board — wait for the reply. ℹ️ The admin's message will show in 🦅 PGA Chats (the button below the AI chat).","bot");
   }
   return delivered;
 }
@@ -9064,7 +9065,7 @@ window.handleChat=function(v){
     }
     if(window.__secondAdminPending){window.__secondAdminPending=false;supportFlow=null;
       addSupportMessage(d2,"user","👑 DUSRA ADMIN CONNECT REQUEST (guest UID "+d2+")");
-      addMsg("✅ Dusre admin ko message kar diya hai — uske reply ka wait karo, reply 🔔 notification aur 🦅 PGA Chats me show hoga.","bot");return}
+      addMsg("✅ Message sent to the other admin — wait for the reply; it will show in your 🔔 notification and 🦅 PGA Chats.","bot");return}
     supportFlow={step:"message",uid:d2};
     window.__supportGuestUid=d2;
     var gu=userByUid(d2);
@@ -9075,7 +9076,7 @@ window.handleChat=function(v){
     var uid=supportFlow.uid;
     supportFlow=null;
     addSupportMessage(uid,"user",raw);
-    addMsg("✅ Your message has reached the admin board with UID "+uid+".\nℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga — AI chat ke neeche wala 🦅 PGA Chats button khol kar dekho, AI chat me admin ka message nahi aayega.\nTo send proof, use the 📎 SEND PROOF PHOTO / VIDEO button now.","bot");
+    addMsg("✅ Your message has reached the admin board with UID "+uid+".\nℹ️ When the admin messages, it will show in 🦅 PGA Chats — open the 🦅 PGA Chats button below the AI chat; the admin's message will not come in the AI chat.\nTo send proof, use the 📎 SEND PROOF PHOTO / VIDEO button now.","bot");
     return;
   }
   /* DUSRA ADMIN CONNECT (Abdullah 2026-12-15): client bole to dusre admin ko
@@ -9100,7 +9101,7 @@ window.handleChat=function(v){
     if(u){
       supportFlow={step:"message",uid:String(u.uid)};
       window.__supportGuestUid=String(u.uid);
-      addMsg("👑 Talk to Admin — UID "+u.uid+" ("+u.ign+").\nWrite the message you want to send the admin. If it is about a ban/warning/proof, write the details and send proof with the 📎 button.\nℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga — AI chat ke neeche wala 🦅 PGA Chats button khol kar dekho.","bot");
+      addMsg("👑 Talk to Admin — UID "+u.uid+" ("+u.ign+").\nWrite the message you want to send the admin. If it is about a ban/warning/proof, write the details and send proof with the 📎 button.\nℹ️ When the admin messages, it will show in 🦅 PGA Chats — open the 🦅 PGA Chats button below the AI chat.","bot");
     }else{
       supportFlow={step:"uid",uid:null};
       addMsg("👑 For admin support, first write your Free Fire UID. Your message will go to the admin board with that UID.","bot");
@@ -9783,10 +9784,10 @@ deliverAdminReplies=function(announceEmpty){
       if(left>0)
         addMsg("✅ You have talked to the admin.\nYou can Talk to Admin again after "+fmtWait(left)+". Till then, ask the AI if you need anything else 🦅","bot");
       else if(lastAdmin)
-        addMsg("💬 Admin ka message 🦅 PGA Chats me hai — AI chat ke neeche wala 🦅 PGA Chats button khol kar dekho.\nTo send a new message, write Talk to Admin.","bot");
+        addMsg("💬 The admin's message is in 🦅 PGA Chats — open the 🦅 PGA Chats button below the AI chat to see it.\nTo send a new message, write Talk to Admin.","bot");
       else{
         showAdminTyping(true,"👑 Admin typing");
-        addMsg("⏳ Your message is on the admin board — wait for the reply. ℹ️ Admin ka message 🦅 PGA Chats me show hoga (AI chat ke neeche wala button).","bot");
+        addMsg("⏳ Your message is on the admin board — wait for the reply. ℹ️ The admin's message will show in 🦅 PGA Chats (the button below the AI chat).","bot");
       }
     }
     paintChatStatus();return 0;
@@ -9810,7 +9811,7 @@ deliverAdminReplies=function(announceEmpty){
     });
     if(delivered){
       th2.unreadUser=0;saveSupportThreads(all2);paintSupportBadge();
-      if(hadAdmin)addMsg("💬 Admin ne message bheja hai — wo 🦅 PGA Chats me show hoga, AI chat ke neeche wala 🦅 PGA Chats button kholo.","bot");
+      if(hadAdmin)addMsg("💬 The admin has sent a message — it will show in 🦅 PGA Chats. Open the 🦅 PGA Chats button below the AI chat.","bot");
       if(hadAdmin&&adminCooldownLeft()>0){
         addMsg("✅ Done — you have talked to the admin.\nYou can Talk to Admin again after 5 hours. Till then, ask the AI if you need anything else, I will help instantly 🦅","bot");
       }
@@ -9833,7 +9834,7 @@ window.handleChat=function(v){
     }
     if(adminWaitingReply()&&!(typeof supportFlow!=="undefined"&&supportFlow)){
       showAdminTyping(true,"👑 Admin typing");
-      addMsg("👑 Your message is with the admin — wait for the reply. ℹ️ Admin ka message 🦅 PGA Chats me show hoga (AI chat ke neeche wala button), AI chat me nahi.","bot");
+      addMsg("👑 Your message is with the admin — wait for the reply. ℹ️ The admin's message will show in 🦅 PGA Chats (the button below the AI chat), not in the AI chat.","bot");
       paintChatStatus();return;
     }
   }
@@ -10797,7 +10798,7 @@ function saveKickRecord(banCaptain){
     err.textContent="⚠️ 3) Captain ka registered ID likho — PGAID (#10001), UID ya IGN. Tabhi freeze hoga.";
     $("#kickCaptain").focus();return;
   }
-  var reason="Room me unregistered/unfair player '"+name+"' bulaya gaya — kick ke baad registered captain account freeze kiya gaya. Unban ke liye login page Admin Support me baat karo.";
+  var reason="An unregistered/unfair player '"+name+"' was brought into the room — after the kick, the registered captain account has been frozen. For unban, talk in Admin Support on the login page.";
   function finish(cap){
     var rec={id:Date.now()+Math.floor(Math.random()*9999),at:Date.now(),
       kickedName:name,kickedUid:$("#kickUid").value.replace(/\D/g,""),
@@ -10883,7 +10884,7 @@ document.addEventListener("click",function(e){
     if(typeof window.__pgaKickServerAction!=="function"){toast("⚠️ Server freeze ready nahi — page refresh karo");return}
     banBtn.disabled=true;banBtn.textContent="🧊 Freeze ho raha hai…";
     window.__pgaKickServerAction(rec.captainUid,true,
-      "Room me unregistered/unfair player '"+rec.kickedName+"' bulaya gaya — registered captain account freeze. Unban ke liye login page Admin Support me baat karo.",
+      "An unregistered/unfair player '"+rec.kickedName+"' was brought into the room — the registered captain account is frozen. For unban, talk in Admin Support on the login page.",
       rec.screenshot?{proofType:"image",proofData:rec.screenshot,proofName:"kick-screenshot.jpg"}:null)
     .then(function(cap){
       rec.captainBanned=true;rec.bannedAt=Date.now();
@@ -11162,7 +11163,7 @@ document.addEventListener("click",function(e){
       if(window.__lastSupportPromise){
         window.__lastSupportPromise.then(__done).catch(function(er){
           btn.disabled=false;btn.textContent="📩 Send Message to Admin";
-          err.textContent="⚠️ Message admin tak nahi gaya: "+er.message+" — text wahi hai, dobara Send dabao.";
+          err.textContent="⚠️ Message did not reach the admin: "+er.message+" — your text is still there, tap Send again.";
           ok.textContent="";
         });
       }else __done();
@@ -11277,7 +11278,7 @@ document.addEventListener("click",function(e){
       if(input)input.focus();return}
     function sendReply(proof){
       addSupportMessage(uid,"admin",
-        text||"📎 Admin ne photo/video bheja hai — check karo.",proof||{});
+        text||"📎 The admin sent a photo/video — please check.",proof||{});
       toast("📩 Reply UID "+uid+" ko bhej diya — login page par bhi dikhega");
       renderAdminSupport();renderLoginThread(false);
     }
@@ -11884,7 +11885,7 @@ function botAnswer(rawInput){
     if(ctxU){
       if(q.trim()==="1"){__botOffer=false;
         applyAccountBan(ctxU,{type:"freeze",source:"admin-bot",
-          reason:"Admin ne account freeze kiya hai. Unban ke liye login page Admin Support se baat karo."});
+          reason:"The admin has frozen your account. For unban, talk in Admin Support on the login page."});
         return "✅ Done — FREEZE kar diya.\n"+userLine(ctxU)+
           "\n🧊 Unban command: unban "+pgaIdText(ctxU).replace("PGAID ","")+"\n🕐 "+nowText();}
       if(q.trim()==="2")return "🎯 "+ctxU.ign+" ke abhi "+(ctxU.kills||0)+
@@ -12130,7 +12131,7 @@ function botAnswer(rawInput){
     var t2=actionTarget([/freeze/g,/account/g]);
     if(!t2.user)return targetErrorText(t2.raw,t2.res);
     applyAccountBan(t2.user,{type:"freeze",source:"admin-bot",
-      reason:reason||"Admin ne account freeze kiya hai. Unban ke liye login page Admin Support se baat karo."});
+      reason:reason||"The admin has frozen your account. For unban, talk in Admin Support on the login page."});
     return "✅ Done — ACCOUNT FREEZE / BAN ho gaya.\n"+userLine(t2.user)+
       "\n🧊 Jab tak tum unban nahi karoge, account nahi khulega.\n"+
       "👑 Player login page Admin Support se baat kar sakta hai.\n🕐 "+nowText()+
@@ -12140,7 +12141,7 @@ function botAnswer(rawInput){
     var t3=actionTarget([/permanent/g,/ban/g,/hamesha ke liye/g]);
     if(!t3.user)return targetErrorText(t3.raw,t3.res);
     applyAccountBan(t3.user,{type:"perm",source:"admin-bot",
-      reason:reason||"Admin ne permanent ban kiya hai — rules todna bardasht nahi hoga."});
+      reason:reason||"The admin has permanently banned your account — breaking the rules will not be tolerated."});
     return "✅ Done — PERMANENT BAN lag gaya.\n"+userLine(t3.user)+
       "\n🚫 Ye account ab nahi khulega.\n🕐 "+nowText()+
       "\nGalti se laga ho to: unban "+pgaIdText(t3.user).replace("PGAID ","");
@@ -12157,7 +12158,7 @@ function botAnswer(rawInput){
         "• suspend "+pgaIdText(t4.user).replace("PGAID ","")+" 3 din";
     var days=Math.max(1,Math.min(365,parseInt(daysMatch[1],10)||1));
     applyAccountBan(t4.user,{type:"temp",days:days,source:"admin-bot",
-      reason:reason||("Admin ne "+days+" din ke liye suspend kiya hai.")});
+      reason:reason||("The admin has suspended your account for "+days+" day(s).")});
     return "✅ Done — "+days+" DIN SUSPEND / TEMPORARY BAN lag gaya.\n"+
       userLine(t4.user)+
       "\n⏳ Ban ends: "+new Date(Date.now()+days*86400000).toLocaleString("en-IN")+
@@ -12167,7 +12168,7 @@ function botAnswer(rawInput){
     var t5=actionTarget([/ban/g]);
     if(!t5.user)return targetErrorText(t5.raw,t5.res);
     applyAccountBan(t5.user,{type:"freeze",source:"admin-bot",
-      reason:reason||"Admin ne ban kiya hai. Unban ke liye login page Admin Support se baat karo."});
+      reason:reason||"The admin has banned your account. For unban, talk in Admin Support on the login page."});
     return "✅ Done — BAN lag gaya (freeze).\n"+userLine(t5.user)+
       "\n🧊 Account tab tak band rahega jab tak tum unban na karo — player login page Admin Support se baat kar sakta hai.\n🕐 "+nowText()+
       "\nDin wala suspend chahiye to: suspend "+
@@ -12444,10 +12445,10 @@ document.addEventListener("click",function(e){
       pendingPfpData="";renderPfpPreview();paintPfpState();return;
     }
     var _t="";try{_t=localStorage.getItem("pga_api_token")||""}catch(_){}
-    if(!_t){toast("⚠️ Pehle login karo — bina login PFP dusre phone par nahi jayega");return}
+    if(!_t){toast("⚠️ Log in first — without login your PFP will not sync to other phones");return}
     var _data=pendingPfpData,_btn=e.target;
     _btn.disabled=true;_btn.textContent="⏳ Saving…";
-    toast("🖼️ PFP server par save ho raha hai…");
+    toast("🖼️ Saving PFP to the server…");
     fetch("/api/profile/pfp",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+_t},body:JSON.stringify({pfp:_data})})
       .then(function(x){return x.json().catch(function(){return{}}).then(function(r){return{ok:x.ok,r:r}})})
       .then(function(o){
@@ -12800,10 +12801,10 @@ function publishWinner(withRanking){
     save("pga_winner_history",h.slice(0,30));
     var uids=users.map(function(u){return String(u.uid)});
     if(uids.length&&typeof pushAdminNotif==="function")
-      pushAdminNotif("🏆 BOOYAH! "+w.team+" ne "+(w.matchName||"official PGA tournament")+
-        " jeeta — "+w.players.map(function(pl){
+      pushAdminNotif("🏆 BOOYAH! "+w.team+" won "+(w.matchName||"the official PGA tournament")+
+        " — "+w.players.map(function(pl){
           return pl.name+" 🎯"+pl.kills+" kills"}).join(", ")+
-        ". Winner slide Home par chal rahi hai, ranking update ho gayi!",
+        ". The winner slide is live on Home and rankings are updated!",
         null,w.team,{kind:"client",title:"🏆 BOOYAH WINNER — "+w.team,
         audience:"all",uids:uids});
   }
@@ -13146,14 +13147,14 @@ function fileToProof(file){
   if(/^image\//.test(file.type)&&typeof readProofFile==="function")
     return readProofFile(file,"server");
   if(/^video\//.test(file.type)){
-    if(file.size>10000000)return Promise.reject(new Error("Clip 10MB se bada hai — chhota clip bhejo"));
+    if(file.size>10000000)return Promise.reject(new Error("Clip is bigger than 10MB — send a smaller clip"));
     return new Promise(function(resolve,reject){
       var r=new FileReader();
       r.onload=function(){resolve({proofType:"video",proofData:r.result,proofName:file.name})};
-      r.onerror=function(){reject(new Error("Clip read nahi hua"))};
+      r.onerror=function(){reject(new Error("Clip could not be read"))};
       r.readAsDataURL(file);});
   }
-  return Promise.reject(new Error("Sirf photo ya video proof chalega"));
+  return Promise.reject(new Error("Only photo or video proof is accepted"));
 }
 function mapUser(a){
   var old=(typeof userByUid==="function")?userByUid(a.uid):null;
@@ -13415,7 +13416,7 @@ window.__pgaMePoll=function(){
     if(window.checkWarningNow)checkWarningNow();
     /* badge/status badla to turant Home/Profile/Rankings par dikhao */
     if(__prev!==null&&__prev!==!!u.pgaBadge){
-      try{toast(u.pgaBadge?"🦅 PGA BADGE mil gaya — eagle badge live hai aur PGA Chats me 📞 call symbol aa gaya hai!":"🦅 PGA Badge hata diya gaya — ab support sirf chat se hoga")}catch(e){}
+      try{toast(u.pgaBadge?"🦅 You got the PGA BADGE — the eagle badge is live and the 📞 call symbol is now in PGA Chats!":"🦅 PGA Badge removed — support is chat only now")}catch(e){}
       try{renderHomeProfile()}catch(e){}
       try{renderAccount()}catch(e){}
       try{renderRankings()}catch(e){}
@@ -13860,9 +13861,9 @@ document.addEventListener("click",function(e){
     return api("/api/proof","POST",proof);
   }).then(function(){
     if(typeof addMsg==="function")
-      addMsg("🌐 Proof server par save ho gaya — admin dusre phone se bhi dekh lega ✅","bot");
+      addMsg("🌐 Proof saved on the server — the admin can see it from any phone ✅","bot");
   }).catch(function(er){
-    if(typeof addMsg==="function")addMsg("⚠️ Proof server par save nahi hua: "+er.message,"bot");
+    if(typeof addMsg==="function")addMsg("⚠️ Proof was not saved on the server: "+er.message,"bot");
   });
 },true);
 window.__pgaPoll(function(){if(!document.hidden)window.__pgaMePoll()},20000,120000);
@@ -14039,16 +14040,16 @@ window.roomHTML=function(m){
   m=m||settings;
   var html=__origRoomHTML?__origRoomHTML(m):"";
   var mine=(typeof myBooking==="function")?myBooking(m):null;
-  var note='<p style="color:var(--gold);font-weight:800;margin:10px 0 0;font-size:14.5px;text-align:center">👥 Note: Chaaro bande group me rehkar join karo — bina chaaro ke join nahi hoga, ye esports tournament hai, normal custom nahi hai.</p>';
+  var note='<p style="color:var(--gold);font-weight:800;margin:10px 0 0;font-size:14.5px;text-align:center">👥 Note: All four players must join together as a group — without all four, joining will not work. This is an esports tournament, not a normal custom.</p>';
   if(mine&&typeof roomUnlocked==="function"&&roomUnlocked(m)&&(m.roomId||m.roomQr)){
     if(m.roomQr&&html.indexOf("room-qr-img")<0){
       var qrBox='<div class="roombox" style="margin-top:12px;text-align:center"><div class="rlabel">📷 ROOM QR CODE</div>'+
         '<img class="room-qr-img" src="'+m.roomQr+'" alt="Custom room QR code" style="width:min(240px,80vw);height:auto;object-fit:contain;border-radius:14px;background:#fff;padding:8px;margin-top:8px">'+
-        '<p style="color:var(--muted);font-weight:700;margin:8px 0 0">QR scan karke seedha custom room join karo — sirf booked team ke liye hai, share mat karo.</p></div>';
+        '<p style="color:var(--muted);font-weight:700;margin:8px 0 0">Scan the QR to join the custom room directly — it is only for the booked team, do not share it.</p></div>';
       html=html.replace(/<p style="color:#ff8296/,qrBox+'<p style="color:#ff8296');
       if(html.indexOf("room-qr-img")<0)html+=qrBox;
     }
-    if(html.indexOf("Chaaro bande group")<0)html+=note;
+    if(html.indexOf("All four players must join")<0)html+=note;
   }
   return html;
 };
@@ -14069,8 +14070,8 @@ window.roomHTML=function(m){
           if(fresh||!firstEver){
             /* admin ka message AI chat me NAHI — sirf PGA Chats me show hoga */
             if(typeof addMsg==="function")
-              addMsg("💬 Admin ne message bheja hai — wo 🦅 PGA Chats me show hoga, AI chat ke neeche wala 🦅 PGA Chats button kholo.","bot");
-            toast("💬 Admin ka message aaya — PGA Chats kholo");
+              addMsg("💬 The admin has sent a message — it will show in 🦅 PGA Chats. Open the 🦅 PGA Chats button below the AI chat.","bot");
+            toast("💬 Admin message arrived — open PGA Chats");
             if(window.__pgaChatsBadge)window.__pgaChatsBadge();
           }
         }
@@ -14097,7 +14098,7 @@ if(typeof addSupportMessage==="function"&&!window.__supportWrapped){
         .then(function(r){if(window.__pgaAdminSync)window.__pgaAdminSync();return r})
         .catch(function(er){
           if(!__ls&&typeof addMsg==="function")
-            addMsg("⚠️ Message admin tak nahi gaya: "+er.message,"bot");
+            addMsg("⚠️ Message did not reach the admin: "+er.message,"bot");
           throw er;});
     }
     return msg;
@@ -14507,7 +14508,7 @@ function pollMe(){if(!tok())return;api('/api/me?lite=1').then(function(j){var a=
  if(a.status!=='active'||a.ban){var bk2=String(a.uid)+'|'+(a.ban?a.ban.type:'')+'|'+(a.ban?a.ban.until||a.ban.banUntil||'':'')+'|'+(a.ban?a.ban.reason||'':'');
   if(window.__banPopupKey!==bk2){window.__banPopupKey=bk2;
    var bu={uid:a.uid,pgaid:a.pgaid,ign:a.ign||a.name,name:a.name,
-     ban:a.ban||{type:a.status==='freeze'?'freeze':'perm',reason:'Account band hai — admin se baat karo.'}};
+     ban:a.ban||{type:a.status==='freeze'?'freeze':'perm',reason:'Your account is closed — talk to the admin.'}};
    if(bu.ban&&!bu.ban.until&&bu.ban.banUntil)bu.ban.until=new Date(bu.ban.banUntil).getTime();
    if(window.showBanScreen)showBanScreen(bu);}}
  else window.__banPopupKey=null;}).catch(function(e){if(e&&e.data&&e.data.kicked&&window.__pgaOtherDeviceLogout)window.__pgaOtherDeviceLogout(e.data.error)})}
@@ -14516,14 +14517,14 @@ var joinRe=/(admin.*(join|connect|bulao|jodo|chahiye)|join.*admin|एडमि�
 var discRe=/(admin.*(disconnect|leave|band|hatao)|disconnect.*admin)/i;
 document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var el=e.target;if(!/INPUT|TEXTAREA/.test(el.tagName))return;var v=el.value||'';if(!v.trim())return;
  var typing=document.createElement('div');typing.className='pga-toast';typing.innerHTML='PGA AI typing <span class="pga-typing"><i></i><i></i><i></i></span>';document.body.appendChild(typing);setTimeout(function(){typing.remove()},1400);
- setTimeout(function(){if(discRe.test(v)){joined=false;localStorage.setItem('pga_admin_joined','0');injectChat('✅ Okay warrior. Jab chaho 👑 Talk to Admin likh kar admin ko message bhej sakte ho — admin ka reply 🦅 PGA Chats me show hoga.')}
- else if(joinRe.test(v)){if(joined){injectChat('ℹ️ Tumhara message admin ke paas hai. Admin jab message karega to wo yahan AI chat me nahi, neeche 🦅 PGA Chats me show hoga — wahi khol kar dekho.')}
- else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message admin ko bhej diya. ℹ️ Admin jab message karega to wo 🦅 PGA Chats me show hoga (AI chat ke neeche wala button) — AI chat me admin ka message nahi aayega.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(e){injectChat('⚠️ Message admin tak nahi gaya: '+e.message+' — dobara bhejo.')}) /* CHAT FIX v0.53: fail chup nahi, saaf dikhega */}}},1500)},true);
+ setTimeout(function(){if(discRe.test(v)){joined=false;localStorage.setItem('pga_admin_joined','0');injectChat('✅ Okay warrior. Whenever you want, write 👑 Talk to Admin to message the admin — the admin reply will show in 🦅 PGA Chats.')}
+ else if(joinRe.test(v)){if(joined){injectChat('ℹ️ Your message is with the admin. When the admin replies, it will show in 🦅 PGA Chats below, not here in the AI chat — open that to see it.')}
+ else{joined=true;localStorage.setItem('pga_admin_joined','1');injectChat('✅ Message sent to the admin. ℹ️ When the admin replies, it will show in 🦅 PGA Chats (the button below the AI chat) — the admin's message will not come in the AI chat.');toast('✅ Message sent to admin');if(tok())api('/api/support',{method:'POST',body:JSON.stringify({message:'Admin join request: '+v})}).catch(function(e){injectChat('⚠️ Message did not reach the admin: '+e.message+' — please send again.')}) /* CHAT FIX v0.53: fail chup nahi, saaf dikhega */}}},1500)},true);
 /* banner 16:9 default eagle */
 function bannerUI(){if(document.getElementById('pgaBannerBox'))return;var host=[].slice.call(document.querySelectorAll('*')).find(function(e){return e.children.length===0&&/PROFILE PHOTO|PFP|Profile/i.test(e.textContent||'')});if(!host)return;var box=document.createElement('div');box.className='pga-card';box.id='pgaBannerBox';box.innerHTML='<b>🖼️ Profile Banner (16:9)</b><div id="pgaBannerPrev" style="aspect-ratio:16/9;background:#0b1226 url(eagle-640.jpg?v=2) center/contain no-repeat;border-radius:14px;margin:8px 0"></div><input type="file" accept="image/*" id="pgaBannerFile" class="pga-in"><button class="pga-btn" id="pgaBannerSave">Save Banner</button> <button class="pga-btn" id="pgaBannerClear">Default Eagle</button>';host.parentElement.appendChild(box);
  api('/api/me').then(function(j){if(j.account&&j.account.banner)document.getElementById('pgaBannerPrev').style.backgroundImage='url('+j.account.banner+')';document.getElementById('pgaBannerPrev').style.backgroundSize='cover'}).catch(function(){});
  var data='';document.getElementById('pgaBannerFile').onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){data=r.result;var p=document.getElementById('pgaBannerPrev');p.style.backgroundImage='url('+data+')';p.style.backgroundSize='cover'};r.readAsDataURL(f)};
- document.getElementById('pgaBannerSave').onclick=function(){if(!data)return toast('Pehle banner photo choose karo');api('/api/profile/banner',{method:'POST',body:JSON.stringify({banner:data})}).then(function(){toast('✅ Banner saved')}).catch(function(e){toast(e.message)})};
+ document.getElementById('pgaBannerSave').onclick=function(){if(!data)return toast('Choose a banner photo first');api('/api/profile/banner',{method:'POST',body:JSON.stringify({banner:data})}).then(function(){toast('✅ Banner saved')}).catch(function(e){toast(e.message)})};
  document.getElementById('pgaBannerClear').onclick=function(){api('/api/profile/banner',{method:'POST',body:JSON.stringify({banner:''})}).then(function(){toast('✅ Default eagle banner')}).catch(function(e){toast(e.message)})}}
 setInterval(bannerUI,2000);
 /* admin Telegram-type PGA Chats */
@@ -15101,27 +15102,27 @@ function threadHTML(ts){
  var items=[];
  ts.slice().reverse().forEach(function(t){
   if(t.message&&t.message!=='Admin message'){
-   var __pn=t.ign||(typeof me==='function'&&me()&&(me().ign||me().name))||'Player';items.push('<div class="pga-bubble player pga-mine"><span class="pga-who">'+esc(__pn)+'</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.message)+'</span>'+proofHTML(t.proof,'Mera proof')+'<span class="pga-when">'+esc(fmtT(t.createdAt))+'</span></div>');}
+   var __pn=t.ign||(typeof me==='function'&&me()&&(me().ign||me().name))||'Player';items.push('<div class="pga-bubble player pga-mine"><span class="pga-who">'+esc(__pn)+'</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.message)+'</span>'+proofHTML(t.proof,'My proof')+'<span class="pga-when">'+esc(fmtT(t.createdAt))+'</span></div>');}
   if(t.adminReply)
    items.push('<div class="pga-bubble adminb"><span class="pga-who">👑 Admin</span>'+(t.quote?'<div class="pga-quotebox">↩ <b>'+esc(t.quoteWho||'')+'</b><br>'+esc(t.quote)+'</div>':'')+'<span class="pga-msg">'+esc(t.adminReply)+'</span>'+proofHTML(t.replyProof,'Admin photo')+'<span class="pga-when">'+esc(fmtT(t.repliedAt))+'</span></div>');
  });
  return items.length?items.join(''):
-  '<div class="pga-card">Abhi admin se koi chat nahi hai.<br>Neeche message likh kar bhejo, ya AI chat me <b>👑 Talk to Admin</b> likho.<br>ℹ️ Admin jab message karega to wo yahi <b>🦅 PGA Chats</b> me show hoga.</div>';
+  '<div class="pga-card">No chat with the admin yet.<br>Write a message below, or write <b>👑 Talk to Admin</b> in the AI chat.<br>ℹ️ When the admin replies, it will show right here in <b>🦅 PGA Chats</b>.</div>';
 }
 function openMyChats(){
  var old=document.getElementById('pgaMyChats');if(old)old.remove();
  var d=document.createElement('div');d.className='pga-slide pga-chat-full';d.id='pgaMyChats';d.style.zIndex='100003';
  d.innerHTML='<button class="pga-btn" id="pgaMyChatsBack" type="button">← Back</button>'+
   '<h2 style="font-family:Orbitron;text-shadow:0 0 18px #ff2d55">👑 Admin</h2><div class="pga-uid">🦅 PGA Chats</div>'+
-  '<div class="pga-card" style="font-size:13.5px">ℹ️ Admin jab message karega to wo yahi <b>🦅 PGA Chats</b> me show hoga — AI chat me admin ka message nahi aata. Tumhara message <b>white bubble</b> me tumhare naam ke saath aayega, admin ka message dusri side green bubble me upar <b>👑 Admin</b> likha aayega. Kisi bhi message ko <b>2 second long-press</b> karo to reply ho jayega, galti ho to <b>✕</b> dabakar reply hata do.</div>'+
+  '<div class="pga-card" style="font-size:13.5px">ℹ️ When the admin replies, it will show right here in <b>🦅 PGA Chats</b> — admin messages do not come in the AI chat. Your message appears in a <b>white bubble</b> with your name; the admin message appears on the other side in a green bubble with <b>👑 Admin</b> on top. <b>Long-press any message for 2 seconds</b> to reply; tap <b>✕</b> to remove the reply if it was a mistake.</div>'+
   '<div id="pgaMyThread">Loading…</div><div id="pgaMyQuote"></div>'+
-  '<input class="pga-in" id="pgaMyReply" placeholder="Admin ko message likho…" autocomplete="off">'+
+  '<input class="pga-in" id="pgaMyReply" placeholder="Write a message to the admin…" autocomplete="off">'+
   '<button class="pga-btn" id="pgaMySend" type="button">➤ Send</button>';
  document.body.appendChild(d);
  document.getElementById('pgaMyChatsBack').onclick=function(){d.remove()};
  function load(){
   var box=document.getElementById('pgaMyThread');if(!box)return;
-  if(!tok()){box.innerHTML='<div class="pga-card">Pehle login karo, phir admin se chat yahan dikhegi. Bina login ke AI chat me <b>👑 Talk to Admin</b> likh kar apna UID do.</div>';return}
+  if(!tok()){box.innerHTML='<div class="pga-card">Log in first, then your chat with the admin will show here. Without login, write <b>👑 Talk to Admin</b> in the AI chat and give your UID.</div>';return}
   myTickets(function(ts){
    var box2=document.getElementById('pgaMyThread');if(!box2)return;
    var __html=threadHTML(ts);
@@ -15131,19 +15132,19 @@ function openMyChats(){
    ts.forEach(function(t){if(t.adminReply)seen[t.id+'|'+t.adminReply]=1});
    try{localStorage.setItem(seenAdminKey,JSON.stringify(seen))}catch(e){}
    window.__pgaChatsBadge();
-   var __mt=document.getElementById('pgaMyThread');if(__mt)__mt.scrollTop=__mt.scrollHeight;
+   var __mt=document.getElementById('pgaMyThread');if(__mt&&window.__pgaChatScroll)window.__pgaChatScroll(__mt);
   });
  }
  load();window.__pgaMyChatsLoad=load;
  var poll=window.__pgaPoll(function(){if(!document.getElementById('pgaMyChats')){clearInterval(poll);return}load()},20000,90000); /* message fast <1s */
  function send(){
   var inp=document.getElementById('pgaMyReply');var v=(inp.value||'').trim();if(!v)return;
-  if(!tok())return toast('Pehle login karo');
+  if(!tok())return toast('Log in first');
   inp.value='';var q=window.__pgaQuote||{};
   var box=document.getElementById('pgaMyThread');var __pn=(typeof me==='function'&&me()&&(me().ign||me().name))||'Player';
   if(box){var d=document.createElement('div');d.className='pga-bubble player pga-mine';d.innerHTML='<span class="pga-who">'+esc(__pn)+'</span>'+(q.text?'<div class="pga-quotebox">↩ <b>'+esc(q.who||'')+'</b><br>'+esc(q.text)+'</div>':'')+'<span class="pga-msg">'+esc(v)+'</span><span class="pga-when">➤ sending…</span>';box.appendChild(d);d.scrollIntoView({block:'end'})}
   if(window.__pgaClearQuote)window.__pgaClearQuote();
-  api('/api/support',{message:v,quote:q.text||'',quoteWho:q.who||''}).then(function(){if(d){var __w=d.querySelector('.pga-when');if(__w)__w.textContent='✓✓ '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}toast('✅ Message admin ko gaya');load()})
+  api('/api/support',{message:v,quote:q.text||'',quoteWho:q.who||''}).then(function(){if(d){var __w=d.querySelector('.pga-when');if(__w)__w.textContent='✓✓ '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}toast('✅ Message sent to the admin');load()})
    .catch(function(e){toast('⚠️ '+e.message);inp.value=v});
  }
  document.getElementById('pgaMySend').onclick=send;
@@ -15159,7 +15160,7 @@ function paintRow(){
  if(!document.getElementById('pgaChatsInfo')){
   var info=document.createElement('div');info.id='pgaChatsInfo';
   info.style.cssText='font-size:12.5px;font-weight:800;color:#aebadd;padding:6px 2px 0;line-height:1.45';
-  info.innerHTML='ℹ️ Admin jab message karega to wo <b style="color:#ffd84d">🦅 PGA Chats</b> me show hoga — AI chat me nahi.<br>📞 Call support sirf <b style="color:#ffd84d">PGA Badge</b> warriors ke liye hai — bina badge sirf chat.';
+  info.innerHTML='ℹ️ When the admin replies, it will show in <b style="color:#ffd84d">🦅 PGA Chats</b> — not in the AI chat.<br>📞 Call support is only for <b style="color:#ffd84d">PGA Badge</b> warriors — without the badge, chat only.';
   row.appendChild(info);
  }
  var mbOld=document.getElementById('pgaMyChatsBtn');if(mbOld)mbOld.remove(); /* alag green box band, PGA Badge call symbol upar hi (Abdullah 2026-12-17) */
@@ -15169,7 +15170,7 @@ function paintRow(){
  row.classList.remove('hidden');
  if(b.dataset.mode!=='player'){
   b.dataset.mode='player';
-  b.innerHTML='🦅 PGA Chats — Admin ke message yahan <span id="pgaChatsCount" style="display:none;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#ff1638;color:#fff;font-size:12.5px;font-weight:900;border:2px solid #fff;margin-left:6px">0</span>';
+  b.innerHTML='🦅 PGA Chats — Admin messages here <span id="pgaChatsCount" style="display:none;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#ff1638;color:#fff;font-size:12.5px;font-weight:900;border:2px solid #fff;margin-left:6px">0</span>';
  }
  b.onclick=openMyChats;
 }
@@ -15293,6 +15294,16 @@ function adminThreadHTML(ts,uid){
   return out;
  }).join('');
 }
+window.__pgaChatScroll=function(box){
+ /* neeche ho to naye message par neeche, upar padh raha ho to kheecho mat */
+ var near=box.scrollHeight-box.scrollTop-box.clientHeight<140;
+ if(near){box.scrollTop=box.scrollHeight;var p=document.getElementById('pgaNewMsgPill');if(p)p.remove();return}
+ var pill=document.getElementById('pgaNewMsgPill');
+ if(!pill){pill=document.createElement('button');pill.id='pgaNewMsgPill';pill.type='button';
+  pill.textContent='⬇ New message';
+  pill.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:100010;background:linear-gradient(135deg,#ff2d55,#b3002d);color:#fff;border:2px solid #ffb300;border-radius:999px;padding:10px 18px;font-weight:900;box-shadow:0 8px 24px rgba(0,0,0,.5)';
+  pill.onclick=function(){box.scrollTop=box.scrollHeight;pill.remove()};
+  document.body.appendChild(pill)}};
 window.__pgaRefreshThread=function(force){
  var th=document.getElementById('pgaThread');
  var uid=window.__pgaThreadUid;
@@ -15306,7 +15317,7 @@ window.__pgaRefreshThread=function(force){
    var html=adminThreadHTML(ts,uid);
    if(!force&&th2.__sig===html)return;
    th2.__sig=html;th2.innerHTML=html;
-   th2.scrollTop=th2.scrollHeight;
+   if(window.__pgaChatScroll)window.__pgaChatScroll(th2);else th2.scrollTop=th2.scrollHeight;
   }).catch(function(){});
 };
 window.__pgaPoll(function(){
@@ -15359,18 +15370,18 @@ window.__pgaMediaData=function(file){
      if(data.length>3500000)data=make(900,0.7);
      URL.revokeObjectURL(url);
      if(data&&data.length>100)resolve(data);
-     else reject(new Error('Photo read nahi hui — dusri photo lagao'));
-    }catch(e){URL.revokeObjectURL(url);reject(new Error('Photo read nahi hui — dusri photo lagao'))}
+     else reject(new Error('Photo could not be read — attach another photo'));
+    }catch(e){URL.revokeObjectURL(url);reject(new Error('Photo could not be read — attach another photo'))}
    };
-   img.onerror=function(){URL.revokeObjectURL(url);reject(new Error('Photo read nahi hui — dusri photo lagao'))};
+   img.onerror=function(){URL.revokeObjectURL(url);reject(new Error('Photo could not be read — attach another photo'))};
    img.src=url;
   }else if(/^video\//.test(file.type)){
-   if(file.size>10000000)return reject(new Error('Video 10MB se bada hai — chhota clip bhejo (text saath me jayega)'));
+   if(file.size>10000000)return reject(new Error('Video is bigger than 10MB — send a smaller clip (text will go with it)'));
    var r=new FileReader();
    r.onload=function(){resolve(r.result)};
-   r.onerror=function(){reject(new Error('Video read nahi hua — dobara lagao'))};
+   r.onerror=function(){reject(new Error('Video could not be read — attach it again'))};
    r.readAsDataURL(file);
-  }else reject(new Error('Sirf photo ya video chalega'));
+  }else reject(new Error('Only photo or video is accepted'));
  });
 };
 function mediaHTML(data){
@@ -15395,8 +15406,8 @@ function paintChip(input){
  }
  chip.innerHTML='<span style="flex:1;min-width:0;word-break:break-all">📎 '+esc(f.name)+
   ' ('+(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB')+
-  ') — text ke saath jayega</span>'+
-  '<button type="button" title="File hatao" style="flex:none;width:34px;height:34px;border-radius:10px;border:1.5px solid #ff2d55;background:#3b0714;color:#ff8296;font-size:15px;font-weight:900;cursor:pointer">✕</button>';
+  ') — will go with your text</span>'+
+  '<button type="button" title="Remove file" style="flex:none;width:34px;height:34px;border-radius:10px;border:1.5px solid #ff2d55;background:#3b0714;color:#ff8296;font-size:15px;font-weight:900;cursor:pointer">✕</button>';
  chip.querySelector('button').onclick=function(){input.value='';paintChip(input)};
 }
 document.addEventListener('change',function(e){
@@ -15417,7 +15428,7 @@ document.addEventListener('click',function(e){
      fi=document.getElementById('pgaReplyFile');
  var msg=inp?inp.value.trim():'';
  var f=fi&&fi.files?fi.files[0]:null;
- if(!msg&&!f){toast('⚠️ Message likho ya photo/video lagao');if(inp)inp.focus();return}
+ if(!msg&&!f){toast('⚠️ Write a message or attach a photo/video');if(inp)inp.focus();return}
  if(btn.disabled)return;
  btn.disabled=true;var old=btn.textContent;btn.textContent='➤ Sending…';
  var q=window.__pgaQuote||{};
@@ -15441,7 +15452,7 @@ document.addEventListener('click',function(e){
    if(window.__pgaRefreshThread)window.__pgaRefreshThread(true);
   }).catch(function(er){if(opt)opt.remove();throw er});
  }).catch(function(er){
-  toast('⚠️ Send nahi hua: '+er.message+' — text/photo wahi hai, dobara Send dabao');
+  toast('⚠️ Send failed: '+er.message+' — your text/photo is still there, tap Send again');
  }).then(function(){btn.disabled=false;btn.textContent=old});
 },true);
 
@@ -15459,8 +15470,8 @@ function playerSend(){
      fi=document.getElementById('pgaMyFile');
  var msg=inp?inp.value.trim():'';
  var f=fi&&fi.files?fi.files[0]:null;
- if(!msg&&!f){toast('⚠️ Message likho ya photo/video lagao');if(inp)inp.focus();return}
- if(!tok()){toast('Pehle login karo');return}
+ if(!msg&&!f){toast('⚠️ Write a message or attach a photo/video');if(inp)inp.focus();return}
+ if(!tok()){toast('Log in first');return}
  if(btn&&btn.disabled)return;
  if(btn){btn.disabled=true;btn.textContent='➤ Sending…'}
  var q=window.__pgaQuote||{};
@@ -15480,10 +15491,10 @@ function playerSend(){
   .then(function(){
    if(inp)inp.value='';if(fi){fi.value='';paintChip(fi)}
    if(window.__pgaClearQuote)window.__pgaClearQuote();
-   if(opt){var __w=opt.querySelector('.pga-when');if(__w)__w.textContent='✓✓ '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}toast('✅ Message admin ko gaya'+(data?' — text + photo/video saath me':''));
+   if(opt){var __w=opt.querySelector('.pga-when');if(__w)__w.textContent='✓✓ '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}toast('✅ Message sent to the admin'+(data?' — text + photo/video together':''));
   }).catch(function(er){if(opt)opt.remove();throw er});
  }).catch(function(er){
-  toast('⚠️ Send nahi hua: '+er.message+' — text/photo wahi hai, dobara Send dabao');
+  toast('⚠️ Send failed: '+er.message+' — your text/photo is still there, tap Send again');
  }).then(function(){if(btn){btn.disabled=false;btn.textContent='➤ Send'}});
 }
 document.addEventListener('click',function(e){
@@ -16386,7 +16397,7 @@ window.__waOpen=function(uid){var th=threads().filter(function(x){return x.uid==
  var m=document.getElementById('waMsgs');m.scrollTop=m.scrollHeight;
  document.getElementById('waBack').onclick=function(){close();if(window.renderAdminSupport)renderAdminSupport();if(window.renderSupportBoard)renderSupportBoard()};
  document.getElementById('waSend').onclick=function(){var msg=document.getElementById('waReply').value.trim();var f=document.getElementById('waFile').files[0];
-  if(!msg&&!f)return toast('⚠️ Message likho ya photo/video lagao');
+  if(!msg&&!f)return toast('⚠️ Write a message or attach a photo/video');
   var mm=document.getElementById('waMsgs');var b=document.createElement('div');b.className='pga-bubble adminb pga-mine';
   b.innerHTML='<span class="pga-who">👑 Admin</span><span class="pga-msg">'+esc(msg)+'</span><span class="pga-when">➤ sending…</span>';mm.appendChild(b);mm.scrollTop=mm.scrollHeight;
   document.getElementById('waReply').value='';
@@ -16463,6 +16474,7 @@ function api(p,body,tokenOverride){var h={'Content-Type':'application/json'};
 function toast(t){if(window.__pgaToast)return __pgaToast(t);alert(t)}
 var pc=null,localStream=null,remoteStream=null,callId=null,role=null,peerName='',ringTimer=null,callTimer=null,sec=0,muted=false,audioCtx=null,ringInt=null,seenIncoming={},localIceQueue=[],remoteIceQueue=[],privacyMuted=false,callConnected=false,peerBadge=false; /* v0.47 pickup ke baad ring ti-ti band */
 var relayWs=null,relayCtx=null,relaySrc=null,relayProc=null,relayPlayAt=0,relayPeer=false,relayRetry=0,relayDirect=false,relayPing=null,relayBorn=0; /* v0.62+v0.69 server awaaz relay */
+var httpRelayOn=false,httpRelayTimer=null,httpSeq=0,httpSince=0,httpBuf=[],httpBufLen=0,httpBusy=false,wsFail=0; /* BACKUP AWAAZ FIX: socket band ho to HTTP chunk relay */
 var seenIce={},restartCount=0,restartTimer=null,connectWatch=null,everConnected=false,restartBusy=false,lastRestartOffer='',lastRestartAnswer='',answerSeen=false; /* v0.59 */
 /* v0.50 PGA BADGE CALL GATE: call symbol sirf badge wale client ko dikhega.
    Bina badge = sirf chat. Badge milte hi symbol apne aap show (400ms check). */
@@ -16518,13 +16530,13 @@ function overlay(state,showAccept){
  var d=document.createElement('div');d.id='pgaCallWrap';
  d.innerHTML='<img class="ava" src="eagle-640.jpg?v=2" alt="PGA"><h2>'+esc(peerName)+'</h2>'+
   '<div id="pgaCallState">'+esc(state)+'</div>'+
-  '<div style="opacity:.85;margin-top:6px">📞 UID Voice Call — number share nahi hota</div>'+
+  '<div style="opacity:.85;margin-top:6px">📞 UID Voice Call — your number is never shared</div>'+
   (peerBadge?'<div style="margin-top:10px;background:linear-gradient(180deg,#713f12,#451a03);border:2px solid #f59e0b;color:#fde68a;font-weight:900;font-size:15px;padding:10px 16px;border-radius:14px;box-shadow:0 0 24px rgba(245,158,11,.55)">🦅 PGA BADGE SUPPORT CALL — verified warrior, priority call</div>':'')+
-  '<div style="margin-top:10px;background:#450a0a;border:1px solid #ef4444;color:#fecaca;font-weight:900;font-size:13px;padding:8px 14px;border-radius:12px">🔒 Call recording BAN hai — screen recording par awaaz band ho jayegi</div>'+
+  '<div style="margin-top:10px;background:#450a0a;border:1px solid #ef4444;color:#fecaca;font-weight:900;font-size:13px;padding:8px 14px;border-radius:12px">🔒 Call recording is BANNED — voice will stop on screen recording</div>'+
   '<div class="pga-call-row">'+
   (showAccept?'<button class="pga-call-btn pga-call-ok" id="pgaCallAccept" title="Receive">📞</button>':'')+
   '<button class="pga-call-btn pga-call-mute" id="pgaCallMute" title="Mute">🎙️</button>'+
-  '<button class="pga-call-btn pga-call-no" id="pgaCallEnd" title="Call band karo">📵</button></div>';
+  '<button class="pga-call-btn pga-call-no" id="pgaCallEnd" title="End call">📵</button></div>';
  document.body.appendChild(d);ensureRemoteAudio();
  var acc=document.getElementById('pgaCallAccept');if(acc)acc.onclick=acceptCall;
  document.getElementById('pgaCallEnd').onclick=function(){endCall(role==='callee'&&sec===0?'reject':'hangup')};
@@ -16570,7 +16582,9 @@ function primeRelayCtx(){/* v0.69 mobile Chrome AudioContext bina tap ke SUSPEND
   if(relayCtx.resume)relayCtx.resume();
   var b=relayCtx.createBuffer(1,1,22050),src=relayCtx.createBufferSource();
   src.buffer=b;src.connect(relayCtx.destination);src.start(0)}catch(e){}}
-function stopRelay(){relayPeer=false;relayRetry=0;relayPlayAt=0;relayDirect=false;relayBorn=0;
+function stopRelay(){relayPeer=false;relayRetry=0;relayPlayAt=0;relayDirect=false;relayBorn=0;wsFail=0;
+ httpRelayOn=false;httpSeq=0;httpSince=0;httpBuf=[];httpBufLen=0;httpBusy=false;
+ if(httpRelayTimer){clearInterval(httpRelayTimer);httpRelayTimer=null}
  if(relayPing){clearInterval(relayPing);relayPing=null}
  if(relayWs){try{relayWs.onclose=null;relayWs.close()}catch(e){}relayWs=null}
  if(relayProc){try{relayProc.onaudioprocess=null;relayProc.disconnect()}catch(e){}relayProc=null}
@@ -16583,38 +16597,69 @@ function startRelay(){if(!callId||!localStream||!window.WebSocket)return;
  var ws;try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/call/audio?callId='+encodeURIComponent(id)+'&token='+encodeURIComponent(tkn))}catch(e){return}
  relayWs=ws;ws.binaryType='arraybuffer';
  var connT=setTimeout(function(){if(relayWs===ws&&ws.readyState===0){try{ws.close()}catch(e){}}},6000); /* atka CONNECTING = retry */
- ws.onopen=function(){clearTimeout(connT);try{
-  primeRelayCtx();
-  if(!relayProc){relaySrc=relayCtx.createMediaStreamSource(localStream);
-   relayProc=relayCtx.createScriptProcessor(2048,1,1);
-   var gain=relayCtx.createGain();gain.gain.value=0;
-   relayProc.onaudioprocess=function(ev){if(!relayWs||relayWs.readyState!==1||muted||privacyMuted)return; /* relay hamesha: direct chup ho to bhi awaaz jayegi */
-    var inp=ev.inputBuffer.getChannelData(0),ratio=relayCtx.sampleRate/16000;
-    var n=Math.floor(inp.length/ratio),out=new Int16Array(n);
-    for(var i=0;i<n;i++){var v=inp[Math.floor(i*ratio)];v=Math.max(-1,Math.min(1,v));out[i]=v<0?v*32768:v*32767}
-    try{relayWs.send(out.buffer)}catch(e){}};
-   relaySrc.connect(relayProc);relayProc.connect(gain);gain.connect(relayCtx.destination)}
+ ws.onopen=function(){clearTimeout(connT);wsFail=0;try{
+  primeRelayCtx();ensureRelayProc();
   if(relayPing)clearInterval(relayPing);
   relayPing=setInterval(function(){try{if(relayWs&&relayWs.readyState===1)relayWs.send('{"type":"ping"}')}catch(e){}primeRelayCtx()},10000);
  }catch(e){}};
  ws.onmessage=function(ev){
   if(typeof ev.data==='string'){try{var j=JSON.parse(ev.data);
    if(j.type==='peer'){relayPeer=true;relayRetry=0;relayDirect=false;markConnected(true);ensureRemoteAudio()}
-   else if(j.type==='peer-left'){relayPeer=false;ensureRemoteAudio();if(everConnected)setState('🔗 Dobara connect ho raha hai…')}}catch(e){}return}
-  if(privacyMuted||!relayCtx)return; if(relayCtx.state==='suspended'&&relayCtx.resume)relayCtx.resume();
-  try{var pcm=new Int16Array(ev.data);if(!pcm.length)return;
-   var buf=relayCtx.createBuffer(1,pcm.length,16000),ch=buf.getChannelData(0);
-   for(var i=0;i<pcm.length;i++)ch[i]=pcm[i]/32768;
-   var src=relayCtx.createBufferSource();src.buffer=buf;src.connect(relayCtx.destination);
-   var nowT=relayCtx.currentTime;
-   if(relayPlayAt<nowT+0.03||relayPlayAt>nowT+0.6)relayPlayAt=nowT+0.05;
-   src.start(relayPlayAt);relayPlayAt+=buf.duration;
-  }catch(e){}};
- ws.onclose=function(){clearTimeout(connT);if(relayWs===ws)relayWs=null;relayPeer=false;
+   else if(j.type==='peer-left'){relayPeer=false;ensureRemoteAudio();if(everConnected)setState('🔗 Reconnecting…')}}catch(e){}return}
+  try{playPcm(new Int16Array(ev.data))}catch(e){}};
+ ws.onclose=function(){clearTimeout(connT);if(relayWs===ws)relayWs=null;if(!httpRelayOn)relayPeer=false;
   if(relayPing){clearInterval(relayPing);relayPing=null}
-  if(callId&&callId===id&&relayRetry<90){relayRetry++;setTimeout(function(){if(callId===id)startRelay()},1000)}};
+  wsFail++;
+  /* BACKUP AWAAZ FIX: socket 2 baar fail = DO quota/backup mode pakka —
+     HTTP chunk relay chalu karo, socket retry dheere (3s) taaki quota par
+     aur bojh na pade. Socket wapas jud jaye to wahi primary rahega. */
+  if(callId&&callId===id&&wsFail>=2)startHttpRelay();
+  if(callId&&callId===id&&relayRetry<90){relayRetry++;setTimeout(function(){if(callId===id)startRelay()},httpRelayOn?3000:1000)}};
  ws.onerror=function(){try{ws.close()}catch(e){}};
 }
+function ensureRelayProc(){if(relayProc||!localStream)return;primeRelayCtx();if(!relayCtx)return;
+ relaySrc=relayCtx.createMediaStreamSource(localStream);
+ relayProc=relayCtx.createScriptProcessor(2048,1,1);
+ var gain=relayCtx.createGain();gain.gain.value=0;
+ relayProc.onaudioprocess=function(ev){if(muted||privacyMuted)return;
+  var wsOk=relayWs&&relayWs.readyState===1;
+  if(!wsOk&&!httpRelayOn)return; /* relay hamesha: direct chup ho to bhi awaaz jayegi */
+  var inp=ev.inputBuffer.getChannelData(0),ratio=relayCtx.sampleRate/16000;
+  var n=Math.floor(inp.length/ratio),out=new Int16Array(n);
+  for(var i=0;i<n;i++){var v=inp[Math.floor(i*ratio)];v=Math.max(-1,Math.min(1,v));out[i]=v<0?v*32768:v*32767}
+  if(wsOk){try{relayWs.send(out.buffer);return}catch(e){}}
+  httpBuf.push(out);httpBufLen+=out.length};
+ relaySrc.connect(relayProc);relayProc.connect(gain);gain.connect(relayCtx.destination)}
+function playPcm(pcm){if(privacyMuted||!relayCtx||!pcm.length)return;
+ if(relayCtx.state==='suspended'&&relayCtx.resume)relayCtx.resume();
+ var buf=relayCtx.createBuffer(1,pcm.length,16000),ch=buf.getChannelData(0);
+ for(var i=0;i<pcm.length;i++)ch[i]=pcm[i]/32768;
+ var src=relayCtx.createBufferSource();src.buffer=buf;src.connect(relayCtx.destination);
+ var nowT=relayCtx.currentTime;
+ if(relayPlayAt<nowT+0.03||relayPlayAt>nowT+1.2)relayPlayAt=nowT+0.05;
+ src.start(relayPlayAt);relayPlayAt+=buf.duration}
+function b64FromPcm(parts,total){var bytes=new Uint8Array(total*2),off=0;
+ parts.forEach(function(p){bytes.set(new Uint8Array(p.buffer,p.byteOffset,p.byteLength),off);off+=p.byteLength});
+ var s='';for(var i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+ return btoa(s)}
+function pcmFromB64(b64){var s=atob(b64),bytes=new Uint8Array(s.length);
+ for(var i=0;i<s.length;i++)bytes[i]=s.charCodeAt(i);
+ return new Int16Array(bytes.buffer,0,Math.floor(bytes.length/2))}
+function startHttpRelay(){if(httpRelayOn||!callId||!localStream)return;httpRelayOn=true;
+ primeRelayCtx();ensureRelayProc();
+ var id=callId;
+ httpRelayTimer=setInterval(function(){
+  if(!callId||callId!==id||httpBusy)return;
+  if(relayWs&&relayWs.readyState===1&&relayPeer){httpBuf=[];httpBufLen=0;return} /* socket zinda = HTTP band, bojh nahi */
+  httpBusy=true;
+  var parts=httpBuf,total=httpBufLen;httpBuf=[];httpBufLen=0;
+  var body={callId:id,since:httpSince};
+  if(total>0){httpSeq++;body.seq=httpSeq;body.data=b64FromPcm(parts,total)}
+  api('/api/call/audio-chunk',body).then(function(r){httpBusy=false;
+   (r.chunks||[]).forEach(function(x){if(x[0]>httpSince){httpSince=x[0];try{playPcm(pcmFromB64(x[1]))}catch(e){}}});
+   if(r.peerSeq&&r.peerAt&&Date.now()-r.peerAt<15000&&!relayPeer){relayPeer=true;relayDirect=false;markConnected(true);ensureRemoteAudio()}
+  }).catch(function(){httpBusy=false});
+ },500)}
 function markConnected(fromRelay){if(!pc&&!fromRelay)return;relayDirect=!fromRelay; /* v0.69 direct judne par relay BAND nahi — sirf relay awaaz pause, direct fail ho to relay turant wapas */var first=!everConnected;everConnected=true;callConnected=true;
  if(!document.hidden)privacyMuted=false; /* mic permission dialog ke blur se awaaz band reh gayi thi */
  if(relayCtx&&relayCtx.state==='suspended'&&relayCtx.resume)relayCtx.resume();
@@ -16628,8 +16673,8 @@ function markConnected(fromRelay){if(!pc&&!fromRelay)return;relayDirect=!fromRel
  if(callTimer)clearInterval(callTimer);
  callTimer=setInterval(function(){sec++;setState('🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))},1000)}
 function iceRestart(){if(relayPeer||relayWs){relayDirect=false;if(relayPeer)markConnected(true);else startRelay();return} /* v0.69 relay path zinda = call katega nahi */ /* awaaz relay se chal rahi hai, restart nahi */if(!pc||!callId||role!=='caller'||restartBusy)return;
- if(restartCount>=3){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
- restartCount++;restartBusy=true;callConnected=false;setState('🔗 Connect ho raha hai… relay try '+restartCount);
+ if(restartCount>=3){toast('📵 Call could not connect on this network — please call again');endCall('hangup',true);return}
+ restartCount++;restartBusy=true;callConnected=false;setState('🔗 Connecting… relay try '+restartCount);
  /* v0.61 dusri retry par RELAY-ONLY force: direct path atka hai to sirf TURN relay
     candidate chalenge, Connecting par hamesha atka nahi rahega */
  if(restartCount>=2){try{pc.setConfiguration({iceServers:iceServersCache||FALLBACK_ICE,iceTransportPolicy:'relay'})}catch(e){}}
@@ -16642,8 +16687,8 @@ function startConnectWatch(){if(connectWatch)clearTimeout(connectWatch);
  connectWatch=setTimeout(function(){connectWatch=null;if(relayPeer){markConnected(true);return}if(!callId)return;
   if(pc&&(pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed'||pc.connectionState==='connected')){markConnected();return}
   startRelay(); /* relay socket dobara try — yahi pakka awaaz path hai */
-  if(relayBorn&&Date.now()-relayBorn>60000){toast('📵 Network se call connect nahi hua — dobara call karo');endCall('hangup',true);return}
-  setState('🔗 Connect ho raha hai…');startConnectWatch()},7000)}
+  if(relayBorn&&Date.now()-relayBorn>60000){toast('📵 Call could not connect on this network — please call again');endCall('hangup',true);return}
+  setState('🔗 Connecting…');startConnectWatch()},7000)}
 var iceServersCache=null,iceServersAt=0;
 var FALLBACK_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
 function fetchIceServers(){if(iceServersCache&&Date.now()-iceServersAt<3600000)return Promise.resolve(iceServersCache);
@@ -16669,43 +16714,46 @@ function newPc(){localIceQueue=[];/* v0.59 remoteIceQueue WIPE NAHI — ringing 
   ensureRemoteAudio()};
  pc.oniceconnectionstatechange=function(){if(!pc)return;var st=pc.iceConnectionState;
   if(st==='connected'||st==='completed')markConnected();
-  else if(st==='failed'){relayDirect=false;if(relayPeer)markConnected(true);else{startRelay();setState('🔗 Connect ho raha hai…')}}
-  else if(st==='disconnected'){setState('🔗 Network check ho raha hai…');
+  else if(st==='failed'){relayDirect=false;if(relayPeer)markConnected(true);else{startRelay();setState('🔗 Connecting…')}}
+  else if(st==='disconnected'){setState('🔗 Checking network…');
    if(restartTimer)clearTimeout(restartTimer);
    restartTimer=setTimeout(function(){if(pc&&(pc.iceConnectionState==='disconnected'||pc.iceConnectionState==='failed')){relayDirect=false;if(relayPeer)markConnected(true);else startRelay()}},3000)}};
  pc.onconnectionstatechange=function(){if(!pc)return;
   if(pc.connectionState==='connected')markConnected();
   /* v0.59 disconnected par turant call KATNA band — ye aksar 2-3 sec me khud jud jata hai */
-  if(pc.connectionState==='failed'){relayDirect=false;if(relayPeer)markConnected(true);else{startRelay();setState('🔗 Connect ho raha hai…')}}};
+  if(pc.connectionState==='failed'){relayDirect=false;if(relayPeer)markConnected(true);else{startRelay();setState('🔗 Connecting…')}}};
  return pc}
-function mic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000},latency:{ideal:0}}})
+function micRaw(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000},latency:{ideal:0}}})}
+function mic(p){return (p||micRaw())
  .then(function(s){localStream=s;if(!document.hidden)privacyMuted=false;/* v0.59 mic permission dialog blur se privacy mute lag gaya tha — page saamne hai to awaaz chalu */s.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted;var sender=pc.addTrack(t,s);
   try{sender.track.enabled=!muted&&!privacyMuted;var pr=sender.getParameters();if(pr&&pr.encodings&&pr.encodings[0]){pr.encodings[0].maxBitrate=64000;pr.encodings[0].priority='high';sender.setParameters(pr)}}catch(e){}})})}
 function freshSdp(sdp){return String(sdp||'').replace(/a=fmtp:(\d+) ([^\r\n]*)/g,function(m,pt,params){
  return /opus/i.test(m)||/minptime/i.test(params)?'a=fmtp:'+pt+' '+params.replace(/;?maxaveragebitrate=\d+/g,'').replace(/;?useinbandfec=[01]/g,'').replace(/;?usedtx=[01]/g,'')+';maxaveragebitrate=64000;useinbandfec=1;usedtx=0':m})}
 window.__pgaStartCall=function(toUid,name){
  if(!toUid&&!hasBadge())return toast('💬 Call support is only for PGA Badge warriors. Without the PGA Badge you can only chat with the admin — complete the badge criteria to unlock calling.');
- if(callId)return toast('📞 Ek call pehle se chal raha hai');
- if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('⚠️ Is browser me voice call nahi chalega — Chrome use karo');
+ if(callId)return toast('📞 A call is already in progress');
+ if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('⚠️ Voice call will not work in this browser — please use Chrome');
  primeRelayCtx();peerName=name||(toUid?'UID '+toUid:'👑 Admin');role='caller';callConnected=false;ringStop();callToken=toUid?atok():tok(); /* client call = player token hi, admin callback = admin token hi */
  overlay('📞 Calling Admin…',false);
- fetchIceServers().then(function(){newPc();return mic()}).then(function(){return pc.createOffer()}).then(function(o){return pc.setLocalDescription(o)})
+ var micP=micRaw();micP.catch(function(){}); /* CLICK FIX: mic permission tap ke turant baad, backup mode ke dheere ICE jawab ka intezaar nahi */
+ fetchIceServers().then(function(){newPc();return mic(micP)}).then(function(){return pc.createOffer()}).then(function(o){return pc.setLocalDescription(o)})
  .then(function(){return api('/api/call/offer',{sdp:freshSdp(pc.localDescription.sdp),toUid:toUid||''})})
  .then(function(r){callId=r.callId;flushLocalIce();startRelay(); /* v0.69 ringing me hi relay jud jaye, pickup par awaaz turant */peerName=r.toName||peerName;setState('📞 Ringing… waiting for '+peerName+' to pick up');
-  ringTimer=setTimeout(function(){toast('📵 Receive nahi hua — missed call bhej diya, callback milega');
+  ringTimer=setTimeout(function(){toast('📵 Not received — missed call sent, you will get a callback');
    api('/api/call/end',{callId:callId,action:'missed'}).catch(function(){});cleanup()},35000)})
- .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));cleanup()})};
+ .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Allow mic permission to make the call':e.message));cleanup()})};
 var pendingOffer=null;
 function acceptCall(){if(!pendingOffer)return;primeRelayCtx();ringStop();callConnected=false;role='callee';callId=pendingOffer.id;callToken=pendingOffer.fromAdmin?tok():atok();
  overlay('🔗 Connecting…',false);ensureRemoteAudio();
  var po=pendingOffer;
  (po.ice||[]).forEach(function(cand){queueRemoteIce(cand)});
- fetchIceServers().then(function(){newPc();return mic()})
+ var micP=micRaw();micP.catch(function(){}); /* Receive tap ke turant baad mic, ICE jawab ka intezaar nahi */
+ fetchIceServers().then(function(){newPc();return mic(micP)})
  .then(function(){return pc.setRemoteDescription({type:'offer',sdp:po.offer})})
  .then(function(){flushRemoteIce();return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)})
  .then(function(){return api('/api/call/answer',{callId:callId,sdp:freshSdp(pc.localDescription.sdp)})})
- .then(function(){pendingOffer=null;setState('🔗 Connect ho raha hai…');startRelay();startConnectWatch()})
- .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Mic permission do, tabhi call hoga':e.message));
+ .then(function(){pendingOffer=null;setState('🔗 Connecting…');startRelay();startConnectWatch()})
+ .catch(function(e){toast('⚠️ '+(e.name==='NotAllowedError'?'Allow mic permission to make the call':e.message));
   api('/api/call/end',{callId:callId,action:'reject'}).catch(function(){});cleanup()})}
 function endedShow(msg){ringStop();if(ringTimer)clearTimeout(ringTimer);restoreMusicAfterCall();setState(msg);toast(msg);
  setTimeout(function(){cleanup()},1400)}
@@ -16718,7 +16766,7 @@ window.__pgaCallPrivacyMute=function(on){privacyMuted=!!on;
  if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!muted&&!privacyMuted});
  if(remoteStream)remoteStream.getTracks().forEach(function(t){t.enabled=!privacyMuted});
  ensureRemoteAudio();
- if(callId||document.getElementById('pgaCallWrap'))setState(privacyMuted?'🔒 Recording ban — awaaz band hai':(everConnected?'🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'):'🔗 Connect ho raha hai…'));
+ if(callId||document.getElementById('pgaCallWrap'))setState(privacyMuted?'🔒 Recording banned — voice is off':(everConnected?'🟢 Connected — '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'):'🔗 Connecting…'));
  return privacyMuted};
 window.__pgaCallActive=function(){return !!(callId||document.getElementById('pgaCallWrap'))};
 var lastPresence=null,lastPresenceAt=0;
@@ -16742,9 +16790,9 @@ function pollOne(tkn){if(!tkn||__pollBusy[tkn])return;__pollBusy[tkn]=1;
    seenIncoming[c.id]=1;
    pendingOffer=c;peerBadge=!!c.fromBadge;peerName=c.fromAdmin?'👑 Admin':((c.fromBadge?'🦅 ':'')+c.fromName+(c.fromPgaid?' · '+c.fromPgaid:'')+' · UID '+c.fromUid);role='callee';
    (c.ice||[]).forEach(function(cand){queueRemoteIce(cand)});
-   overlay(c.fromBadge?'🦅 PGA Badge warrior is calling — Receive karo':'📞 Incoming call — Receive karo',true);ringStart();
+   overlay(c.fromBadge?'🦅 PGA Badge warrior is calling — please receive':'📞 Incoming call — please receive',true);ringStart();
    ringTimer=setTimeout(function(){if(pendingOffer&&pendingOffer.id===c.id){pendingOffer=null;cleanup();
-    toast('📵 Missed call — callback ke liye PGA Chats dekho')}},35000)});
+    toast('📵 Missed call — check PGA Chats for a callback')}},35000)});
   (r.mine||[]).forEach(function(c){
    if(c.id!==callId)return;
    if(callToken&&tkn!==callToken)return; /* v0.59 dusre token (admin+client ek phone) ki poll is call ke ICE/answer ko chhuegi nahi */
@@ -16755,7 +16803,7 @@ function pollOne(tkn){if(!tkn||__pollBusy[tkn])return;__pollBusy[tkn]=1;
    if(role==='caller'&&c.answer&&pc&&!answerSeen){answerSeen=true;
     pc.setRemoteDescription({type:'answer',sdp:c.answer}).then(function(){flushRemoteIce();ensureRemoteAudio();startRelay();startConnectWatch()}).catch(function(){answerSeen=false})}
    if(role==='callee'&&c.restartOffer&&c.restartOffer!==lastRestartOffer&&pc&&!restartBusy){
-    lastRestartOffer=c.restartOffer;restartBusy=true;setState('🔗 Connect ho raha hai… network relay try ho raha hai');
+    lastRestartOffer=c.restartOffer;restartBusy=true;setState('🔗 Connecting… trying network relay');
     pc.setRemoteDescription({type:'offer',sdp:c.restartOffer}).then(function(){flushRemoteIce();return pc.createAnswer()})
     .then(function(a){return pc.setLocalDescription(a)})
     .then(function(){return api('/api/call/restart',{callId:callId,sdp:freshSdp(pc.localDescription.sdp)})})
@@ -16769,6 +16817,7 @@ function pollOne(tkn){if(!tkn||__pollBusy[tkn])return;__pollBusy[tkn]=1;
  }).catch(function(){__pollBusy[tkn]=0})}
 
 function poll(){presence();if(document.hidden&&!callId)return;
+ if((atok()||hasBadge())&&(!iceServersCache||Date.now()-iceServersAt>1800000))fetchIceServers(); /* CLICK FIX: TURN credential pehle se taiyaar, call click par intezaar nahi */
  /* v0.45: dono token alag poll — admin home par ho aur player token bhi ho
     to bhi admin incoming pakka milega (pehle galat token se call gayab thi) */
  var seen={};[atok(),tok()].forEach(function(t){if(t&&!seen[t]){seen[t]=1;pollOne(t)}})}
@@ -16795,7 +16844,7 @@ setInterval(function(){
   }
   if(!badge&&btn)btn.remove();
   var noteHtml=badge?''
-   :'💬 <b>Chat support only</b> — 📞 call support sirf <b>PGA Badge</b> warriors ke liye hai. Badge criteria pura karke admin approval lo, call symbol upar apne aap aa jayega.';
+   :'💬 <b>Chat support only</b> — 📞 call support is only for <b>PGA Badge</b> warriors. Complete the badge criteria and take admin approval; the call symbol will appear above automatically.';
   if(!note){note=document.createElement('div');note.id='pgaCallGateNote';
    note.style.cssText='font-size:13.5px;font-weight:800;line-height:1.5;border-radius:14px;padding:11px 13px;margin:10px 0';
    var thread=document.getElementById('pgaMyThread');
@@ -16963,7 +17012,7 @@ window.__pgaPoll(function(){
   if(lastBlockKey&&key!==lastBlockKey){
    if(a.blockChat)toast('🚫 Your chat is blocked by the admin '+(a.blockChatUntil?'for '+Math.ceil((a.blockChatUntil-Date.now())/86400000)+' day(s)':'permanently')+'.');
    else if(a.blockCall)toast('📵 Your calls to the admin are blocked '+(a.blockCallUntil?'for '+Math.ceil((a.blockCallUntil-Date.now())/86400000)+' day(s)':'permanently')+'.');
-   else toast('✅ Admin ne block hata diya hai.')}
+   else toast('✅ The admin has removed your block.')}
   lastBlockKey=key;
  }).catch(function(){});
 },20000,120000);
@@ -16982,7 +17031,7 @@ var ov=document.createElement('div');ov.id='pgaPrivacyShield';
 ov.style.cssText='position:fixed;inset:0;background:#000;z-index:2147483647;display:none;align-items:center;justify-content:center;text-align:center;padding:24px';
 ov.innerHTML='<div><div style="font-size:64px">🔒</div>'+
  '<div style="color:#fff;font-weight:900;font-size:24px;margin:14px 0 8px">Screenshot / Recording Not Allowed</div>'+
- '<div style="color:#fbbf24;font-weight:800;font-size:16px;line-height:1.5">This chat is private.<br>Screenshot allowed nahi hai is chat/call par — privacy protected hai.<br>Call recording par awaaz bhi band ho jayegi.</div>'+
+ '<div style="color:#fbbf24;font-weight:800;font-size:16px;line-height:1.5">This chat is private.<br>Screenshots are not allowed on this chat/call — privacy is protected.<br>Voice will also stop if call recording is detected.</div>'+
  '<div style="color:#9ca3af;font-weight:700;font-size:13px;margin-top:12px">PGA ESPORTS · Privacy Shield ON</div></div>';
 document.body.appendChild(ov);
 var holdUntil=0;
@@ -17073,7 +17122,7 @@ document.addEventListener('visibilitychange',function(){if(document.hidden&&(cha
   '.pga-ss-watermark span{position:absolute;transform:rotate(-28deg);color:#fff;font-weight:900;font-size:15px;white-space:nowrap}';
  document.head.appendChild(st);
  document.addEventListener('copy',function(e){if(open()){e.preventDefault();
-  try{e.clipboardData.setData('text/plain','🔒 PGA ESPORTS private chat — copy allowed nahi')}catch(_){}}});
+  try{e.clipboardData.setData('text/plain','🔒 PGA ESPORTS private chat — copying is not allowed')}catch(_){}}});
  document.addEventListener('dragstart',function(e){if(open())e.preventDefault()});
  /* watermark sirf chat khula ho tab */
  var wm=null;
@@ -17315,6 +17364,7 @@ function refresh(){var now=Date.now();
     notification, badge, ban sab 1 second ke andar dikhe */
  if(now-lastRun<120){if(!pending){pending=true;setTimeout(function(){pending=false;refresh()},130)}return}
  lastRun=now;
+ try{document.dispatchEvent(new CustomEvent('pga-push-change'))}catch(e){} /* LIVE BROADCAST SABSE PEHLE: border naam/kill bhaari sync ke peeche na ruke */
  try{if(window.__pgaMePoll)window.__pgaMePoll()}catch(e){}
  try{var __am=document.getElementById('adminModal');
   if(window.__pgaAdminSync&&__am&&__am.offsetParent!==null)window.__pgaAdminSync()}catch(e){}
@@ -17325,8 +17375,7 @@ function refresh(){var now=Date.now();
  try{if(window.__pgaChatsBadge)window.__pgaChatsBadge()}catch(e){}
  try{if(window.__pgaRefreshThread&&document.getElementById('pgaThread'))window.__pgaRefreshThread(false)}catch(e){}
  try{if(window.__pgaMyChatsLoad&&document.getElementById('pgaMyThread'))window.__pgaMyChatsLoad()}catch(e){}
- try{if(window.__waRefresh&&document.getElementById('waThread'))window.__waRefresh()}catch(e){}
- try{document.dispatchEvent(new CustomEvent('pga-push-change'))}catch(e){}}
+ try{if(window.__waRefresh&&document.getElementById('waThread'))window.__waRefresh()}catch(e){}}
 window.__pgaPushRefresh=refresh;
 window.__pgaWsSend=function(obj){if(ws&&ws.readyState===1){try{ws.send(JSON.stringify(obj));return true}catch(e){}}return false};
 function connect(){var tk=tokens();
@@ -17418,8 +17467,8 @@ function fallbackAd(slotName){
  return{link:'#',type:'house',house:true,test:deadly,
   media:[],slot:slotName,
   title:deadly?'🧪 TEST AD — PGA ESPORTS':'🦅 PGA ESPORTS',
-  sub:deadly?('Ye test banner hai · jagah: '+slotName+' · real ad aate hi sabko real banner dikhega')
-            :'FREE MATCHES · Practice · BOOYAH — apna slot book karo!'};
+  sub:deadly?('This is a test banner · slot: '+slotName+' · everyone will see the real banner once a real ad is added')
+            :'FREE MATCHES · Practice · BOOYAH — book your slot!'};
 }
 function houseAdEl(ad){var d=document.createElement('div');
  d.style.cssText='display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;'
@@ -17740,14 +17789,14 @@ function breakAdHtml(ab){
   inner='<img class="lb-admedia" src="'+esc(ab.media)+'" alt="Sponsor">';
  else inner='<div class="lb-adtest"><b style="font-size:26px;letter-spacing:1px">🦅 PGA ESPORTS</b>'
   +'<span style="font-weight:800;color:#fde68a">Sponsor Ad — Break</span>'
-  +'<span style="font-weight:700;opacity:.85">Live match thodi der me wapas</span></div>';
+  +'<span style="font-weight:700;opacity:.85">Live match will be back shortly</span></div>';
  if(ab.link)inner='<a href="'+esc(ab.link)+'" target="_blank" rel="noopener sponsored" style="position:absolute;inset:0;display:block">'+inner+'</a>';
  return '<div class="lb-video">'+inner
-  +'<span class="lb-adtag">Ad · '+left+' sec me video wapas</span></div>'}
+  +'<span class="lb-adtag">Ad · video back in '+left+' sec</span></div>'}
 function videoHtml(url){
  var ab=state&&state.adBreak;
  if(ab&&ab.until>Date.now())return breakAdHtml(ab);
- if(!url)return '<div class="lb-novid">📺 Live video jald aayega — score board neeche live chal raha hai</div>';
+ if(!url)return '<div class="lb-novid">📺 Live video coming soon — the score board below is live</div>';
  var id=ytId(url);
  if(id)return '<div class="lb-video"><iframe src="https://www.youtube.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="PGA ESPORTS Live"></iframe></div>';
  if(/\.(mp4|webm)(\?|$)/i.test(url))return '<div class="lb-video"><video src="'+esc(url)+'" controls autoplay muted playsinline></video></div>';
@@ -18473,7 +18522,7 @@ window.pgaPhoneNotify=function(title,body,tag){
   if(inApp()&&!PgaApp.notify){ /* purana app: phone notification wala hissa hi nahi hai */
     playMusic();
     if(!window.__pgaOldAppNotifWarned){window.__pgaOldAppNotifWarned=1;
-      try{toast('📱 Phone notification ke liye naya PGA ESPORTS app install karo')}catch(e){}}
+      try{toast('📱 Install the new PGA ESPORTS app for phone notifications')}catch(e){}}
     return false;
   }
   playMusic();
@@ -18695,7 +18744,7 @@ function showPill(left){
       if(q)q.remove();render()};
     document.body.appendChild(pl);
   }
-  pl.textContent='⏳ Old version band hoga '+fmt(left)+' me — Install karo';
+  pl.textContent='⏳ Old version stops in '+fmt(left)+' — Install now';
 }
 function render(){
   if(!ME||!state)return;
@@ -19113,6 +19162,530 @@ document.addEventListener('click',function(e){
  if(e.target&&e.target.closest&&e.target.closest('[data-edit-match],#adminPinBtn'))
   setTimeout(fillEdit,350)},true);
 window.__pgaFillTimers=fillEdit;
+})();
+</script>
+
+<script id="pga-phase-notify">
+/* SLOT/PASSWORD/LIVE NOTIFICATION (Abdullah 2026-12-17): timer ka har
+   kadam usi second app me dikhe — toast, ti-ti+vibrate, aur phone ki
+   asal notification band hone ke countdown ke saath. Pehli baar page
+   khulne par purane phase ki notification nahi aayegi. */
+(function(){'use strict';
+var prev={},first=true;
+function notify(title,body,tag,at){
+ try{if(typeof toast==='function')toast(title+' — '+body)}catch(e){}
+ try{if(navigator.vibrate)navigator.vibrate([120,60,120])}catch(e){}
+ try{var A=window.PgaApp;
+  if(A&&at&&typeof A.notifyCountdown==='function'&&A.notifyCountdown(title,body,tag,String(at)))return;
+  if(A&&typeof A.notify==='function')A.notify(title,body,tag);}catch(e){}}
+window.__pgaPhaseNotify=function(){
+ try{
+  (window.matches||matches||[]).forEach(function(m){
+   var p=matchPhase(m),old=prev[m.id];prev[m.id]=p.k;
+   if(first||!old||old===p.k)return;
+   if(p.k==='open')notify('🎟️ Slots OPEN — '+m.name,
+     'Slot booking is open! '+fmtCountdown((m.bookingCloseAt||m.matchTime)-pgaNow())+' left before it closes.',
+     'slot-'+m.id,m.bookingCloseAt||m.matchTime);
+   else if(p.k==='pass')notify('🔒 Booking Closed — '+m.name,
+     'Room ID / Password arrives in '+fmtCountdown(roomUnlockAt(m)-pgaNow())+'.',
+     'pass-'+m.id,roomUnlockAt(m));
+   else if(p.k==='ready'&&myBooking(m))notify('🔑 Room ID Is Out — '+m.name,
+     'Your Room ID / Password is out. The match starts in '+fmtCountdown(m.matchTime-pgaNow())+'.',
+     'room-'+m.id,m.matchTime);
+   else if(p.k==='live')notify('🔴 MATCH IS LIVE — '+m.name,
+     'The match has started, Warrior! Ends in '+fmtCountdown(matchEndAt(m)-pgaNow())+'.',
+     'live-'+m.id,matchEndAt(m));
+   else if(p.k==='finished')notify('🏁 Match Finished — '+m.name,
+     'Check the result in Rankings.','end-'+m.id,0);
+  });
+  first=false;
+ }catch(e){}};
+setInterval(function(){window.__pgaPhaseNotify()},1000);
+})();
+</script>
+<script id="pga-mic-commentary">
+/* LIVE MIC COMMENTARY (Abdullah 2026-12-17): admin phone mic -> har viewer
+   tak alag WebRTC peer, sirf audio, video waisa hi chalta rahega.
+   Signaling apne server se halka poll (~700ms, sirf mic chalte time),
+   WebSocket par bharosa nahi (backup mode me bhi chalega).
+   TURN wahi jo call ka hai (/api/call/ice-servers).
+   Awaaz default: app WebView me bina dabaye, website par Live dabane
+   wale click se audio taala khul jata hai; phir bhi na baje to bada
+   'Tap SOUND ON' button. Mic chale to AI commentary awaaz band. */
+(function(){'use strict';
+function $(id){return document.getElementById(id)}
+function tok(){try{return localStorage.getItem('pga_api_token')||''}catch(e){return ''}}
+function atok(){try{return localStorage.getItem('pga_admin_token')||''}catch(e){return ''}}
+function api(path,body,token){
+ return fetch(path,{method:'POST',
+  headers:{'Content-Type':'application/json',Authorization:'Bearer '+(token||atok()||tok())},
+  body:JSON.stringify(body||{})})
+  .then(function(r){return r.json().then(function(j){
+   if(!r.ok)throw new Error(j.error||'Server error');return j})})}
+function apiGet(path,token){
+ return fetch(path,{headers:{Authorization:'Bearer '+(token||atok()||tok())}})
+  .then(function(r){return r.json().then(function(j){
+   if(!r.ok)throw new Error(j.error||'Server error');return j})})}
+
+/* ---------- AI commentary awaaz band jab mic chal raha ho ---------- */
+window.__pgaMicAudible=false;
+function setMicAudible(on){
+ var was=window.__pgaMicAudible;window.__pgaMicAudible=!!on;
+ if(on&&!was){try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
+  try{if(window.PgaApp&&PgaApp.stopSpeak)PgaApp.stopSpeak()}catch(e){}}}
+try{
+ if(window.speechSynthesis&&!speechSynthesis.__pgaMicWrapped){
+  var origSpeak=speechSynthesis.speak.bind(speechSynthesis);
+  speechSynthesis.speak=function(u){
+   if(window.__pgaMicAudible)return; /* mic chal raha hai, AI chup */
+   return origSpeak(u)};
+  speechSynthesis.__pgaMicWrapped=true}
+}catch(e){}
+setInterval(function(){ /* app ka TTS bridge baad me aata hai, use bhi lapeto */
+ try{var A=window.PgaApp;
+  if(A&&A.speak&&!A.__pgaMicWrapped){var os=A.speak.bind(A);
+   A.speak=function(){if(window.__pgaMicAudible)return false;
+    return os.apply(null,arguments)};
+   A.__pgaMicWrapped=true}}catch(e){}},1500);
+
+/* ---------- audio taala: Live click se kholo ---------- */
+var audioCtx=null,audioUnlocked=false;
+var audioEl=document.createElement('audio');
+audioEl.id='pgaMicAudio';audioEl.autoplay=true;audioEl.playsInline=true;
+audioEl.setAttribute('playsinline','');
+audioEl.style.display='none';
+function ensureAudioEl(){if(!audioEl.parentNode&&document.body)document.body.appendChild(audioEl)}
+function unlockAudio(){
+ audioUnlocked=true;ensureAudioEl();
+ try{var AC=window.AudioContext||window.webkitAudioContext;
+  if(AC){if(!audioCtx)audioCtx=new AC();
+   if(audioCtx.state==='suspended')audioCtx.resume();
+   var b=audioCtx.createBuffer(1,1,22050),src=audioCtx.createBufferSource();
+   src.buffer=b;src.connect(audioCtx.destination);src.start(0)}}catch(e){}
+ if(viewer.stream)tryPlay()}
+document.addEventListener('click',function(e){
+ var t=e.target;
+ if(t&&t.closest&&(t.closest('[data-tab="live"]')||t.closest('#page-live')||t.closest('#pgaMicBar')))
+  unlockAudio()},true);
+
+/* ---------- ICE / TURN (call wala hi) ---------- */
+var iceCache=null,iceAt=0;
+var FALLBACK_ICE=[{urls:'stun:stun.l.google.com:19302'},
+ {urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
+function fetchIce(){
+ if(iceCache&&Date.now()-iceAt<3600000)return Promise.resolve(iceCache);
+ return Promise.race([api('/api/call/ice-servers',{}),
+   new Promise(function(_,rej){setTimeout(function(){rej(new Error('ice timeout'))},12000)})])
+  .then(function(r){if(r&&r.iceServers&&r.iceServers.length){
+    iceCache=r.iceServers;iceAt=Date.now()}return iceCache||FALLBACK_ICE})
+  .catch(function(){return iceCache||FALLBACK_ICE})}
+function tuneSdp(sdp){ /* opus ~40 kbps mono, DTX: chup time par data bache */
+ return String(sdp||'').replace(/a=fmtp:(\d+) ([^\r\n]*)/g,function(m,pt,params){
+  if(!/minptime/i.test(params)&&!/opus/i.test(m))return m;
+  var p=params.replace(/;?maxaveragebitrate=\d+/g,'').replace(/;?usedtx=[01]/g,'')
+   .replace(/;?stereo=[01]/g,'').replace(/;?sprop-stereo=[01]/g,'');
+  return 'a=fmtp:'+pt+' '+p+';maxaveragebitrate=40000;usedtx=1;stereo=0'})}
+function newPc(){
+ return new RTCPeerConnection({iceServers:iceCache||FALLBACK_ICE,
+  iceCandidatePoolSize:2,iceTransportPolicy:'all',
+  bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'})}
+function candKey(c){return (c&&c.candidate||'')+'|'+(c&&c.sdpMid||'')}
+
+/* ================= ADMIN: mic bhejna ================= */
+var mic={on:false,starting:false,stream:null,sessionId:'',peers:{},
+ pollTimer:null,pollBusy:false,wakeLock:null,msg:''};
+function peerConnected(p){
+ var st=p.pc&&(p.pc.connectionState||p.pc.iceConnectionState);
+ return st==='connected'||st==='completed'}
+function micCounts(){
+ var joined=0,listening=0;
+ Object.keys(mic.peers).forEach(function(vid){joined++;
+  if(peerConnected(mic.peers[vid]))listening++});
+ return {joined:joined,listening:listening}}
+function paintAdmin(){
+ var btn=$('pgaMicBtn'),st=$('pgaMicStatus'),pill=$('pgaMicPill');
+ var c=micCounts();
+ if(btn){btn.disabled=mic.starting;
+  btn.textContent=mic.starting?'⏳ Mic khul raha hai…'
+   :mic.on?'⏹ MIC BAND KARO':'🎙️ MIC COMMENTARY ON KARO';
+  btn.style.background=mic.on
+   ?'linear-gradient(180deg,#ff2d55,#c9184a)'
+   :'linear-gradient(180deg,#30d158,#1a9e46)';
+  btn.style.color=mic.on?'#fff':'#04150a'}
+ if(st)st.textContent=mic.msg||(mic.on
+  ?'🔴 MIC LIVE hai — 🎧 '+c.listening+' sun rahe hain · '+c.joined+' jude hain. Bolo, awaaz live page par jayegi.'
+  :'Mic band hai. Button dabao, mic permission do, phir tumhari awaaz har live viewer ko sunegi.');
+ if(pill){pill.style.display=mic.on?'flex':'none';
+  var pc=$('pgaMicPillCount');
+  if(pc)pc.textContent='🎧 '+c.listening+' sun rahe hain'}}
+function makePeer(vid){
+ var pc=newPc();
+ var peer={pc:pc,offer:'',ice:[],remoteIce:{},answerApplied:false,
+  born:Date.now(),offerSentAt:0};
+ mic.peers[vid]=peer;
+ mic.stream.getAudioTracks().forEach(function(t){
+  var sender=pc.addTrack(t,mic.stream);
+  try{var pr=sender.getParameters();
+   if(pr&&pr.encodings&&pr.encodings[0]){
+    pr.encodings[0].maxBitrate=40000;sender.setParameters(pr)}}catch(e){}});
+ pc.onicecandidate=function(e){
+  if(e.candidate&&!peer.ice.some(function(x){return candKey(x)===candKey(e.candidate)}))
+   peer.ice.push(e.candidate.toJSON?e.candidate.toJSON():e.candidate)};
+ pc.onconnectionstatechange=function(){paintAdmin();
+  if(pc.connectionState==='failed')dropPeer(vid)};
+ return pc.createOffer().then(function(off){
+  off.sdp=tuneSdp(off.sdp);
+  return pc.setLocalDescription(off)}).then(function(){
+  peer.offer=pc.localDescription.sdp;adminPoll(true)})}
+function dropPeer(vid){
+ var p=mic.peers[vid];if(!p)return;
+ delete mic.peers[vid];
+ try{p.pc.close()}catch(e){}
+ paintAdmin()}
+function adminPoll(now){
+ if(!mic.on)return;
+ if(mic.pollBusy&&!now)return;
+ mic.pollBusy=true;
+ var offers={},ice={};
+ Object.keys(mic.peers).forEach(function(vid){
+  var p=mic.peers[vid];
+  if(p.offer&&!p.answerApplied){offers[vid]=p.offer;p.offerSentAt=Date.now()}
+  if(p.ice.length&&!peerConnected(p))ice[vid]=p.ice});
+ api('/api/live-mic/admin-poll',
+   {sessionId:mic.sessionId,offers:offers,ice:ice},atok())
+  .then(function(j){
+   mic.pollBusy=false;
+   if(!mic.on)return;
+   if(!j.on){stopMicLocal('⚠️ Mic session band ho gaya — dobara ON karo');return}
+   var seen={};
+   (j.viewers||[]).forEach(function(v){
+    seen[v.vid]=true;
+    var p=mic.peers[v.vid];
+    if(!p){makePeer(v.vid).catch(function(){});return}
+    if(!v.hasOffer&&p.offerSentAt&&Date.now()-p.offerSentAt>4000
+       &&!peerConnected(p)){dropPeer(v.vid);makePeer(v.vid).catch(function(){});return}
+    if(v.answer&&!p.answerApplied){
+     p.answerApplied=true;
+     p.pc.setRemoteDescription({type:'answer',sdp:v.answer}).catch(function(){})}
+    (v.ice||[]).forEach(function(cand){
+     var k=candKey(cand);
+     if(p.remoteIce[k])return;p.remoteIce[k]=true;
+     p.pc.addIceCandidate(cand).catch(function(){})})});
+   Object.keys(mic.peers).forEach(function(vid){
+    if(!seen[vid])dropPeer(vid)});
+   paintAdmin()})
+  .catch(function(){mic.pollBusy=false})}
+function startMic(){
+ if(mic.on||mic.starting)return;
+ if(!atok()){mic.msg='⚠️ Admin login chahiye — mic sirf admin khol sakta hai';paintAdmin();return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.RTCPeerConnection){
+  mic.msg='⚠️ Is browser me mic commentary nahi chalega — Chrome use karo';paintAdmin();return}
+ mic.starting=true;mic.msg='';paintAdmin();
+ fetchIce();
+ navigator.mediaDevices.getUserMedia({audio:{
+   echoCancellation:{ideal:true},noiseSuppression:{ideal:true},
+   autoGainControl:{ideal:true},channelCount:{ideal:1}}})
+  .then(function(stream){
+   mic.stream=stream;
+   return api('/api/live-mic/start',{},atok()).then(function(j){
+    leaveViewer(false);mic.sessionId=j.sessionId;mic.on=true;mic.starting=false;
+    setMicAudible(true); /* apne phone par AI chup, warna mic me ghusega */
+    stream.getAudioTracks().forEach(function(t){
+     t.onended=function(){if(mic.on)stopMic('⚠️ Mic band ho gaya (phone/OS ne roka)')}});
+    try{if(navigator.wakeLock)navigator.wakeLock.request('screen')
+     .then(function(w){mic.wakeLock=w}).catch(function(){})}catch(e){}
+    mic.pollTimer=setInterval(function(){adminPoll()},700);
+    adminPoll(true);paintAdmin();renderBar()},
+   function(e){stream.getTracks().forEach(function(t){t.stop()});throw e})})
+  .catch(function(e){
+   mic.starting=false;
+   mic.msg='⚠️ Mic nahi khula: '+((e&&e.name==='NotAllowedError')
+    ?'mic permission band hai — browser/app settings me microphone Allow karo'
+    :(e&&e.message)||'dobara try karo');
+   paintAdmin()})}
+function stopMicLocal(msg){
+ mic.on=false;mic.sessionId='';
+ if(mic.pollTimer){clearInterval(mic.pollTimer);mic.pollTimer=null}
+ Object.keys(mic.peers).forEach(dropPeer);
+ if(mic.stream){mic.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});mic.stream=null}
+ if(mic.wakeLock){try{mic.wakeLock.release()}catch(e){}mic.wakeLock=null}
+ if(!viewer.audible)setMicAudible(false);
+ mic.msg=msg||'';paintAdmin();renderBar()}
+function stopMic(msg){
+ var was=mic.on;stopMicLocal(msg);
+ if(was)api('/api/live-mic/stop',{},atok())
+  .then(function(){checkStatus(true)}).catch(function(){})}
+window.addEventListener('pagehide',function(){
+ if(mic.on){try{fetch('/api/live-mic/stop',{method:'POST',keepalive:true,
+  headers:{'Content-Type':'application/json',Authorization:'Bearer '+atok()},
+  body:'{}'})}catch(e){}}
+ if(viewer.sessionId)leaveViewer(true)});
+
+/* admin box: Live Broadcast panel ke sabse upar, apna alag section */
+function injectAdmin(){
+ var panel=$('pgaLbAdminPanel');
+ if(!panel||$('pgaMicAdminBox'))return;
+ var d=document.createElement('div');
+ d.id='pgaMicAdminBox';d.className='lb-sec';
+ d.style.cssText='margin-top:0;border:2px solid #30d158;border-radius:18px;'
+  +'padding:14px;background:linear-gradient(165deg,rgba(48,209,88,.20),rgba(9,15,34,.97));'
+  +'box-shadow:0 0 18px rgba(48,209,88,.35)';
+ d.innerHTML='<h3 style="margin:0 0 10px;letter-spacing:1px">🎙️ MIC COMMENTARY</h3>'
+  +'<p style="opacity:.92;font-weight:700;margin:0 0 12px">Apne phone mic se bolo — '
+  +'awaaz har live viewer ke page par video ke upar sunegi. Sirf audio jata hai, '
+  +'video waisa hi chalega. Mic chalte time AI commentary awaaz band rahegi.</p>'
+  +'<button type="button" id="pgaMicBtn" style="width:100%;min-height:64px;'
+  +'border:none;border-radius:16px;font-size:20px;font-weight:900;cursor:pointer;'
+  +'background:linear-gradient(180deg,#30d158,#1a9e46);color:#04150a">'
+  +'🎙️ MIC COMMENTARY ON KARO</button>'
+  +'<p id="pgaMicStatus" style="font-weight:900;margin:12px 0 0"></p>'
+  +'<p style="opacity:.8;font-weight:700;margin:8px 0 0">Har sunne wale tak '
+  +'alag audio jata hai (~40 kbps per banda) — bheed zyada ho to tumhara '
+  +'upload utna hi zyada lagega. Screen on rakho jab mic chale.</p>';
+ panel.insertBefore(d,panel.firstChild);
+ $('pgaMicBtn').onclick=function(){mic.msg='';
+  if(mic.on)stopMic('⏹ Mic band kar diya — commentary band hai');
+  else startMic()};
+ paintAdmin()}
+function injectPill(){
+ if($('pgaMicPill')||!document.body)return;
+ var pill=document.createElement('div');
+ pill.id='pgaMicPill';
+ pill.style.cssText='position:fixed;left:50%;transform:translateX(-50%);'
+  +'bottom:96px;z-index:9995;display:none;align-items:center;gap:10px;'
+  +'background:linear-gradient(180deg,#ff2d55,#c9184a);color:#fff;'
+  +'font-weight:900;border-radius:999px;padding:10px 14px;'
+  +'box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:15px';
+ pill.innerHTML='<span>🔴🎙️ MIC LIVE</span><span id="pgaMicPillCount"></span>'
+  +'<button type="button" id="pgaMicPillStop" style="border:none;'
+  +'border-radius:999px;background:#fff;color:#c9184a;font-weight:900;'
+  +'padding:8px 14px;cursor:pointer;min-height:40px">⏹ BAND</button>';
+ document.body.appendChild(pill);
+ $('pgaMicPillStop').onclick=function(){
+  stopMic('⏹ Mic band kar diya — commentary band hai')};
+ paintAdmin()}
+
+/* ================= CLIENT: commentary sunna ================= */
+var viewer={sessionId:'',vid:'',pc:null,stream:null,answer:'',ice:[],
+ remoteIce:{},offerApplied:'',connected:false,audible:false,
+ playBlocked:false,userMuted:false,pollTimer:null,pollBusy:false,
+ knownOn:false,knownSession:'',canWatch:null,joining:false};
+function newVid(){
+ return 'v-'+Math.random().toString(36).slice(2,10)
+  +Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function tryPlay(){
+ ensureAudioEl();
+ if(!viewer.stream)return;
+ if(audioEl.srcObject!==viewer.stream)audioEl.srcObject=viewer.stream;
+ audioEl.muted=viewer.userMuted;
+ var pr=audioEl.play();
+ if(pr&&pr.then)pr.then(function(){
+   viewer.playBlocked=false;
+   viewer.audible=!viewer.userMuted;
+   if(viewer.audible)setMicAudible(true);
+   renderBar()}).catch(function(){
+   viewer.playBlocked=true;viewer.audible=false;
+   if(!mic.on)setMicAudible(false);
+   renderBar()})}
+function viewerPc(){
+ if(viewer.pc)return viewer.pc;
+ var pc=newPc();viewer.pc=pc;
+ pc.ontrack=function(e){
+  viewer.stream=e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]);
+  tryPlay();renderBar()};
+ pc.onicecandidate=function(e){
+  if(e.candidate&&!viewer.ice.some(function(x){return candKey(x)===candKey(e.candidate)}))
+   viewer.ice.push(e.candidate.toJSON?e.candidate.toJSON():e.candidate)};
+ pc.onconnectionstatechange=function(){
+  var st=pc.connectionState;
+  viewer.connected=(st==='connected'||st==='completed');
+  if(st==='failed'&&viewer.sessionId){
+   var sid=viewer.sessionId;
+   leaveViewer(false);
+   setTimeout(function(){
+    if(viewer.knownOn&&!viewer.sessionId)joinViewer(sid)},1500)}
+  renderBar()};
+ return pc}
+function joinViewer(sessionId){
+ if(mic.on)return; /* apna mic chal raha hai, khud ko mat suno */
+ if(viewer.sessionId===sessionId&&viewer.pollTimer)return;
+ leaveViewer(false);
+ viewer.sessionId=sessionId;viewer.vid=newVid();
+ viewer.answer='';viewer.ice=[];viewer.remoteIce={};
+ viewer.offerApplied='';viewer.connected=false;viewer.playBlocked=false;
+ fetchIce();
+ viewer.pollTimer=setInterval(viewerPoll,700);
+ viewerPoll();renderBar()}
+function leaveViewer(sendLeave){
+ var sid=viewer.sessionId,vid=viewer.vid;
+ if(viewer.pollTimer){clearInterval(viewer.pollTimer);viewer.pollTimer=null}
+ if(sendLeave&&sid&&vid){
+  try{fetch('/api/live-mic/viewer-poll',{method:'POST',keepalive:true,
+   headers:{'Content-Type':'application/json',
+    Authorization:'Bearer '+(atok()||tok())},
+   body:JSON.stringify({sessionId:sid,vid:vid,leave:true})})}catch(e){}}
+ viewer.sessionId='';viewer.vid='';viewer.answer='';viewer.ice=[];
+ viewer.offerApplied='';viewer.connected=false;viewer.stream=null;
+ viewer.audible=false;viewer.playBlocked=false;
+ if(viewer.pc){try{viewer.pc.close()}catch(e){}viewer.pc=null}
+ try{audioEl.pause();audioEl.srcObject=null}catch(e){}
+ if(!mic.on)setMicAudible(false);
+ renderBar()}
+function viewerPoll(){
+ if(!viewer.sessionId||viewer.pollBusy)return;
+ viewer.pollBusy=true;
+ var body={sessionId:viewer.sessionId,vid:viewer.vid};
+ if(viewer.answer&&!viewer.connected)body.answer=viewer.answer;
+ if(viewer.ice.length&&!viewer.connected)body.ice=viewer.ice;
+ api('/api/live-mic/viewer-poll',body)
+  .then(function(j){
+   viewer.pollBusy=false;
+   if(!viewer.sessionId)return;
+   if(!j.on){viewer.knownOn=false;leaveViewer(false);renderBar();return}
+   if(j.offer&&j.offer!==viewer.offerApplied){
+    if(viewer.pc&&viewer.offerApplied){
+     /* naya offer = admin ne peer dobara banaya, hum bhi fresh bano */
+     try{viewer.pc.close()}catch(e){}
+     viewer.pc=null;viewer.answer='';viewer.ice=[];viewer.remoteIce={};
+     viewer.connected=false}
+    viewer.offerApplied=j.offer;
+    var pc=viewerPc();
+    pc.setRemoteDescription({type:'offer',sdp:j.offer})
+     .then(function(){return pc.createAnswer()})
+     .then(function(ans){ans.sdp=tuneSdp(ans.sdp);
+      return pc.setLocalDescription(ans)})
+     .then(function(){viewer.answer=pc.localDescription.sdp;viewerPoll()})
+     .catch(function(){})}
+   (j.ice||[]).forEach(function(cand){
+    var k=candKey(cand);
+    if(viewer.remoteIce[k])return;viewer.remoteIce[k]=true;
+    if(viewer.pc)viewer.pc.addIceCandidate(cand).catch(function(){})});
+   renderBar()})
+  .catch(function(){viewer.pollBusy=false})}
+
+/* mic on/off pata karo: push-change par turant, warna halka check */
+var statusBusy=false,statusAt=0;
+function checkStatus(force){
+ if(!tok()&&!atok())return;
+ if(statusBusy)return;
+ if(!force&&Date.now()-statusAt<900)return;
+ statusBusy=true;statusAt=Date.now();
+ apiGet('/api/live-mic/status')
+  .then(function(j){
+   statusBusy=false;
+   viewer.canWatch=j.canWatch;
+   var wasOn=viewer.knownOn;
+   viewer.knownOn=!!j.on;
+   viewer.knownSession=j.on?(j.sessionId||''):'';
+   if(!j.on&&viewer.sessionId)leaveViewer(false);
+   maybeJoin();
+   if(wasOn!==viewer.knownOn)renderBar();
+   renderBar()})
+  .catch(function(){statusBusy=false})}
+function maybeJoin(){
+ var page=$('page-live');
+ if(viewer.knownOn&&viewer.knownSession&&!mic.on
+    &&page&&page.classList.contains('on')
+    &&viewer.sessionId!==viewer.knownSession)
+  joinViewer(viewer.knownSession)}
+document.addEventListener('pga-push-change',function(){checkStatus(false)});
+document.addEventListener('click',function(e){
+ var t=e.target;
+ if(t&&t.closest&&t.closest('[data-tab="live"]'))
+  setTimeout(function(){checkStatus(true)},80)});
+setInterval(function(){
+ var page=$('page-live');
+ if((page&&page.classList.contains('on'))||viewer.knownOn||mic.on)
+  checkStatus(false)},12000);
+
+/* client bar: live box ke upar, box ke bahar (render se na ude) */
+var barKey='';
+function renderBar(){
+ var page=$('page-live'),box=$('pgaLbBox');
+ var bar=$('pgaMicBar');
+ if(!page||!box||viewer.canWatch===false){
+  if(bar)bar.style.display='none';
+  if(!box&&viewer.sessionId)leaveViewer(true);
+  return}
+ if(!bar){
+  bar=document.createElement('div');bar.id='pgaMicBar';
+  bar.style.cssText='margin:16px 0 0;border-radius:16px;padding:12px 14px;'
+   +'font-weight:900;text-align:center;border:1.5px solid rgba(255,255,255,.18);'
+   +'background:linear-gradient(165deg,rgba(20,28,52,.95),rgba(9,15,34,.97));color:#fff';
+  box.parentNode.insertBefore(bar,box)}
+ if(bar.nextSibling!==box&&box.parentNode)box.parentNode.insertBefore(bar,box);
+ bar.style.display='block';
+ var key,html;
+ if(mic.on){
+  key='own';
+  html='🔴🎙️ Your mic is LIVE — viewers can hear you';
+ }else if(!viewer.knownOn){
+  key='off';
+  html='<span style="opacity:.85">🎙️ Live commentary is OFF</span>';
+ }else if(viewer.playBlocked&&!viewer.userMuted){
+  key='blocked';
+  html='<button type="button" id="pgaMicSoundBtn" style="width:100%;'
+   +'min-height:64px;border:none;border-radius:16px;font-size:20px;'
+   +'font-weight:900;cursor:pointer;color:#04150a;'
+   +'background:linear-gradient(180deg,#30d158,#1a9e46)">'
+   +'🔊 Tap SOUND ON to hear live commentary</button>';
+ }else if(viewer.audible){
+  key='on';
+  html='🔴🎙️ LIVE COMMENTARY ON — you are hearing the admin '
+   +'<button type="button" id="pgaMicMuteBtn" style="margin-left:10px;'
+   +'border:1.5px solid rgba(255,255,255,.4);background:transparent;'
+   +'color:#fff;border-radius:999px;padding:8px 16px;font-weight:900;'
+   +'cursor:pointer;min-height:44px">🔇 Mute</button>';
+ }else if(viewer.userMuted){
+  key='muted';
+  html='🔇 Commentary muted '
+   +'<button type="button" id="pgaMicMuteBtn" style="margin-left:10px;'
+   +'border:none;border-radius:999px;padding:10px 18px;font-weight:900;'
+   +'cursor:pointer;min-height:44px;color:#04150a;'
+   +'background:linear-gradient(180deg,#30d158,#1a9e46)">🔊 Sound on</button>';
+ }else{
+  key='connecting';
+  html='🎙️ Live commentary connecting…'}
+ if(key!==barKey){barKey=key;bar.innerHTML=html;
+  var sb=$('pgaMicSoundBtn');
+  if(sb)sb.onclick=function(){viewer.userMuted=false;unlockAudio();tryPlay()};
+  var mb=$('pgaMicMuteBtn');
+  if(mb)mb.onclick=function(){
+   viewer.userMuted=!viewer.userMuted;
+   if(viewer.userMuted){viewer.audible=false;audioEl.muted=true;
+    if(!mic.on)setMicAudible(false);renderBar()}
+   else{unlockAudio();tryPlay()}}}}
+
+setInterval(function(){injectAdmin();injectPill();
+ var page=$('page-live');
+ if(page&&!page.classList.contains('on')&&viewer.sessionId&&!mic.on)
+  leaveViewer(true);
+ maybeJoin();renderBar()},1000);
+ensureAudioEl();
+checkStatus(true);
+
+/* test/debug ke liye asal state (password/token kabhi nahi) */
+window.__pgaMicDebug=function(){
+ var c=micCounts();
+ return {micOn:mic.on,micPeers:c.joined,micListening:c.listening,
+  viewerKnownOn:viewer.knownOn,viewerJoined:!!viewer.sessionId,
+  viewerConnected:viewer.connected,viewerAudible:viewer.audible,
+  playBlocked:viewer.playBlocked,audioPaused:audioEl.paused,
+  hasStream:!!viewer.stream,
+  audioTracks:viewer.stream?viewer.stream.getAudioTracks().length:0,
+  audioUnlocked:audioUnlocked,micAudibleFlag:!!window.__pgaMicAudible}};
+window.__pgaMicStats=function(){
+ var jobs=[];
+ if(viewer.pc)jobs.push(viewer.pc.getStats().then(function(st){
+  var bytes=0;st.forEach(function(r){
+   if(r.type==='inbound-rtp'&&r.kind==='audio')bytes+=r.bytesReceived||0});
+  return {side:'viewer',bytesReceived:bytes}}));
+ Object.keys(mic.peers).forEach(function(vid){
+  jobs.push(mic.peers[vid].pc.getStats().then(function(st){
+   var bytes=0;st.forEach(function(r){
+    if(r.type==='outbound-rtp'&&r.kind==='audio')bytes+=r.bytesSent||0});
+   return {side:'admin',vid:vid,bytesSent:bytes}}))});
+ return Promise.all(jobs)};
 })();
 </script>
 </body>

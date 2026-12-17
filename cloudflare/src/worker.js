@@ -147,7 +147,7 @@ async function fcmToken(env) {
   fcmAccess = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
   return fcmAccess.token;
 }
-async function sendFcm(env, db, targets, title, body) {
+async function sendFcm(env, db, targets, title, body, extra) {
   const sa = fcmServiceAccount(env);
   if (!sa) { fcmLast = { at: Date.now(), sent: 0, failed: 0, error: 'secret-not-set' }; return fcmLast; }
   let rows = [];
@@ -195,7 +195,7 @@ async function sendFcm(env, db, targets, title, body) {
              app band/background me system khud notification dikhata tha
              aur music nahi bajta tha. Data-only se app ki service har
              state me notification banati hai aur music bajati hai. */
-          data: { title: String(title || 'PGA ESPORTS'), body: String(body || '') },
+          data: { title: String(title || 'PGA ESPORTS'), body: String(body || ''), ...(extra&&extra.countdownTo?{countdownTo:String(extra.countdownTo)}:{}), ...(extra&&extra.tag?{tag:String(extra.tag)}:{}) },
           android: { priority: 'high', ttl: '86400s' },
         } }),
       });
@@ -311,12 +311,19 @@ export class PgaServer {
     try { await this.ctx.storage.setAlarm(Date.now() + this.alarmDelay()); } catch (e) {}
   }
   alarmDelay() {
+    // agle timer event par theek usi second alarm — slot khulna, password,
+    // live start/end ki notification der se na jaye
     try {
-      const nowMs = Date.now();
+      const nowMs = Date.now(); let next = 0;
       for (const m of this.core.db.prepare('SELECT match_time,opts FROM matches').all()) {
+        let o = {}; try { o = JSON.parse(m.opts || '{}'); } catch (e) {}
         const start = m.match_time ? new Date(m.match_time).getTime() : 0;
-        if (start && start - nowMs < 15 * 60000 && nowMs < start + 2 * 3600000) return 60000;
+        const evs = [o.bookingOpenAt, o.bookingCloseAt, o.passwordAt, o.endTime]
+          .map((x) => x ? new Date(x).getTime() : 0)
+          .concat(start ? [start, start - 10 * 60000] : []);
+        for (const t of evs) if (t > nowMs && (!next || t < next)) next = t;
       }
+      if (next) return Math.max(2000, Math.min(next - nowMs + 300, 10 * 60000));
     } catch (e) {}
     return 10 * 60000;
   }
@@ -349,12 +356,12 @@ export class PgaServer {
        copy lo — call par aur jaldi. */
     try {
       const pth = new URL(request.url).pathname;
-      const call = pth.startsWith('/api/call/');
+      const call = pth.startsWith('/api/call/') || pth.startsWith('/api/live-mic/'); /* mic signaling bhi taaza */
       const need = call ? 1000 : 8000;
       const clock = call ? '_lastRefreshCall' : '_lastRefresh';
       if (this.core.refreshFromTurso && Date.now() - (this[clock] || 0) > need) {
         this[clock] = Date.now();
-        await this.core.refreshFromTurso(pth.startsWith('/api/call/')
+        await this.core.refreshFromTurso(call
           ? ['settings','accounts','sessions','admins','admin_sessions','call_history']
           : null).catch(() => {});
       }
@@ -372,7 +379,9 @@ export class PgaServer {
     const out = await done;
     // POST ke baad sab push clients ko fresh data ka signal (call signaling bhi)
     if (request.method === 'POST') {
-      this.broadcastChange();
+      /* mic signaling poll (700ms) par push nahi — sirf start/stop par */
+      if (!url.pathname.startsWith('/api/live-mic/') || url.pathname === '/api/live-mic/start' || url.pathname === '/api/live-mic/stop')
+        this.broadcastChange();
       // Turso journal pakka flush ho, DO so jaye tab bhi (waitUntil)
       this.ctx.waitUntil(this.core.flushJournal().catch(() => {}));
     }
@@ -427,7 +436,7 @@ export class PgaServer {
   }
   pushSocket(request, url) {
     if (request.headers.get('Upgrade') !== 'websocket')
-      return new Response('websocket chahiye', { status: 426 });
+      return new Response('websocket required', { status: 426 });
     const pair = new WebSocketPair();
     const { adm, deadly } = this.lbAuth({}, {
       t: url.searchParams.get('t') || '', a: url.searchParams.get('a') || '',
@@ -441,7 +450,7 @@ export class PgaServer {
   }
   audioSocket(request, url) {
     if (request.headers.get('Upgrade') !== 'websocket')
-      return new Response('websocket chahiye', { status: 426 });
+      return new Response('websocket required', { status: 426 });
     // Original v0.69 relay wala hi auth/side check
     const token = url.searchParams.get('token') || '';
     const callId = url.searchParams.get('callId') || '';
@@ -453,11 +462,11 @@ export class PgaServer {
     if (!c) { try { const r = this.core.db.prepare('SELECT v FROM settings WHERE k=?').get('call:' + callId);
       if (r) { c = JSON.parse(r.v); calls.set(callId, c); } } catch (e) {} }
     if ((!adm && !acc) || !c || (c.state !== 'connected' && c.state !== 'ringing'))
-      return new Response('call nahi mila', { status: 403 });
+      return new Response('call not found', { status: 403 });
     const meKey = adm ? ('admin:' + adm.id) : ('uid:' + acc.uid);
     const side = c.callerKey === meKey ? 'caller'
       : ((c.calleeKey === meKey || (adm && !c.fromAdmin) || (acc && c.fromAdmin && c.toUid === acc.uid)) ? 'callee' : null);
-    if (!side) return new Response('side nahi', { status: 403 });
+    if (!side) return new Response('no side', { status: 403 });
     // purana socket usi side ka band karo (reconnect case)
     for (const ws of this.ctx.getWebSockets('audio:' + callId)) {
       const att = ws.deserializeAttachment() || {};
@@ -574,7 +583,20 @@ export class PgaServer {
             '🏁 Match Ended — ' + m.name,
             'The match is over. Check Rankings for the result.');
       }
-      // Room unlock: match se 10 minute pehle, sirf booked captain ko
+      // SLOT OPEN (Abdullah 2026-12-17): booking timer khulte hi phone par
+      // notification vibrate ke saath, band hone ka countdown chalta hua
+      // (v1.14+; purane par time likha aayega). Test match upar hi skip hai.
+      const bookOpenAt = o.bookingOpenAt ? new Date(o.bookingOpenAt).getTime() : 0;
+      const bookCloseAt = o.bookingCloseAt ? new Date(o.bookingCloseAt).getTime() : start;
+      const bookOn = !!(start && o.bookingEnabled !== false && bookOpenAt
+        && nowMs >= bookOpenAt && nowMs < bookCloseAt);
+      if (!first && bookOn && !prev.book)
+        await sendFcm(this.env, db, { all: true },
+          '🎟️ Slots OPEN — ' + m.name,
+          'Slot booking is open, Warrior! '
+          + fmtCd(bookCloseAt - nowMs) + ' left before booking closes — book your slot now!',
+          { countdownTo: bookCloseAt, tag: 'slot-' + m.id });
+      // Room unlock: password timer khatam, sirf booked captain ko
       const unlockAt = start ? (o.passwordAt ? new Date(o.passwordAt).getTime() : start - 10 * 60000) : 0;
       const unlocked = !!(start && nowMs >= unlockAt && nowMs < end);
       if (!first && unlocked && !prev.unlock && (m.room_id || m.room_pass || m.room_qr)) {
@@ -584,11 +606,11 @@ export class PgaServer {
           await sendFcm(this.env, db, { accountIds: [bk.captain_id] },
             '🔓 Room ID Unlocked — ' + m.name,
             'Your Slot ' + bk.slot + ' Room ID / Password / QR is open now. '
-            + 'Match starts in ' + fmtCd(start - nowMs) + '. Join on time!');
+            + 'Match starts in ' + fmtCd(start - nowMs) + '. Join on time!', { countdownTo: start, tag: 'room-' + m.id });
         }
       }
-      if (prev.st !== st || prev.unlock !== unlocked) {
-        state[m.id] = { st, unlock: unlocked }; changed = true;
+      if (prev.st !== st || prev.unlock !== unlocked || prev.book !== bookOn) {
+        state[m.id] = { st, unlock: unlocked, book: bookOn }; changed = true;
       }
     }
     if (changed || first) setSet('push_match_ev', JSON.stringify(state));
@@ -663,7 +685,7 @@ async function makeIsolateCore(env) {
   await core.initPromise;
   return core;
 }
-let isoQueue = Promise.resolve(), isoRefreshAt = 0; const isoTableAt = {};
+let isoQueue = Promise.resolve(), isoRefreshAt = 0; const isoTableAt = {}; let isoStampSeen = null;
 /* LIVE SYNC JAD: pehle ek hi ghadi thi — har 1 second wala session-check
    use reset kar deta tha, isliye matches/bookings/notifications ki copy
    kabhi taaza hi nahi hoti thi. Ab har table ki apni ghadi hai. */
@@ -685,15 +707,36 @@ async function isolateFetchInner(request, env, ctx) {
   try {
     let tables = null, maxAge = 500;
     if (pth === '/api/session-check' || pth === '/api/login') { tables = ['sessions','accounts']; maxAge = 500; }
-    else if (pth.startsWith('/api/call/')) { tables = ['settings','accounts','sessions','admins','admin_sessions','call_history','notifications','tickets']; maxAge = 700; }
-    else if (request.method === 'POST' && !pth.startsWith('/api/analytics')) { tables = null; maxAge = 800; }
+    else if (pth === '/api/live-broadcast' || pth === '/api/admin/live-broadcast') { tables = ['settings','sessions','accounts','admins','admin_sessions','matches','bookings']; maxAge = 250; }
+    else if (pth === '/api/call/audio-chunk') { tables = ['settings','accounts','sessions','admins','admin_sessions']; maxAge = 0; } /* BACKUP AWAAZ: chunk dusre isolate se turant dikhe, warna awaaz atke */
+    else if (pth.startsWith('/api/call/') || pth.startsWith('/api/live-mic/')) { tables = ['settings','accounts','sessions','admins','admin_sessions','call_history','notifications','tickets']; maxAge = 700; }
+    else if (request.method === 'POST' && !pth.startsWith('/api/analytics')) {
+      // POST par pura database taaza karna hi 5-10 second ki jad tha.
+      // Sirf wahi table jo is kaam ko chahiye.
+      if (pth.includes('/matches') || pth === '/api/admin/room' || pth === '/api/book' || pth === '/api/cancel-booking')
+        tables = ['matches','bookings','settings','admin_sessions','sessions','accounts','notifications','records'];
+      else if (pth.includes('broadcast') || pth.includes('message') || pth.includes('support') || pth.includes('chat'))
+        tables = ['notifications','tickets','accounts','settings','admin_sessions','sessions','push_tokens'];
+      else if (pth.includes('live-broadcast')) tables = ['settings','admin_sessions','sessions','matches','bookings','accounts'];
+      else tables = null;
+      maxAge = 800; }
     else if (pth.startsWith('/api/admin/')) { tables = ['accounts','admins','admin_sessions','matches','bookings','notifications','tickets','proofs','settings','call_history','match_records','records','clips','reset_requests']; maxAge = 500; }
     else { tables = ['accounts','matches','bookings','settings','sessions','notifications','tickets','match_records']; maxAge = 500; }
     const ALL = ['match_records','call_history','accounts','admins','matches','settings','sessions','admin_sessions','bookings','tickets','records','reset_requests','clips','notifications','proofs','otp_codes','analytics_daily','analytics_seen','push_tokens'];
-    const want = (tables || ALL).filter((t) => Date.now() - (isoTableAt[t] || 0) > maxAge);
+    let want = (tables || ALL).filter((t) => Date.now() - (isoTableAt[t] || 0) > maxAge);
     if (want.length && isoCore.refreshFromTurso) {
-      await isoCore.refreshFromTurso(want).catch(() => {});
-      const n = Date.now(); want.forEach((t) => { isoTableAt[t] = n; }); isoRefreshAt = n;
+      // STAMP GATE: dusre isolate ne kuch badla hi nahi to bhaari refresh
+      // bilkul nahi — sirf EK stamp row padho. Yahi backup mode ko tez
+      // karega, warna har request pura data kheechti thi.
+      let stamp = null;
+      try { stamp = await readStamp(env, url); } catch (e) {}
+      if (stamp && isoStampSeen === stamp) {
+        const n = Date.now(); want.forEach((t) => { isoTableAt[t] = n; });
+      } else {
+        await isoCore.refreshFromTurso(want).catch(() => {});
+        const n = Date.now(); want.forEach((t) => { isoTableAt[t] = n; }); isoRefreshAt = n;
+        if (stamp) isoStampSeen = stamp;
+      }
     }
   } catch (e) {}
   const bodyBuf = request.method === 'POST' ? Buffer.from(await request.arrayBuffer()) : null;
@@ -703,7 +746,10 @@ async function isolateFetchInner(request, env, ctx) {
   req._emit();
   await p;
   const out = await done;
-  if (request.method === 'POST') { try { await isoCore.flushJournal(); } catch (e) {} }
+  if (request.method === 'POST') { try { await isoCore.flushJournal(); } catch (e) {}
+    // apna likha stamp yaad rakho taaki agla request khud ko taaza na kare
+    try { const st = globalThis.__pgaDataStamp;
+      if (st) { isoStampSeen = st; __stampCache = { v: st, at: Date.now() }; } } catch (e) {} }
   const headers = new Headers(out.headers);
   headers.set('X-PGA-Mode', 'isolate-fallback');
   return new Response(out.body, { status: out.status, headers });
@@ -790,12 +836,12 @@ export default {
       // OPTIONS preflight: sirf allowed origin ko haan, baaki ko saaf na
       if (request.method === 'OPTIONS') {
         if (allowed) return new Response(null, { status: 204, headers: corsHeaders(origin) });
-        return new Response('origin allowed nahi', { status: 403, headers: { Vary: 'Origin' } });
+        return new Response('origin not allowed', { status: 403, headers: { Vary: 'Origin' } });
       }
       // WebSocket par CORS nahi hota, isliye Origin khud check karo:
       // allowed Firebase origin, same-origin, ya bina Origin (native/test) chalega
       if (request.headers.get('Upgrade') === 'websocket' && origin && !allowed && !sameOrigin)
-        return new Response('origin allowed nahi', { status: 403 });
+        return new Response('origin not allowed', { status: 403 });
       const id = env.PGA_SERVER.idFromName('pga-esports-main-v2');
       let res;
       try {

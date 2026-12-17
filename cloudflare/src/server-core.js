@@ -134,7 +134,7 @@ db.prepare=sql=>{let st=stmtCache.get(sql);if(st)return st;st=rawPrepare(sql);
      const tb=tm&&tm[1].toLowerCase();
      const key=tb==='settings'?String(args[0]||''):'';
      if(['matches','bookings','notifications','tickets','accounts','settings','match_records','records','proofs','call_history','admins','clips','reset_requests'].includes(tb)
-        &&key!=='data_stamp'&&!/^(call:|push_match_ev$|notif_hidden_)/.test(key)){
+        &&key!=='data_stamp'&&!/^(call:|live_mic_sig$|push_match_ev$|notif_hidden_)/.test(key)){
       const stamp=Date.now()+'-'+Math.random().toString(36).slice(2,8);
       const sq='INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v';
       rawPrepare(sq).run('data_stamp',stamp);queueJournal(sq,['data_stamp',stamp],null);
@@ -560,7 +560,7 @@ function pubMatch(m,a,admin){const md=MODES[m.mode]||MODES.squad;let o={};try{o=
  const mine=a?isBooked(m,a):null,vis=roomVisible(m)&&(admin||!!mine);
  return{id:m.id,silent:isSilentMatch(m),title:m.name,name:m.name,type:m.type||'free',map:m.map||'Bermuda',note:(m.type==='free'?'No Prize Pool · Only Practice':''),mode:m.mode,slots:md.slots,perSlot:md.perSlot,booked,matchTime:m.match_time,matchEndTime:o.endTime||null,bookingOpen:bookingOpen(m),bookingOpenAt:o.bookingOpenAt||null,bookingCloseAt:o.bookingCloseAt||null,passwordAt:o.passwordAt||null,bookingEnabled:o.bookingEnabled!==false,serverTime:Date.now(),minRank:o.minRank||'Diamond',perspective:o.perspective||'TPP',charSkill:o.charSkill||'On',gunAttr:o.gunAttr||'Off',headshotOnly:o.headshotOnly||'Off',airdrop:o.airdrop||'On',roomType:o.roomType||'Custom Room',entryPrice:m.entry_price||0,prizePool:m.prize_pool||0,extraRules:o.extraRules||[],createdAt:m.created?new Date(m.created).getTime():null,
  myBooking:mine?{slot:mine.slot,team:mine.team,players:JSON.parse(mine.players),rank:mine.rank||''}:null,
- room:vis?{roomId:m.room_id,password:m.room_pass,qr:m.room_qr||''}:null,roomLocked:!vis,roomNote:'Chaaro bande group me rehkar join karo — bina chaaro ke join nahi hoga, ye esports tournament hai, normal custom nahi.',
+ room:vis?{roomId:m.room_id,password:m.room_pass,qr:m.room_qr||''}:null,roomLocked:!vis,roomNote:'All four players must join together as a group — without all four, joining will not work. This is an esports tournament, not a normal custom.',
  ...(admin?{connectCode:ensureConnectCode(m),roomId:m.room_id||'',roomPass:m.room_pass||'',roomQr:m.room_qr||''}:{})}}
 function saveMatch(b,existing){const name=String(b.name||b.title||(existing&&existing.name)||'').trim().slice(0,60);
  if(!name)return{error:'Match name is required'};
@@ -774,7 +774,7 @@ const __pgaHandler=async(req,res)=>{
     const takenUids=new Set();for(const bk of db.prepare('SELECT players FROM bookings WHERE match_id=?').all(m.id)){try{JSON.parse(bk.players).forEach(pl=>takenUids.add(String(pl.uid)))}catch{}}
     const dupP=norm.find(x=>takenUids.has(x.uid));if(dupP)return send(res,409,{error:'Player UID '+dupP.uid+' is already booked in another squad in '+m.name+'. One UID can play in only one squad.'});
    db.prepare('INSERT INTO bookings(slot,team,captain_id,players,created,rank,mode,match_id) VALUES(?,?,?,?,?,?,?,?)').run(slot,b.team,a.id,JSON.stringify(norm),now(),b.rank||'',m.mode,m.id);
-   for(const rid of squadRegIds(norm,a.id)){db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(rid);playerNotif(rid,'🎟️ '+m.name+' slot '+slot+' booked — +50 XP! Squad ke registered player ko XP mil gaya.','winner')} /* +50 XP squad ke registered sab ko ek baar, unregistered ko nahi */
+   for(const rid of squadRegIds(norm,a.id)){db.prepare('UPDATE accounts SET xp=COALESCE(xp,0)+50 WHERE id=?').run(rid);playerNotif(rid,'🎟️ '+m.name+' slot '+slot+' booked — +50 XP! Registered squad players received the XP.','winner')} /* +50 XP squad ke registered sab ko ek baar, unregistered ko nahi */
    db.prepare('INSERT INTO records(title,detail,created) VALUES(?,?,?)').run(m.name+' booking',(MODES[m.mode].label)+' Slot '+slot+' '+b.team,now());
    db.prepare('INSERT INTO notifications(text,slot,team,created) VALUES(?,?,?,?)').run('🎟️ '+m.name+' — Slot '+slot+' booked by '+b.team+' ('+MODES[m.mode].label+', Captain '+a.name+', UID '+a.uid+(b.rank?', Rank '+b.rank:'')+')',slot,b.team,now());
    pgaBump('bookings');return send(res,200,{ok:true,matchId:m.id,slot,team:b.team});
@@ -829,7 +829,7 @@ const __pgaHandler=async(req,res)=>{
    const r=db.prepare('INSERT INTO tickets(account_id,msg,proof,created,uid,ign,quote_text,quote_who) VALUES(?,?,?,?,?,?,?,?)')
      .run(acc?acc.id:null,msg,proofData,now(),uid,acc?acc.name:String(b.ign||'Guest'),String(b.quote||'').slice(0,300),String(b.quoteWho||'').slice(0,60));
    db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('💬 Support message — UID '+uid+': '+msg.slice(0,120),now());
-   return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid,reply:'Ticket sent to admin ✅ Admin ka jawab isi chat me UID par aayega.'});
+   return send(res,200,{ok:true,id:Number(r.lastInsertRowid),uid,reply:'Ticket sent to admin ✅ The admin reply will come to your UID in this chat.'});
   }
   if(p==='/api/support/presence'){
    const a=auth(req);const uid=a?String(a.uid):String(u.searchParams.get('uid')||'').replace(/\D/g,'');
@@ -1065,6 +1065,114 @@ const __pgaHandler=async(req,res)=>{
     if(slot.booyah)lbEvent(s,'booyah','BOOYAH! '+slot.team+' ne match jeet liya hai! '+slot.kills+' kills ke saath champion!');
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    return send(res,400,{error:'Unknown action'})}
+  /* ===== LIVE MIC COMMENTARY (Abdullah 2026-12-17): admin phone mic ->
+     har viewer tak alag WebRTC peer (sirf audio). Signaling settings
+     table me chhota state (live_mic_sig, stamp se bahar taaki poll se
+     push ki baadh na aaye) + live_mic_on (start/stop par stamp badle,
+     khula page turant jaane). WebSocket par bharosa nahi — backup
+     isolate mode me bhi ~700ms halka poll chalega, sirf mic chalte time.
+     TURN wahi jo call ka hai: /api/call/ice-servers.
+     Sunne ka gate wahi jo Live Broadcast ka hai: admin + Deadly.
+     Mic kholna sirf admin token se, server par pakka check. ===== */
+  if(p.startsWith('/api/live-mic/')){
+   const micAdm=adminAuth(req);
+   const micAcc=micAdm?null:authLite(req);
+   const micDeadly=!!(micAcc&&(String(micAcc.uid)==='8777611118'||micAcc.pgaid==='#10001'));
+   const canListen=!!(micAdm||micDeadly);
+   const micNow=Date.now();
+   const micLoad=()=>{const s=parseJ(getSet('live_mic_sig','null'));
+     return s&&typeof s==='object'&&s.viewers?s:null};
+   const micSave=async s=>{s.rev=(s.rev||0)+1;setSet('live_mic_sig',JSON.stringify(s));await flushJournal().catch(()=>{})};
+   const micFresh=s=>!!(s&&s.on&&micNow-(s.adminBeat||0)<20000);
+   const micPrune=s=>{let changed=false;
+     for(const vid of Object.keys(s.viewers||{})){
+       if(micNow-(s.viewers[vid].beat||0)>30000){delete s.viewers[vid];changed=true}}
+     return changed};
+   const micListeners=s=>Object.values(s.viewers||{}).filter(v=>v.answer).length;
+   const micKey=()=>crypto.createHash('sha256').update(String(req.headers.authorization||'')).digest('hex').slice(0,16);
+   if(p==='/api/live-mic/status'&&req.method==='GET'){
+     if(!micAdm&&!micAcc)return send(res,401,{error:'Please log in first'});
+     if(!canListen)return send(res,200,{on:false,canWatch:false});
+     const s=micLoad();
+     return send(res,200,{on:micFresh(s),canWatch:true,
+       sessionId:micFresh(s)?s.sessionId:'',startedAt:micFresh(s)?s.startedAt:null,
+       listeners:micAdm&&s?micListeners(s):undefined,serverTime:micNow})}
+   if(p==='/api/live-mic/start'&&req.method==='POST'){
+     if(!micAdm)return send(res,401,{error:'Admin login required — mic sirf admin khol sakta hai'});
+     const old=micLoad();
+     if(micFresh(old)&&old.adminKey!==micKey())
+       return send(res,409,{error:'Mic commentary pehle se chal raha hai (dusra admin phone). Pehle wahan se band karo.'});
+     const s={on:true,sessionId:'mic-'+crypto.randomBytes(8).toString('hex'),
+       adminId:micAdm.id,adminKey:micKey(),startedAt:micNow,adminBeat:micNow,viewers:{},rev:(old&&old.rev)||0};
+     await micSave(s);
+     setSet('live_mic_on',JSON.stringify({on:true,sessionId:s.sessionId,at:micNow}));
+     await flushJournal().catch(()=>{});
+     return send(res,200,{ok:true,sessionId:s.sessionId,startedAt:micNow})}
+   if(p==='/api/live-mic/stop'&&req.method==='POST'){
+     if(!micAdm)return send(res,401,{error:'Admin login required'});
+     const s=micLoad();
+     if(s&&s.on){s.on=false;s.viewers={};s.adminBeat=0;await micSave(s)}
+     setSet('live_mic_on',JSON.stringify({on:false,at:micNow}));
+     await flushJournal().catch(()=>{});
+     return send(res,200,{ok:true,on:false})}
+   if(p==='/api/live-mic/admin-poll'&&req.method==='POST'){
+     if(!micAdm)return send(res,401,{error:'Admin login required'});
+     const s=micLoad();
+     if(!s||!s.on||s.sessionId!==String(b.sessionId||'')||s.adminKey!==micKey())
+       return send(res,200,{on:false});
+     let dirty=micPrune(s);
+     const offers=b.offers&&typeof b.offers==='object'?b.offers:{};
+     const iceMap=b.ice&&typeof b.ice==='object'?b.ice:{};
+     for(const vid of Object.keys(offers)){
+       const v=s.viewers[vid];if(!v)continue;
+       const sdp=String(offers[vid]||'').slice(0,30000);
+       if(sdp&&v.offer!==sdp){v.offer=sdp;dirty=true}}
+     for(const vid of Object.keys(iceMap)){
+       const v=s.viewers[vid];if(!v||!Array.isArray(iceMap[vid]))continue;
+       v.iceA=Array.isArray(v.iceA)?v.iceA:[];
+       for(const cand of iceMap[vid].slice(0,20)){
+         if(cand&&cand.candidate&&JSON.stringify(cand).length<2000
+           &&!v.iceA.some(x=>x.candidate===cand.candidate&&x.sdpMid===cand.sdpMid)
+           &&v.iceA.length<30){v.iceA.push(cand);dirty=true}}}
+     if(micNow-(s.adminBeat||0)>5000){s.adminBeat=micNow;dirty=true}
+     if(dirty)await micSave(s);
+     return send(res,200,{on:true,listeners:micListeners(s),
+       viewers:Object.keys(s.viewers).map(vid=>({vid:vid,
+         hasOffer:!!s.viewers[vid].offer,answer:s.viewers[vid].answer||'',
+         ice:Array.isArray(s.viewers[vid].iceV)?s.viewers[vid].iceV:[],
+         joinedAt:s.viewers[vid].joinedAt||0}))})}
+   if(p==='/api/live-mic/viewer-poll'&&req.method==='POST'){
+     if(!micAdm&&!micAcc)return send(res,401,{error:'Please log in first'});
+     if(!canListen)return send(res,200,{on:false,canWatch:false});
+     const s=micLoad();
+     if(!micFresh(s)||s.sessionId!==String(b.sessionId||''))
+       return send(res,200,{on:false,canWatch:true});
+     const vid=String(b.vid||'').slice(0,64);
+     if(!/^[A-Za-z0-9_-]{8,64}$/.test(vid))return send(res,400,{error:'Bad viewer id'});
+     const owner=micAdm?('admin:'+micAdm.id):('uid:'+micAcc.uid);
+     let dirty=micPrune(s);
+     if(b.leave){if(s.viewers[vid]&&s.viewers[vid].owner===owner){delete s.viewers[vid];dirty=true}
+       if(dirty)await micSave(s);
+       return send(res,200,{on:true,left:true})}
+     let v=s.viewers[vid];
+     if(v&&v.owner!==owner)return send(res,403,{error:'This viewer id is not yours'});
+     if(!v){
+       if(Object.keys(s.viewers).length>=200)
+         return send(res,503,{error:'Live commentary is full — please try again in a little while'});
+       v={owner:owner,joinedAt:micNow,beat:micNow,offer:'',answer:'',iceA:[],iceV:[]};
+       s.viewers[vid]=v;dirty=true}
+     const ans=String(b.answer||'').slice(0,30000);
+     if(ans&&v.answer!==ans){v.answer=ans;dirty=true}
+     if(Array.isArray(b.ice)){v.iceV=Array.isArray(v.iceV)?v.iceV:[];
+       for(const cand of b.ice.slice(0,20)){
+         if(cand&&cand.candidate&&JSON.stringify(cand).length<2000
+           &&!v.iceV.some(x=>x.candidate===cand.candidate&&x.sdpMid===cand.sdpMid)
+           &&v.iceV.length<30){v.iceV.push(cand);dirty=true}}}
+     if(micNow-(v.beat||0)>5000){v.beat=micNow;dirty=true}
+     if(dirty)await micSave(s);
+     return send(res,200,{on:true,offer:v.offer||'',
+       ice:Array.isArray(v.iceA)?v.iceA:[],listeners:micListeners(s)})}
+   return send(res,404,{error:'Not found'})}
   if(p==='/api/changes-stamp'){return send(res,200,{stamp:getSet('data_stamp','')})}
   if(p==='/api/app-version'&&req.method==='GET'){
    return send(res,200,pgaAppVer())}
@@ -1128,7 +1236,7 @@ const __pgaHandler=async(req,res)=>{
       hai (Turso journal se permanent), koi bhi isolate/DO use padh sakta
       hai. Presence bhi wahi. */
    const saveCall=async c=>{try{c.rev=(c.rev||0)+1;setSet('call:'+c.id,JSON.stringify(c));await flushJournal()}catch(e){}};
-   const dropCall=async id=>{try{db.prepare('DELETE FROM settings WHERE k=?').run('call:'+id);await flushJournal()}catch(e){}};
+   const dropCall=async id=>{try{db.prepare('DELETE FROM settings WHERE k IN (?,?,?)').run('call:'+id,'callaudio:'+id+':caller','callaudio:'+id+':callee');await flushJournal()}catch(e){}};
    try{for(const r of db.prepare("SELECT k,v FROM settings WHERE k LIKE 'call:%'").all()){
      try{const c=JSON.parse(r.v);if(c&&c.id){const old=calls.get(c.id);
        if(!old||(c.rev||0)>=(old.rev||0))calls.set(c.id,c)}}catch(e){}}}catch(e){}
@@ -1140,7 +1248,7 @@ const __pgaHandler=async(req,res)=>{
    const presKey=()=>adm?(adm.id+':'+crypto.createHash('sha256').update(String(req.headers.authorization||'')).digest('hex').slice(0,16)):''; /* har phone/session alag presence: ek phone band kare to dusra admin offline nahi hoga */
    for(const[id,c]of calls){/* v0.59 connected call 3 minute par signaling se delete NAHI hogi (pehle hoti thi) — sirf ringing 3min / connected 2ghante par safai */
     if((c.state==='ringing'&&nowMs-c.at>180000)||(c.state==='connected'&&nowMs-c.at>7200000)||(c.state==='ended'&&nowMs-c.at>180000)){if(c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
-     if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
+     if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 The admin called you on your UID — open PGA Chats and tap 📞 Call Admin to call back.','admin')}
      else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,(c.fromBadge?'🦅 PGA BADGE SUPPORT CALL — MISSED CALL — ':'📞 MISSED CALL — ')+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
     }catch(e){}try{db.prepare("UPDATE call_history SET status='missed',ended_at=? WHERE call_id=? AND status='ringing'").run(now(),id)}catch(e){}}calls.delete(id);dropCall(id)}}
    const adm=adminAuth(req), acc=adm?null:auth(req);
@@ -1170,8 +1278,8 @@ const __pgaHandler=async(req,res)=>{
    const hist=(c,status)=>{try{db.prepare('UPDATE call_history SET status=?,ended_at=?,duration_sec=?,ended_by=? WHERE call_id=?').run(status,now(),c.answeredAt?Math.max(0,Math.round((Date.now()-c.answeredAt)/1000)):0,c.endedBy||'',c.id)}catch(e){}};
    const pubCall=c=>({id:c.id,state:c.state,endedBy:c.endedBy||'',endAction:c.endAction||'',fromAdmin:c.fromAdmin,fromBadge:!!c.fromBadge,fromUid:c.fromUid,fromName:c.fromName,fromPgaid:c.fromPgaid||'',toUid:c.toUid,toName:c.toName||'',toPgaid:c.toPgaid||'',at:c.at,offer:c.offer,answer:c.answer,restartOffer:c.restartOffer||'',restartAnswer:c.restartAnswer||''});
    if(p==='/api/call/offer'&&req.method==='POST'){
-    const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call start nahi hua — dobara try karo'});
-    for(const c of calls.values())if(c.callerKey===meKey&&c.state==='connected')return send(res,409,{error:'Ek call pehle se chal raha hai'});
+    const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call did not start — please try again'});
+    for(const c of calls.values())if(c.callerKey===meKey&&c.state==='connected')return send(res,409,{error:'A call is already in progress'});
     for(const c of calls.values())if(c.callerKey===meKey&&c.state==='ringing'){c.state='ended';c.endedBy=adm?'admin':'player';c.endAction='hangup';hist(c,'cancelled');await saveCall(c);setTimeout(()=>{calls.delete(c.id);dropCall(c.id)},8000)} /* purani atki ringing nayi call ko block nahi karegi */
     if(acc&&acc.block_call)return send(res,403,{error:'🚫 Your calls to the admin are blocked '+blockUntilText(acc.block_call_until)+'. You can only chat with the admin.',blockCall:true,blockCallUntil:acc.block_call_until?new Date(acc.block_call_until).getTime():null});
     /* v0.50 PGA BADGE CALL GATE: bina badge client call nahi kar sakta, sirf chat.
@@ -1185,7 +1293,7 @@ const __pgaHandler=async(req,res)=>{
     let toUid='',toName='Admin',toPgaid='';
     if(adm){toUid=normUid(b.toUid);const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(toUid);
      if(!a)return send(res,404,{error:'Ye UID registered nahi hai'});
-     toName=a.name;toPgaid=a.pgaid||'';playerNotif(a.id,'📞 Admin tumhe UID par call kar raha hai — website kholo aur Receive dabao.','admin');}
+     toName=a.name;toPgaid=a.pgaid||'';playerNotif(a.id,'📞 The admin is calling you on your UID — open the website and tap Receive.','admin');}
     const id='call-'+crypto.randomBytes(6).toString('hex');
     const histUid=adm?toUid:acc.uid,histName=adm?toName:(acc.name||'Player'),histPgaid=adm?toPgaid:(acc.pgaid||'');
     try{db.prepare('INSERT INTO call_history(call_id,direction,uid,name,pgaid,status,started_at) VALUES(?,?,?,?,?,?,?)').run(id,adm?'admin_to_player':'player_to_admin',histUid,histName,histPgaid,'ringing',now())}catch(e){}
@@ -1209,13 +1317,13 @@ const __pgaHandler=async(req,res)=>{
      else if(c.state==='ended'&&c.fromAdmin&&acc&&c.toUid===acc.uid)incoming.push(pubCall(c));}
     return send(res,200,{mine,incoming});}
    const c=calls.get(String(b.callId||''));
-   if(!c)return send(res,404,{error:'Call khatam ho gaya'});
+   if(!c)return send(res,404,{error:'The call has ended'});
    const isCaller=c.callerKey===meKey;
    const isCallee=adm?!c.fromAdmin:(c.fromAdmin&&c.toUid===acc.uid);
-   if(!isCaller&&!isCallee)return send(res,403,{error:'Ye call tumhara nahi hai'});
+   if(!isCaller&&!isCallee)return send(res,403,{error:'This call is not yours'});
    if(p==='/api/call/answer'&&req.method==='POST'){
-    if(!isCallee||c.state!=='ringing')return send(res,409,{error:'Call already receive/end ho gaya'});
-    const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call connect nahi hua'});
+    if(!isCallee||c.state!=='ringing')return send(res,409,{error:'The call was already received/ended'});
+    const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call could not connect'});
     c.answer=sdp;c.state='connected';c.calleeKey=meKey;c.answeredAt=Date.now();try{db.prepare("UPDATE call_history SET status='connected' WHERE call_id=?").run(c.id)}catch(e){}await saveCall(c);return send(res,200,{ok:true});}
    if(p==='/api/call/ice'&&req.method==='POST'){
     const cand=b.candidate;
@@ -1223,15 +1331,32 @@ const __pgaHandler=async(req,res)=>{
      if(!arr.some(x=>x.candidate===cand.candidate&&x.sdpMid===cand.sdpMid)){arr.push(cand);await saveCall(c)}} /* v0.59 dedupe */
     return send(res,200,{ok:true});}
    if(p==='/api/call/restart'&&req.method==='POST'){/* v0.59 ICE restart: caller naya offer, callee naya answer — Connecting atke to relay se dobara judna */
-    if(c.state!=='connected')return send(res,409,{error:'Call connect state me nahi hai'});
-    const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call connect nahi hua'});
+    if(c.state!=='connected')return send(res,409,{error:'The call is not in connected state'});
+    const sdp=String(b.sdp||'');if(!sdp||sdp.length>30000)return send(res,400,{error:'Call could not connect'});
     if(isCaller){c.restartOffer=sdp;c.restartAnswer=''}else if(isCallee){c.restartAnswer=sdp}
-    else return send(res,403,{error:'Ye call tumhara nahi hai'});
+    else return send(res,403,{error:'This call is not yours'});
     await saveCall(c);return send(res,200,{ok:true});}
+   if(p==='/api/call/audio-chunk'&&req.method==='POST'){/* BACKUP AWAAZ FIX (2026-12-17): DO quota khatam = audio WebSocket band,
+      awaaz ka primary rasta hi mar jata tha, WebRTC/TURN CGNAT par judta nahi —
+      call Connecting par atka, 60s me kat. Ab socket fail ho to client 500ms ke
+      PCM chunk yahan bhejta hai aur jawab me dusri side ke naye chunk le jata hai
+      (piggyback, sirf 2 request/sec/side). Chunk settings table me hai isliye
+      koi bhi isolate/DO padh sakta hai — backup mode me bhi awaaz pakki. */
+    if(c.state!=='ringing'&&c.state!=='connected')return send(res,409,{error:'The call has ended'});
+    const side=isCaller?'caller':'callee',peer=isCaller?'callee':'caller';
+    const seq=parseInt(b.seq,10),data=String(b.data||''),since=parseInt(b.since,10)||0;
+    if(Number.isFinite(seq)&&seq>0&&data&&data.length<40000&&/^[A-Za-z0-9+/=]+$/.test(data)){
+     let mine={seq:0,at:0,chunks:[]};try{mine=JSON.parse(getSet('callaudio:'+c.id+':'+side,'{}'))||mine}catch(e){}
+     if(!Array.isArray(mine.chunks))mine.chunks=[];
+     if(seq>(mine.seq||0)){mine.seq=seq;mine.at=nowMs;mine.chunks.push([seq,data]);mine.chunks=mine.chunks.slice(-4);
+      setSet('callaudio:'+c.id+':'+side,JSON.stringify(mine));await flushJournal()}}
+    let theirs={seq:0,at:0,chunks:[]};try{theirs=JSON.parse(getSet('callaudio:'+c.id+':'+peer,'{}'))||theirs}catch(e){}
+    const fresh=(Array.isArray(theirs.chunks)?theirs.chunks:[]).filter(x=>x[0]>since);
+    return send(res,200,{ok:true,peerSeq:theirs.seq||0,peerAt:theirs.at||0,chunks:fresh});}
    if(p==='/api/call/end'&&req.method==='POST'){
     const act=String(b.action||'hangup');
     if(act==='missed'&&c.state==='ringing'&&!c.missedDone){c.missedDone=true;try{
-     if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 Admin ne tumhe UID par call kiya tha — PGA Chats khol kar 📞 Call Admin se callback karo.','admin')}
+     if(c.fromAdmin){const a=db.prepare('SELECT * FROM accounts WHERE uid=?').get(c.toUid);if(a)playerNotif(a.id,'📞 The admin called you on your UID — open PGA Chats and tap 📞 Call Admin to call back.','admin')}
      else db.prepare('INSERT INTO tickets(uid,message,created) VALUES(?,?,?)').run(c.fromUid,(c.fromBadge?'🦅 PGA BADGE SUPPORT CALL — MISSED CALL — ':'📞 MISSED CALL — ')+c.fromName+' (UID '+c.fromUid+') ne admin ko call kiya, koi receive nahi hua. PGA Chats me uski ID khol kar 📞 callback karo.',now());
     }catch(e){}}
     const wasConnected=c.state==='connected';
@@ -1241,7 +1366,7 @@ const __pgaHandler=async(req,res)=>{
     setTimeout(()=>{calls.delete(c.id);dropCall(c.id)},8000);
     return send(res,200,{ok:true});}
    return send(res,404,{error:'Not found'});}
-  if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp&&a.pfp_at&&a.pfp===String(b.pfp||''))return send(res,200,{ok:true,already:true,account:pub(a)});if(a.pfp&&a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);const saved=await flushJournal().catch(()=>false);const row=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);if(!row||row.pfp!==d)return send(res,500,{error:'PFP server par save nahi hua — dobara Save dabao'});return send(res,200,{ok:true,savedPermanent:!!saved||!TURSO_ON,account:pub(row)})}
+  if(p==='/api/profile/pfp'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});if(a.pfp&&a.pfp_at&&a.pfp===String(b.pfp||''))return send(res,200,{ok:true,already:true,account:pub(a)});if(a.pfp&&a.pfp_at&&Date.now()-new Date(a.pfp_at).getTime()<7*86400000)return send(res,403,{error:'Profile photo can be changed once in 7 days'});const d=String(b.pfp||'');if(!d.startsWith('data:image/')||d.length>3000000)return send(res,400,{error:'Send a smaller profile photo'});db.prepare('UPDATE accounts SET pfp=?,pfp_at=? WHERE id=?').run(d,now(),a.id);const saved=await flushJournal().catch(()=>false);const row=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);if(!row||row.pfp!==d)return send(res,500,{error:'PFP was not saved on the server — tap Save again'});return send(res,200,{ok:true,savedPermanent:!!saved||!TURSO_ON,account:pub(row)})}
   if(p==='/api/profile/banner'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const d=String(b.banner||'');if(d&&(!d.startsWith('data:image/')||d.length>4000000))return send(res,400,{error:'Send a smaller 16:9 banner image'});if(a.banner&&a.banner_at&&a.banner!==d&&Date.now()-new Date(a.banner_at).getTime()<7*86400000)return send(res,403,{error:'Banner can be changed once in 7 days'});db.prepare('UPDATE accounts SET banner=?,banner_at=? WHERE id=?').run(d||null,now(),a.id);const saved=await flushJournal().catch(()=>false);return send(res,200,{ok:true,savedPermanent:!!saved||!TURSO_ON,account:pub(db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id))})}
   if(p==='/api/badge/apply'&&req.method==='POST'){const a=auth(req);if(!a)return send(res,401,{error:'Please log in'});const lvl=Math.floor(Math.sqrt((a.xp||0)/100))+1;const clean=!a.ban_type&&!(a.warning_text&&a.warning_until&&new Date(a.warning_until)>new Date());const eligible=lvl>=7&&(a.matches||0)>=25&&(a.kills||0)>=100&&(a.wins||0)>=3&&clean;if(!eligible)return send(res,403,{error:'Complete the PGA Badge criteria first: Level 7+, 25 matches, 100 kills, 3 BOOYAH wins and a clean record. No request was sent to the admin.'});if(a.badge_status==='pending')return send(res,200,{ok:true,already:true});db.prepare("UPDATE accounts SET badge_status='pending' WHERE id=?").run(a.id);db.prepare('INSERT INTO notifications(text,created,kind) VALUES(?,?,?)').run('🦅 PGA Badge application — '+(a.pgaid||'')+' UID '+a.uid+' '+a.name,now(),'badge');return send(res,200,{ok:true})}
   if(p==='/api/admin/block'&&req.method==='POST'){const adm2=adminAuth(req);if(!adm2)return send(res,401,{error:'Admin login required'});
@@ -1258,7 +1383,7 @@ const __pgaHandler=async(req,res)=>{
    else return send(res,400,{error:'Galat block type'});
    const dur=blockUntilText(until);
    const msg=kind==='call'?(on?'🚫 Your calls to the admin are blocked '+dur+'. You can only chat with the admin.':'✅ Your call block has been removed by the admin. If you have the PGA Badge, the 📞 call symbol will show in PGA Chats; without the badge, support is chat only.')
-    :kind==='chat'?(on?'🚫 Your chat is blocked by the admin '+dur+'. You cannot send messages to the admin.':'✅ Admin ne tumhari chat block hata di hai. Ab tum admin ko message bhej sakte ho.')
+    :kind==='chat'?(on?'🚫 Your chat is blocked by the admin '+dur+'. You cannot send messages to the admin.':'✅ The admin has removed your chat block. You can now message the admin.')
     :(on?'🚫 Your account has been blocked by the admin '+dur+'.':'✅ Your account has been unblocked by the admin.');
    try{playerNotif(a2.id,msg,'admin')}catch(e){}
    const a3=db.prepare('SELECT * FROM accounts WHERE id=?').get(a2.id);
@@ -1378,14 +1503,14 @@ const __pgaHandler=async(req,res)=>{
    if(type==='freeze'&&targetAcc.ban_type!=='freeze'){
      const fc=(targetAcc.freeze_count||0)+1;
      db.prepare('UPDATE accounts SET freeze_count=? WHERE id=?').run(fc,b.accountId);
-     if(fc>=3&&targetAcc.ban_type!=='perm'){b.status='temp';type='temp';until=new Date(Date.now()+(parseInt(b.days)||7)*86400000).toISOString();escNote='Freeze count '+fc+'/3 complete — auto Temporary Ban lag gaya.';
+     if(fc>=3&&targetAcc.ban_type!=='perm'){b.status='temp';type='temp';until=new Date(Date.now()+(parseInt(b.days)||7)*86400000).toISOString();escNote='Freeze count '+fc+'/3 complete — auto Temporary Ban applied.';
        const tc=(targetAcc.temp_ban_count||0)+1;db.prepare('UPDATE accounts SET temp_ban_count=? WHERE id=?').run(tc,b.accountId);
-       if(tc>=3){b.status='perm';type='perm';until=null;escNote='Temporary Ban count '+tc+'/3 complete — auto Permanent Ban lag gaya.';
+       if(tc>=3){b.status='perm';type='perm';until=null;escNote='Temporary Ban count '+tc+'/3 complete — auto Permanent Ban applied.';
          db.prepare('UPDATE accounts SET perm_ban_count=COALESCE(perm_ban_count,0)+1 WHERE id=?').run(b.accountId);}}
    }else if(type==='temp'&&targetAcc.ban_type!=='temp'){
      const tc=(targetAcc.temp_ban_count||0)+1;
      db.prepare('UPDATE accounts SET temp_ban_count=? WHERE id=?').run(tc,b.accountId);
-     if(tc>=3){b.status='perm';type='perm';until=null;escNote='Temporary Ban count '+tc+'/3 complete — auto Permanent Ban lag gaya.';
+     if(tc>=3){b.status='perm';type='perm';until=null;escNote='Temporary Ban count '+tc+'/3 complete — auto Permanent Ban applied.';
        db.prepare('UPDATE accounts SET perm_ban_count=COALESCE(perm_ban_count,0)+1 WHERE id=?').run(b.accountId);}
    }else if(type==='perm'&&targetAcc.ban_type!=='perm'){
      db.prepare('UPDATE accounts SET perm_ban_count=COALESCE(perm_ban_count,0)+1 WHERE id=?').run(b.accountId);
@@ -1432,7 +1557,7 @@ const __pgaHandler=async(req,res)=>{
      db.prepare('UPDATE accounts SET kills=MAX(0,COALESCE(kills,0)+?),xp=MAX(0,COALESCE(xp,0)+?) WHERE id=?').run(kd,xd,acc.id);
      const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(acc.id);
      db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('Admin AI stats adjust: '+acc.name+' (UID '+acc.uid+') kills '+(kd>=0?'+':'')+kd+' xp '+(xd>=0?'+':'')+xd+' -> kills '+(after.kills||0)+' xp '+(after.xp||0),now());
-     playerNotif(acc.id,'📊 Ranking update by admin: 🎯 '+(after.kills||0)+' kills · ⚡ '+(after.xp||0)+' XP · Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'. Leaderboard live hai!','bot');
+     playerNotif(acc.id,'📊 Ranking update by admin: 🎯 '+(after.kills||0)+' kills · ⚡ '+(after.xp||0)+' XP · Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'. The leaderboard is live!','bot');
      return send(res,200,{ok:true,account:pub(after)});
    }
    if(p==='/api/admin/proofs'&&req.method==='GET'){
@@ -1487,7 +1612,7 @@ const __pgaHandler=async(req,res)=>{
      if(!isSilentMatch(r.match)){
        db.prepare('INSERT INTO notifications(text,created) VALUES(?,?)').run('🏆 New match created: '+r.match.name,now());
        db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)')
-         .run('🏆 New match: '+r.match.name+' — match box Home/Matches me aa gaya hai, slot book karo Warrior!',now(),null,'broadcast','PGA ESPORTS');
+         .run('🏆 New match: '+r.match.name+' — the match box is live on Home/Matches, book your slot Warrior!',now(),null,'broadcast','PGA ESPORTS');
        pgaPush({all:true},'🏆 New Match — '+r.match.name,'Slot booking is OPEN! Book your slot now, Warrior!');
      }
      return send(res,200,{ok:true,silent:isSilentMatch(r.match),match:pubMatch(r.match,null,true)})}
@@ -1632,7 +1757,7 @@ const __pgaHandler=async(req,res)=>{
        const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);
        applied[key]={name:a.name||a.ign||'',uid:a.uid,pgaid:a.pgaid||'',kills:en.kills,registered:true};
        savedEntries.push({name:a.name||a.ign||'',uid:String(a.uid),pgaid:a.pgaid||'',kills:en.kills});
-       if(delta!==0||first)playerNotif(a.id,'🏆 '+rec.folder+' ('+rec.title+') — 🎯 '+en.kills+' kills, +'+(delta*10+matchBonus*100)+' XP! Leaderboard update ho gaya, total kills '+(after.kills||0)+', total XP '+(after.xp||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner');
+       if(delta!==0||first)playerNotif(a.id,'🏆 '+rec.folder+' ('+rec.title+') — 🎯 '+en.kills+' kills, +'+(delta*10+matchBonus*100)+' XP! Leaderboard updated, total kills '+(after.kills||0)+', total XP '+(after.xp||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner');
        updated.push({name:a.name,pgaid:a.pgaid||'',uid:a.uid,kills:en.kills,delta,totalKills:after.kills||0,
          xpGain:delta*10+matchBonus*100,level:Math.floor(Math.sqrt((after.xp||0)/100))+1});
       }
@@ -1677,7 +1802,7 @@ const __pgaHandler=async(req,res)=>{
      db.exec('BEGIN');try{for(const t of targets){const msg=text.replace(/\{name\}/gi,t.ign||t.name||'Warrior').replace(/\{ign\}/gi,t.ign||t.name||'Warrior').replace(/\{pgaid\}/gi,t.pgaid||'');db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run(msg,now(),t.id,kind,'PGA ESPORTS')}db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
      pgaPush({accountIds:targets.map(t=>t.id)},'PGA ESPORTS',text);
      return send(res,200,{ok:true,sent:targets.length,push:globalThis.__pgaPushStatus?globalThis.__pgaPushStatus():null})}
-   if(p==='/api/admin/winner'&&req.method==='POST'){const w=b.winner||b;const withRanking=b.withRanking!==false;const prevId=getSet('winnerId','');if(!w.id)w.id='w-'+crypto.createHash('sha256').update(JSON.stringify(w.players||[])+(w.team||'')).digest('hex').slice(0,16);const dup=withRanking&&String(w.id)===String(prevId);setSet('winner',JSON.stringify(w));if(withRanking&&!dup){setSet('winnerId',String(w.id));const seenPl=new Set();const players=(w.players||[]).filter(pl=>{const k=String(pl.uid||pl.pgaid||pl.name||'');if(seenPl.has(k))return false;seenPl.add(k);return true});db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run('🏆 BOOYAH! '+(w.team||'Winner squad')+' won the match — winner slide Home par live hai!',now(),null,'winner','PGA ESPORTS');for(const pl of players){if(pl.registered===false)continue;let a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||'').replace(/\D/g,'')||'x',String(pl.pgaid||''));if(!a&&pl.name){const nk=String(pl.name).toLowerCase().replace(/[^a-z0-9]/g,'');const cand=db.prepare("SELECT * FROM accounts WHERE status='active'").all().filter(x=>String(x.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk||String(x.ign||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk);if(cand.length===1)a=cand[0]}if(a){const k=Math.max(0,Math.min(60,parseInt(pl.kills)||0));db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id);const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);playerNotif(a.id,'🏆 BOOYAH winner! 🎯 '+k+' kills, +'+(100+k*10)+' XP. Total XP '+(after.xp||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner')}}}return send(res,200,{ok:true,winner:w,duplicate:!!dup})}
+   if(p==='/api/admin/winner'&&req.method==='POST'){const w=b.winner||b;const withRanking=b.withRanking!==false;const prevId=getSet('winnerId','');if(!w.id)w.id='w-'+crypto.createHash('sha256').update(JSON.stringify(w.players||[])+(w.team||'')).digest('hex').slice(0,16);const dup=withRanking&&String(w.id)===String(prevId);setSet('winner',JSON.stringify(w));if(withRanking&&!dup){setSet('winnerId',String(w.id));const seenPl=new Set();const players=(w.players||[]).filter(pl=>{const k=String(pl.uid||pl.pgaid||pl.name||'');if(seenPl.has(k))return false;seenPl.add(k);return true});db.prepare('INSERT INTO notifications(text,created,account_id,kind,title) VALUES(?,?,?,?,?)').run('🏆 BOOYAH! '+(w.team||'Winner squad')+' won the match — the winner slide is live on Home!',now(),null,'winner','PGA ESPORTS');for(const pl of players){if(pl.registered===false)continue;let a=db.prepare('SELECT * FROM accounts WHERE uid=? OR pgaid=?').get(String(pl.uid||'').replace(/\D/g,'')||'x',String(pl.pgaid||''));if(!a&&pl.name){const nk=String(pl.name).toLowerCase().replace(/[^a-z0-9]/g,'');const cand=db.prepare("SELECT * FROM accounts WHERE status='active'").all().filter(x=>String(x.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk||String(x.ign||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nk);if(cand.length===1)a=cand[0]}if(a){const k=Math.max(0,Math.min(60,parseInt(pl.kills)||0));db.prepare('UPDATE accounts SET kills=kills+?,wins=wins+1,xp=xp+? WHERE id=?').run(k,100+k*10,a.id);const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);playerNotif(a.id,'🏆 BOOYAH winner! 🎯 '+k+' kills, +'+(100+k*10)+' XP. Total XP '+(after.xp||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'.','winner')}}}return send(res,200,{ok:true,winner:w,duplicate:!!dup})}
 if(p==='/api/admin/ranking-official'&&req.method==='POST'){
      /* OFFICIAL RANKING (Abdullah 2026-12-15): screenshot se 48 naam+kills.
         Sirf registered (game IGN match) player ka kills/XP/matches/level badhega,
@@ -1706,7 +1831,7 @@ if(p==='/api/admin/ranking-official'&&req.method==='POST'){
          const xpGain=100+kills*10; /* official match +100 XP, 1 kill +10 XP */
          db.prepare('UPDATE accounts SET kills=COALESCE(kills,0)+?,xp=COALESCE(xp,0)+?,matches=COALESCE(matches,0)+1 WHERE id=?').run(kills,xpGain,a.id);
          const after=db.prepare('SELECT * FROM accounts WHERE id=?').get(a.id);
-         playerNotif(a.id,'🏆 Official match ranking update! '+matchName+' — 🎯 '+kills+' kills, +'+xpGain+' XP. Total kills '+(after.kills||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'. Leaderboard par live hai!','winner');
+         playerNotif(a.id,'🏆 Official match ranking update! '+matchName+' — 🎯 '+kills+' kills, +'+xpGain+' XP. Total kills '+(after.kills||0)+', Level '+(Math.floor(Math.sqrt((after.xp||0)/100))+1)+'. It is live on the leaderboard!','winner');
          updated.push({name:a.name,pgaid:a.pgaid||'',uid:a.uid,kills,points:kills*2,xpGain,totalKills:after.kills||0,totalXp:after.xp||0,matches:after.matches||0,level:Math.floor(Math.sqrt((after.xp||0)/100))+1});
        }
        setSet('rankingBatchId',batchId);
