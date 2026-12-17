@@ -17592,7 +17592,7 @@ function renderClient(){
  if(box.__html!==html){box.__html=html;box.innerHTML=html;
   var vb=$('lbVoiceBtn');if(vb)vb.onclick=function(){voiceOn=!voiceOn;
    try{localStorage.setItem('pga_lb_voice',voiceOn?'1':'0')}catch(e){}
-   if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel();
+   if(!voiceOn){if(window.speechSynthesis)speechSynthesis.cancel();try{if(window.PgaApp&&PgaApp.stopSpeak)PgaApp.stopSpeak()}catch(e){}}
    box.__html='';renderClient()};}
 }
 function speechText(t,voice){
@@ -17650,15 +17650,24 @@ function pickVoice(voice){
   ||vs.find(function(x){return /^en/i.test(x.lang)&&!female.test(x.name)})||null}
 if(window.speechSynthesis){try{speechSynthesis.getVoices();
  speechSynthesis.onvoiceschanged=function(){pickVoice()}}catch(e){}}
-function speak(text,gender){
- if(!voiceOn||!window.speechSynthesis)return;
+var localSayText='',localSayAt=0;
+function speak(text,gender,force){
+ if(!voiceOn&&!force)return;
  var page=$('page-live');
  var watching=(page&&page.classList.contains('on'))||adminOpen();
  if(!watching||document.hidden)return;
- try{var u=new SpeechSynthesisUtterance(speechText(text,gender));
-  var v=pickVoice(gender);if(v){u.voice=v;u.lang=v.lang}else u.lang='en-IN';
-  u.rate=1.02;u.pitch=(gender&&gender.indexOf('female')>=0)?1.05:0.95;u.volume=1;
-  speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+ var spoken=speechText(text,gender);
+ var lang=(gender&&gender.indexOf('en-')===0)?'en-IN':'hi-IN';
+ var pitch=(gender&&gender.indexOf('female')>=0)?'1.05':'0.95';
+ /* App ke WebView me speechSynthesis awaaz nahi deta (Abdullah
+    2026-12-17 glitch) - app ka asal phone TTS bridge pehle chalao. */
+ try{if(window.PgaApp&&PgaApp.speak&&PgaApp.speak(spoken,lang,pitch))return}catch(e){}
+ if(!window.speechSynthesis)return;
+ try{var u=new SpeechSynthesisUtterance(spoken);
+  var v=pickVoice(gender);if(v){u.voice=v;u.lang=v.lang}else u.lang=lang;
+  u.rate=1.02;u.pitch=parseFloat(pitch);u.volume=1;
+  speechSynthesis.cancel();
+  setTimeout(function(){try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){}},80)}catch(e){}}
 var schTimer=null;
 function armScheduleTimer(s){
  clearTimeout(schTimer);
@@ -17694,7 +17703,7 @@ function applyState(s,cw){if(cw!==undefined)canWatch=!!cw;
  state=s;armScheduleTimer(s);armAdTimer(s);
  if(s&&s.lastEvent&&s.lastEvent.seq>lastSeq){
   var fresh=Date.now()-(s.lastEvent.at||0)<20000;
-  if(lastSeq>0&&fresh)speak(s.lastEvent.text,s.lastEvent.voice);
+  if(lastSeq>0&&fresh&&!(s.lastEvent.text===localSayText&&Date.now()-localSayAt<20000))speak(s.lastEvent.text,s.lastEvent.voice);
   lastSeq=s.lastEvent.seq}
  renderClient();renderAdmin();syncViewing();syncCountSub();paintViewers()}
 /* VIEWER COUNT (Abdullah 2026-12-17): live page khula + dikh raha hai to
@@ -18010,6 +18019,8 @@ setInterval(function(){
   var m=$('lbAdminMsg');
   if(!text){if(m)m.textContent='⚠️ Pehle kuch type karo';return}
   sb.disabled=true;
+  voiceOn=true;try{localStorage.setItem('pga_lb_voice','1')}catch(e){}
+  localSayText=text;localSayAt=Date.now();speak(text,selVoice,true);
   post({action:'say',text:text,voice:selVoice}).then(function(){
    if(m)m.textContent='🎙️ AI bol raha hai: '+text;
    var i2=$('lbSayInput');if(i2)i2.value=''})
