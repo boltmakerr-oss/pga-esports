@@ -17442,14 +17442,14 @@ function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function tok(){try{return localStorage.getItem('pga_api_token')||''}catch(e){return ''}}
 function atok(){try{return localStorage.getItem('pga_admin_token')||''}catch(e){return ''}}
-var state=null,lastSeq=0,voiceOn=true,prevSlots={},flashMap={},flashTimer=null,killNameTimer=null,canWatch=false,viewers=0,viewingSent=false,subSent=false;
+var state=null,lastSeq=0,voiceOn=true,prevSlots={},flashMap={},flashTimer=null,killNameTimer=null,canWatch=false,viewers=0,viewingSent=false,subSent=false,vidNode=null,vidKey='';
 try{voiceOn=localStorage.getItem('pga_lb_voice')!=='0'}catch(e){}
 var css=document.createElement('style');
 css.textContent=
 '#pgaLbAdminBox{--acc:#ff2d55;--accSoft:rgba(255,45,85,.32)}'
 +'#pgaLbAdminBox:not(.open) #pgaLbAdminPanel{display:none!important}'
 +'#pgaLbAdminBox.open #pgaLbAdminPanel{display:block!important}'
-+'.lb-wrap{position:relative;margin:16px 0 16px;border:1.5px solid rgba(255,45,85,.55);border-radius:18px;overflow:visible;background:linear-gradient(165deg,rgba(60,8,24,.92),rgba(9,15,34,.97));box-shadow:0 14px 34px rgba(0,0,0,.5)}'
++'.lb-wrap{position:relative;margin:16px 0 16px;border:1.5px solid rgba(255,45,85,.55);border-radius:18px;overflow:visible;background:linear-gradient(165deg,rgba(60,8,24,.92),rgba(9,15,34,.97));box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 18px rgba(255,45,85,.35),0 0 30px rgba(100,210,255,.18)}'
 +'.lb-head{display:flex;align-items:center;gap:10px;padding:12px 14px;flex-wrap:wrap}'
 +'.lb-live{background:#ff2d55;color:#fff;font-weight:900;letter-spacing:1px;border-radius:8px;padding:4px 10px;font-size:13px;animation:lbPulse 1.2s ease-in-out infinite}'
 +'@keyframes lbPulse{50%{opacity:.55}}'
@@ -17485,7 +17485,7 @@ css.textContent=
 +'.lb-tog.on-elim{background:#ff2d55;border-color:#ff2d55}'
 +'.lb-tog.on-booyah{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1000;border-color:var(--gold)}'
 +'@property --lbA{syntax:"<angle>";initial-value:0deg;inherits:false}'
-+'.lb-wrap::before{content:"";position:absolute;inset:-2px;border-radius:20px;padding:2.5px;background:conic-gradient(from var(--lbA),#ff2d55,#ff9500,#ffd60a,#30d158,#64d2ff,#bf5af2,#ff2d55);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:lbRgb 3.2s linear infinite;pointer-events:none;filter:drop-shadow(0 0 7px rgba(255,45,85,.65)) drop-shadow(0 0 12px rgba(100,210,255,.45));z-index:3}'
++'.lb-wrap::before{content:"";position:absolute;inset:-2px;border-radius:20px;padding:2.5px;background:conic-gradient(from var(--lbA),#ff2d55,#ff9500,#ffd60a,#30d158,#64d2ff,#bf5af2,#ff2d55);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:lbRgb 3.2s steps(36) infinite;pointer-events:none;z-index:3}'
 +'@keyframes lbRgb{to{--lbA:360deg}}'
 +'.lb-border-name{position:absolute;top:0;left:50%;transform:translate(-50%,-55%);z-index:6;box-sizing:border-box;max-width:calc(100% - 28px);white-space:nowrap;overflow:hidden;text-align:center;background:linear-gradient(90deg,#3a2a00,#8a6100,#3a2a00);color:#ffe9a8;border:1.5px solid var(--gold);border-radius:999px;padding:5px 16px;font-family:Orbitron;font-weight:900;letter-spacing:1px;font-size:14px;box-shadow:0 0 16px rgba(255,197,49,.85),0 4px 14px rgba(0,0,0,.55)}'
 +'.lb-voice{font-size:21px;line-height:1;padding:8px 13px}'
@@ -17493,19 +17493,20 @@ css.textContent=
 +'.lb-row.flash-kill{border-color:#30d158;box-shadow:0 0 0 2px rgba(48,209,88,.75),0 0 22px rgba(48,209,88,.85),0 0 34px rgba(255,214,10,.45);animation:lbFlash .55s ease-in-out 4}'
 +'.lb-row.flash-dead{border-color:#ff9500;box-shadow:0 0 0 2px rgba(255,149,0,.8),0 0 22px rgba(255,149,0,.85);animation:lbFlash .55s ease-in-out 4}'
 +'.lb-row.flash-elim{border-color:#ff2d55;box-shadow:0 0 0 2px rgba(255,45,85,.85),0 0 26px rgba(255,45,85,.95),0 0 40px rgba(191,90,242,.5);animation:lbFlash .55s ease-in-out 5}'
-+'.lb-row.booyah{border-color:var(--gold);animation:lbBooyahGlow 1.6s ease-in-out infinite}'
-+'@keyframes lbFlash{50%{filter:brightness(1.45)}}'
-+'@keyframes lbBooyahGlow{0%,100%{box-shadow:0 0 0 2px rgba(255,197,49,.9),0 0 20px rgba(255,197,49,.95),0 0 38px rgba(255,149,0,.65)}50%{box-shadow:0 0 0 2px rgba(255,233,168,1),0 0 30px rgba(255,214,10,1),0 0 54px rgba(191,90,242,.75)}}'
++'.lb-row.booyah{border-color:var(--gold)}'
++'.lb-row.booyah::after{content:"";position:absolute;inset:0;border-radius:14px;box-shadow:inset 0 0 22px rgba(255,214,10,.65),inset 0 0 4px rgba(255,233,168,.9);animation:lbBooyahPulse 1.6s ease-in-out infinite;pointer-events:none}'
++'@keyframes lbFlash{50%{transform:scale(1.018)}}'
++'@keyframes lbBooyahPulse{0%,100%{opacity:.35}50%{opacity:1}}'
 +'.lb-pchip{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:62px;font-size:16px;padding:10px 14px}'
 +'.lb-pchip .pm{flex:none;font-size:22px;letter-spacing:3px;font-weight:900}'
 +'.lb-pchip .pn{flex:1;min-width:0}'
 +'.lb-pchip .pa{flex:none;font-size:13px;font-weight:900;border-radius:999px;padding:6px 11px;background:rgba(255,45,85,.9);color:#fff}'
 +'.lb-pchip.dead .pa{background:rgba(48,209,88,.92);color:#04150a}'
-+'.lb-wrap.rgb-event::before{animation-duration:.7s;filter:drop-shadow(0 0 12px rgba(255,45,85,.95)) drop-shadow(0 0 22px rgba(100,210,255,.85)) drop-shadow(0 0 30px rgba(255,214,10,.7))}'
-+'.lb-wrap.rgb-kill::before{background:conic-gradient(from var(--lbA),#30d158,#64d2ff,#0affef,#30d158,#64d2ff,#30d158);animation-duration:.55s;filter:drop-shadow(0 0 12px rgba(48,209,88,.95)) drop-shadow(0 0 24px rgba(100,210,255,.85))}'
-+'.lb-wrap.rgb-elim::before{background:conic-gradient(from var(--lbA),#ff2d55,#8f001f,#ff5a3c,#ff2d55,#8f001f,#ff2d55);animation-duration:.5s;filter:drop-shadow(0 0 14px rgba(255,45,85,1)) drop-shadow(0 0 28px rgba(255,45,85,.8))}'
-+'.lb-wrap.rgb-booyah::before{background:conic-gradient(from var(--lbA),#ffd60a,#ff9500,#fff3c4,#ffc531,#ff9500,#ffd60a);animation-duration:.8s;filter:drop-shadow(0 0 14px rgba(255,197,49,1)) drop-shadow(0 0 30px rgba(255,149,0,.9))}'
-+'.lb-wrap.rgb-dead::before{background:conic-gradient(from var(--lbA),#ff9500,#ff2d55,#ffd60a,#ff9500,#ff2d55,#ff9500);animation-duration:.6s;filter:drop-shadow(0 0 12px rgba(255,149,0,.95)) drop-shadow(0 0 24px rgba(255,45,85,.7))}'
++'.lb-wrap.rgb-event::before{animation-duration:.7s}'
++'.lb-wrap.rgb-kill::before{background:conic-gradient(from var(--lbA),#30d158,#64d2ff,#0affef,#30d158,#64d2ff,#30d158);animation-duration:.55s}'
++'.lb-wrap.rgb-elim::before{background:conic-gradient(from var(--lbA),#ff2d55,#8f001f,#ff5a3c,#ff2d55,#8f001f,#ff2d55);animation-duration:.5s}'
++'.lb-wrap.rgb-booyah::before{background:conic-gradient(from var(--lbA),#ffd60a,#ff9500,#fff3c4,#ffc531,#ff9500,#ffd60a);animation-duration:.8s}'
++'.lb-wrap.rgb-dead::before{background:conic-gradient(from var(--lbA),#ff9500,#ff2d55,#ffd60a,#ff9500,#ff2d55,#ff9500);animation-duration:.6s}'
 +'.lb-border-name.ev-kill{background:linear-gradient(90deg,#00331a,#0a7a44,#00331a);border-color:#30d158;color:#c8ffe0;box-shadow:0 0 16px rgba(48,209,88,.9),0 4px 14px rgba(0,0,0,.55)}'
 +'.lb-border-name.ev-elim{background:linear-gradient(90deg,#3d000e,#a30024,#3d000e);border-color:#ff2d55;color:#ffd7de;box-shadow:0 0 16px rgba(255,45,85,.95),0 4px 14px rgba(0,0,0,.55)}'
 +'.lb-border-name.ev-dead{background:linear-gradient(90deg,#3a1e00,#9a5a00,#3a1e00);border-color:#ff9500;color:#ffe7c4;box-shadow:0 0 16px rgba(255,149,0,.9),0 4px 14px rgba(0,0,0,.55)}'
@@ -17571,6 +17572,20 @@ function videoHtml(url){
 function marksHtml(players){
  return '<span class="lb-marks" aria-label="players alive">'+(players||[]).map(function(p){
   return p.dead?'<span class="dead">/</span>':'<span class="alive">|</span>'}).join('')+'</span>'}
+/* LAG FIX (Abdullah 2026-12-17): video wala hissa alag rakho. Pehle har
+   kill/dead/viewer update par pura box innerHTML badalta tha aur YouTube
+   iframe dobara load hota tha - video atak-atak kar chalta tha. Ab wahi
+   purana video node wapas lag jata hai, sirf score board badalta hai. */
+function syncVideo(){
+ var slot=$('lbVideoSlot');if(!slot)return;
+ var ab=state&&state.adBreak;var adOn=!!(ab&&ab.until>Date.now());
+ var key=!state||!state.on?'ended':adOn?('ad:'+ab.until+'|'+(ab.media||'')):('vid:'+(state.videoUrl||''));
+ if(key!==vidKey){vidKey=key;var d=document.createElement('div');
+  d.innerHTML=state&&state.on?videoHtml(state.videoUrl):'<div class="lb-novid">📺 Live ended — result board is below</div>';
+  vidNode=d.firstChild}
+ if(vidNode&&slot.firstChild!==vidNode){slot.innerHTML='';slot.appendChild(vidNode)}
+ if(adOn&&vidNode&&vidNode.querySelector){var tag=vidNode.querySelector('.lb-adtag');
+  if(tag)tag.textContent='Ad · '+Math.max(0,Math.ceil((ab.until-Date.now())/1000))+' sec me video wapas'}}
 function renderClient(){
  var page=$('page-live');if(!page)return;
  var box=$('pgaLbBox');
@@ -17601,9 +17616,9 @@ function renderClient(){
   +'<div class="lb-head"><span class="lb-live">'+(state.on?'🔴 LIVE':'⏹ LIVE ENDED')+'</span>'
   +'<span class="lb-title">'+esc(state.title||'LIVE MATCH')+'</span>'
   +'<span style="font-weight:800;color:var(--muted)">'+esc(String(state.mode||'').toUpperCase())+' · '+bookedC+'/'+slots.length+' slots · '+alive+' squad bache</span>'
-  +'<span class="lb-viewers">👁️ <b id="lbViewerCount">'+viewers+'</b> watching</span>'
+  +'<span class="lb-viewers">👁️ <b id="lbViewerCount">0</b> watching</span>'
   +'<button type="button" class="lb-voice" id="lbVoiceBtn" aria-label="Voice on off" title="Voice on/off">'+(voiceOn?'🔊':'🔇')+'</button></div>'
-  +(state.on?videoHtml(state.videoUrl):'<div class="lb-novid">📺 Live ended — result board is below</div>')
+  +'<div id="lbVideoSlot"></div>'
   +'<div class="lb-rows">'+slots.map(function(s){
    var fl=state.rgbOn!==false&&flashMap[s.slot]&&flashMap[s.slot].until>Date.now()?' flash-'+flashMap[s.slot].kind:'';
    if(s.empty)return '<div class="lb-row" style="opacity:.5"><span class="lb-slot">SLOT '+s.slot+'</span><span class="lb-team">Empty slot</span></div>';
@@ -17619,11 +17634,11 @@ function renderClient(){
     +'<span class="lb-kills"><b>'+(s.kills||0)+'</b><span>KILLS</span></span></div>'}).join('')
   +'</div>'
   +'<div class="lb-com" id="lbComText">'+(state.lastEvent?'🎙️ PGA: '+esc(state.lastEvent.text):'')+'</div>';
- if(box.__html!==html){box.__html=html;box.innerHTML=html;
+ if(box.__html!==html){box.__html=html;box.innerHTML=html;syncVideo();paintViewers();
   var vb=$('lbVoiceBtn');if(vb)vb.onclick=function(){voiceOn=!voiceOn;
    try{localStorage.setItem('pga_lb_voice',voiceOn?'1':'0')}catch(e){}
    if(!voiceOn){if(window.speechSynthesis)speechSynthesis.cancel();try{if(window.PgaApp&&PgaApp.stopSpeak)PgaApp.stopSpeak()}catch(e){}}
-   box.__html='';renderClient()};}
+   box.__html='';renderClient()};}else syncVideo();
 }
 function speechText(t,voice){
  if(voice&&voice.indexOf('en-')===0)return String(t||'');
