@@ -17788,6 +17788,7 @@ css.textContent=
 +'.lb-pk .pk-minus{background:rgba(255,45,85,.20);border-color:rgba(255,45,85,.7);color:#ffb3c1}'
 +'.lb-pk .pk-count{min-width:34px;text-align:center;font-weight:900;color:var(--gold);font-size:14px;white-space:nowrap}'
 +'.lb-ad-slot{overflow:hidden;box-sizing:border-box;max-width:100%}'
++'.lb-shield{position:absolute;inset:0;z-index:4;cursor:pointer}'+'.lb-controls{display:flex;gap:8px;justify-content:center;padding:10px 12px 2px;flex-wrap:wrap}'+'.lb-ctl{min-height:48px;border-radius:999px;cursor:pointer;font-weight:900;font-size:15px;border:1.5px solid var(--line);background:rgba(255,255,255,.08);color:#fff;padding:8px 18px}'+'.lb-ctl:active{transform:scale(.96)}'+'.lb-sound-big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;min-height:64px;border-radius:999px;cursor:pointer;font-weight:900;font-size:20px;border:2px solid #30d158;background:linear-gradient(180deg,#30d158,#1a9e46);color:#04150a;padding:12px 30px;box-shadow:0 0 26px rgba(48,209,88,.8);max-width:calc(100% - 24px);white-space:normal}'+'.lb-adoverlay{position:absolute;inset:0;z-index:5;background:#000}'+'.lb-adoverlay .lb-admedia{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}'
 ;
 document.head.appendChild(css);
 
@@ -17807,33 +17808,144 @@ function breakAdHtml(ab){
   +'<span style="font-weight:800;color:#fde68a">Sponsor Ad — Break</span>'
   +'<span style="font-weight:700;opacity:.85">Live match will be back shortly</span></div>';
  if(ab.link)inner='<a href="'+esc(ab.link)+'" target="_blank" rel="noopener sponsored" style="position:absolute;inset:0;display:block">'+inner+'</a>';
- return '<div class="lb-video">'+inner
-  +'<span class="lb-adtag">Ad · video back in '+left+' sec</span></div>'}
-function videoHtml(url){
- var ab=state&&state.adBreak;
- if(ab&&ab.until>Date.now())return breakAdHtml(ab);
- if(!url)return '<div class="lb-novid">📺 Live video coming soon — the score board below is live</div>';
+ return inner+'<span class="lb-adtag">Ad · video back in '+left+' sec</span>'}
+/* VIDEO PLAYER (Abdullah 2026-12-18): video wala hissa baaki update se
+   BILKUL alag — commentary/kill/border/scoreboard badle to bhi iframe
+   kabhi hilta/reload nahi hota, video wahi se chalta rehta hai.
+   Control sirf: pause, 10 second peeche. Aage bhagana band — YouTube ke
+   apne control band, upar shield, aur koi aage bhagaye to guard use
+   wapas wahi le aata hai jahan sab dekh rahe hain (maxPos).
+   Sound default permanent ON; browser roke to bada TAP FOR SOUND dikhe.
+   Live page chhodo to auto pause, wapas aao to wahi se auto start. */
+var player=null,playerKind='',playerUrl='',maxPos=0,userPaused=false,
+ autoPaused=false,userMuted=false,soundWanted=true,ytApiReady=false,
+ ytApiQueue=[],adWasOn=false,vidBuilt=false;
+function ensureYtApi(cb){
+ if(window.YT&&window.YT.Player){cb();return}
+ ytApiQueue.push(cb);
+ if(!document.getElementById('pga-yt-api')){
+  var sc=document.createElement('script');sc.id='pga-yt-api';
+  sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
+  var old=window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady=function(){ytApiReady=true;
+   if(old)try{old()}catch(e){}
+   var q=ytApiQueue;ytApiQueue=[];q.forEach(function(f){try{f()}catch(e){}})}}}
+function pCall(fn){try{if(player&&player[fn])return player[fn].apply(player,[].slice.call(arguments,1))}catch(e){}return undefined}
+function pTime(){if(playerKind==='yt')return pCall('getCurrentTime')||0;
+ if(playerKind==='mp4'&&player)return player.currentTime||0;return 0}
+function pPlaying(){if(playerKind==='yt')return pCall('getPlayerState')===1;
+ if(playerKind==='mp4'&&player)return !player.paused;return false}
+function pPlay(){if(playerKind==='yt')pCall('playVideo');
+ else if(playerKind==='mp4'&&player)player.play().catch(function(){})}
+function pPause(){if(playerKind==='yt')pCall('pauseVideo');
+ else if(playerKind==='mp4'&&player)player.pause()}
+function pSeek(t){t=Math.max(0,t);
+ if(playerKind==='yt')pCall('seekTo',t,true);
+ else if(playerKind==='mp4'&&player)player.currentTime=t}
+function pMuted(){if(playerKind==='yt'){var m=pCall('isMuted');return m!==false}
+ if(playerKind==='mp4'&&player)return !!player.muted;return true}
+function paintCtl(){
+ var pb=$('lbPauseBtn');if(pb)pb.textContent=pPlaying()?'⏸ Pause':'▶ Play';
+ var sb=$('lbSoundBtn');if(sb)sb.textContent=userMuted?'🔇 Sound OFF':'🔊 Sound ON';
+ var big=$('lbSoundBig');
+ if(big)big.style.display=(!userMuted&&soundWanted&&player&&pMuted()&&state&&state.on)?'block':'none'}
+function trySound(){
+ if(userMuted||!player)return;
+ if(playerKind==='yt'){pCall('unMute');pCall('setVolume',100)}
+ else if(playerKind==='mp4'){player.muted=false;player.volume=1}
+ setTimeout(paintCtl,500)}
+function buildPlayer(url){
+ var slot=$('lbVideoSlot');if(!slot)return;
  var id=ytId(url);
- if(id)return '<div class="lb-video"><iframe src="https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&rel=0" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="PGA ESPORTS Live"></iframe></div>';
- if(/\.(mp4|webm)(\?|$)/i.test(url))return '<div class="lb-video"><video src="'+esc(url)+'" controls autoplay muted playsinline></video></div>';
- return '<div class="lb-novid">📺 Live video will start here shortly — the score board below is live</div>'}
-function marksHtml(players){
- return '<span class="lb-marks" aria-label="players alive">'+(players||[]).map(function(p){
-  return p.dead?'<span class="dead">/</span>':'<span class="alive">|</span>'}).join('')+'</span>'}
-/* LAG FIX (Abdullah 2026-12-17): video wala hissa alag rakho. Pehle har
-   kill/dead/viewer update par pura box innerHTML badalta tha aur YouTube
-   iframe dobara load hota tha - video atak-atak kar chalta tha. Ab wahi
-   purana video node wapas lag jata hai, sirf score board badalta hai. */
+ var isMp4=!id&&/\.(mp4|webm)(\?|$)/i.test(url||'');
+ playerUrl=url||'';maxPos=0;userPaused=false;autoPaused=false;vidBuilt=true;
+ slot.innerHTML='<div class="lb-video" id="lbVidWrap">'
+  +'<div id="lbYtMount" style="position:absolute;inset:0"></div>'
+  +'<div class="lb-adoverlay" id="lbAdOverlay" style="display:none"></div>'
+  +'<div class="lb-shield" id="lbShield" title="Tap to pause / play"></div>'
+  +'<button type="button" class="lb-sound-big" id="lbSoundBig" style="display:none">🔊 TAP FOR SOUND</button>'
+  +'</div>'
+  +'<div class="lb-controls">'
+  +'<button type="button" class="lb-ctl" id="lbPauseBtn">⏸ Pause</button>'
+  +'<button type="button" class="lb-ctl" id="lbBackBtn">⏪ 10s Back</button>'
+  +'<button type="button" class="lb-ctl" id="lbSoundBtn">🔊 Sound ON</button>'
+  +'</div>';
+ $('lbShield').onclick=function(){togglePause()};
+ $('lbPauseBtn').onclick=function(){togglePause()};
+ $('lbBackBtn').onclick=function(){pSeek(Math.max(0,pTime()-10));paintCtl()};
+ $('lbSoundBtn').onclick=function(){userMuted=!userMuted;soundWanted=!userMuted;
+  if(userMuted){if(playerKind==='yt')pCall('mute');
+   else if(playerKind==='mp4'&&player)player.muted=true}
+  else trySound();paintCtl()};
+ $('lbSoundBig').onclick=function(){userMuted=false;soundWanted=true;
+  trySound();if(!userPaused)pPlay();setTimeout(paintCtl,500)};
+ if(id){playerKind='yt';player=null;
+  ensureYtApi(function(){
+   if(playerUrl!==url)return; /* beech me link badal gaya */
+   player=new YT.Player('lbYtMount',{videoId:id,
+    host:'https://www.youtube-nocookie.com',
+    playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,rel:0,
+     playsinline:1,modestbranding:1,iv_load_policy:3},
+    events:{onReady:function(){trySound();pPlay();paintCtl()},
+     onStateChange:function(){paintCtl()},
+     onPlaybackRateChange:function(){pCall('setPlaybackRate',1)}}})})}
+ else if(isMp4){playerKind='mp4';
+  var v=document.createElement('video');
+  v.src=url;v.autoplay=true;v.muted=true;v.playsInline=true;
+  v.setAttribute('playsinline','');
+  $('lbYtMount').appendChild(v);player=v;
+  v.addEventListener('seeking',function(){
+   if(v.currentTime>maxPos+3)v.currentTime=maxPos});
+  v.addEventListener('play',paintCtl);v.addEventListener('pause',paintCtl);
+  trySound();pPlay()}
+ else{playerKind='';player=null;
+  slot.innerHTML='<div class="lb-novid">📺 Live video will start here shortly — the score board below is live</div>'}
+ paintCtl()}
+function togglePause(){
+ if(pPlaying()){userPaused=true;autoPaused=false;pPause()}
+ else{userPaused=false;pPlay();trySound()}
+ setTimeout(paintCtl,250)}
+function livePageOn(){var page=$('page-live');
+ return !!(page&&page.classList.contains('on')&&!document.hidden)}
+/* Guard: aage bhagana wapas, page chhodo to pause, wapas aao to start,
+   sound on rakhne ki koshish — har 400ms, halka kaam */
+setInterval(function(){
+ if(!player||!state||!state.on)return;
+ var t=pTime();
+ if(t>maxPos+3){pSeek(maxPos)} /* aage bhagaya — wapas wahi jahan sab hain */
+ else if(pPlaying()&&t>maxPos)maxPos=t;
+ if(!livePageOn()){
+  if(pPlaying()&&!userPaused){autoPaused=true;pPause();paintCtl()}}
+ else if(autoPaused&&!userPaused){autoPaused=false;pPlay();trySound();paintCtl()}
+ if(soundWanted&&!userMuted&&pMuted()&&livePageOn())paintCtl();
+},400);
 function syncVideo(){
  var slot=$('lbVideoSlot');if(!slot)return;
  var ab=state&&state.adBreak;var adOn=!!(ab&&ab.until>Date.now());
- var key=!state||!state.on?'ended':adOn?('ad:'+ab.until+'|'+(ab.media||'')):('vid:'+(state.videoUrl||''));
- if(key!==vidKey){vidKey=key;var d=document.createElement('div');
-  d.innerHTML=state&&state.on?videoHtml(state.videoUrl):'<div class="lb-novid">📺 Live ended — result board is below</div>';
-  vidNode=d.firstChild}
- if(vidNode&&slot.firstChild!==vidNode){slot.innerHTML='';slot.appendChild(vidNode)}
- if(adOn&&vidNode&&vidNode.querySelector){var tag=vidNode.querySelector('.lb-adtag');
-  if(tag)tag.textContent='Ad · '+Math.max(0,Math.ceil((ab.until-Date.now())/1000))+' sec me video wapas'}}
+ if(!state){
+  if(vidBuilt&&player){pPause()}
+  if(!vidBuilt)slot.innerHTML='<div class="lb-novid">FREE MATCHES / PGA MATCH<br><span style="font-size:12px;font-weight:700;opacity:.85">Live gameplay of the live rooms plays here.</span></div>';
+  return}
+ if(!state.on){if(player&&pPlaying())pPause();paintCtl();return}
+ var url=state.videoUrl||'';
+ if(url!==playerUrl||!vidBuilt)buildPlayer(url);
+ /* break ad: video ke UPAR overlay, iframe wahi rehta hai — ad ke baad
+    video wahi se chalta hai jahan ruka tha, shuru se kabhi nahi */
+ var ov=$('lbAdOverlay');
+ if(ov){
+  if(adOn){
+   if(!adWasOn){ov.innerHTML=breakAdHtml(ab);ov.style.display='block';
+    if(pPlaying()){autoPaused=true;pPause()}}
+   var tag=ov.querySelector('.lb-adtag');
+   if(tag)tag.textContent='Ad · video back in '+Math.max(0,Math.ceil((ab.until-Date.now())/1000))+' sec';
+  }else if(adWasOn){ov.style.display='none';ov.innerHTML='';
+   if(autoPaused&&!userPaused&&livePageOn()){autoPaused=false;pPlay();trySound()}}
+ }
+ adWasOn=adOn;
+ if(livePageOn()&&soundWanted&&!userMuted)trySound();
+ paintCtl()}
+function setPart(id,html){var el=$(id);if(!el)return false;
+ if(el.__html!==html){el.__html=html;el.innerHTML=html;return true}return false}
 function renderClient(){
  var page=$('page-live');if(!page)return;
  var box=$('pgaLbBox');
@@ -17841,11 +17953,20 @@ function renderClient(){
  if(!box){box=document.createElement('div');box.id='pgaLbBox';box.className='lb-wrap';
   var hero=page.querySelector('.page-hero');
   page.insertBefore(box,hero||$('liveMatchCount')||page.firstChild)}
- if(!state){ /* live band hai — jagah phir bhi dikhe, Abdullah ko mile */
-  var ph='<div class="lb-head"><span class="lb-live">🔴 LIVE MATCH</span></div>'
-   +'<div class="lb-novid">FREE MATCHES / PGA MATCH<br><span style="font-size:12px;font-weight:700;opacity:.85">Live gameplay of the live rooms plays here.</span></div>';
-  if(box.__html!==ph){box.__html=ph;box.className='lb-wrap';box.innerHTML=ph}
-  return}
+ /* VIDEO RESTART FIX (Abdullah 2026-12-18): box ka dhancha ek baar banta
+    hai. Commentary/kill/border/scoreboard badle to sirf wahi hissa
+    dobara banta hai — #lbVideoSlot ko kabhi haath nahi lagta, isliye
+    YouTube iframe reload hokar shuru se nahi chalta. */
+ if(!box.__skel){box.__skel=true;
+  box.innerHTML='<div id="lbBorderSlot"></div><div id="lbHeadSlot"></div>'
+   +'<div id="lbVideoSlot"></div><div id="lbRowsSlot"></div>'
+   +'<div id="lbComSlot"></div>'}
+ if(!state){ /* live band hai — jagah phir bhi dikhe */
+  box.className='lb-wrap';
+  setPart('lbBorderSlot','');
+  setPart('lbHeadSlot','<div class="lb-head"><span class="lb-live">🔴 LIVE MATCH</span></div>');
+  setPart('lbRowsSlot','');setPart('lbComSlot','');
+  syncVideo();return}
  var slots=(state.slots||[]).slice().sort(function(a,b){
   if(!!a.empty!==!!b.empty)return a.empty?1:-1;
   if(!!b.booyah!==!!a.booyah)return b.booyah?1:-1;
@@ -17860,14 +17981,19 @@ function renderClient(){
  var borderText=(evFlash?evFlash.label:'')||String(state.borderText||'').trim()||(winSlot?'🏆 WINNER :- '+winSlot.team:'');
  box.className='lb-wrap'+(state.rgbOn===false?' rgb-off':(evFlash?' rgb-event rgb-'+evFlash.kind:''));
  var bnLong=borderText.length>22;
- var html=(borderText?'<div class="lb-border-name'+(bnLong?' long':'')+(evFlash&&state.rgbOn!==false?' ev-'+evFlash.kind:'')+'"><span class="lb-bn-in">'+esc(borderText)+(bnLong?'&nbsp;&nbsp;•&nbsp;&nbsp;'+esc(borderText):'')+'</span></div>':'')
-  +'<div class="lb-head"><span class="lb-live">'+(state.on?'🔴 LIVE':'⏹ LIVE ENDED')+'</span>'
+ setPart('lbBorderSlot',borderText?'<div class="lb-border-name'+(bnLong?' long':'')+(evFlash&&state.rgbOn!==false?' ev-'+evFlash.kind:'')+'"><span class="lb-bn-in">'+esc(borderText)+(bnLong?'&nbsp;&nbsp;•&nbsp;&nbsp;'+esc(borderText):'')+'</span></div>':'');
+ var headChanged=setPart('lbHeadSlot','<div class="lb-head"><span class="lb-live">'+(state.on?'🔴 LIVE':'⏹ LIVE ENDED')+'</span>'
   +'<span class="lb-title">'+esc(state.title||'LIVE MATCH')+'</span>'
-  +'<span style="font-weight:800;color:var(--muted)">'+esc(String(state.mode||'').toUpperCase())+' · '+bookedC+'/'+slots.length+' slots · '+alive+' squad bache</span>'
+  +'<span style="font-weight:800;color:var(--muted)">'+esc(String(state.mode||'').toUpperCase())+' · '+bookedC+'/'+slots.length+' slots · '+alive+' squads alive</span>'
   +'<span class="lb-viewers">👁️ <b id="lbViewerCount">0</b> watching</span>'
-  +'<button type="button" class="lb-voice" id="lbVoiceBtn" aria-label="Voice on off" title="Voice on/off">'+(voiceOn?'🔊':'🔇')+'</button></div>'
-  +'<div id="lbVideoSlot"></div>'
-  +(state.boardOn===false?'':'<div class="lb-rows">'+slots.map(function(s){
+  +'<button type="button" class="lb-voice" id="lbVoiceBtn" aria-label="Commentary voice on off" title="Commentary voice on/off">'+(voiceOn?'🔊':'🔇')+'</button></div>');
+ if(headChanged){paintViewers();
+  var vb=$('lbVoiceBtn');if(vb)vb.onclick=function(){voiceOn=!voiceOn;
+   try{localStorage.setItem('pga_lb_voice',voiceOn?'1':'0')}catch(e){}
+   if(!voiceOn){if(window.speechSynthesis)speechSynthesis.cancel();try{if(window.PgaApp&&PgaApp.stopSpeak)PgaApp.stopSpeak()}catch(e){}}
+   var hs=$('lbHeadSlot');if(hs)hs.__html='';renderClient()}}
+ syncVideo();
+ setPart('lbRowsSlot',state.boardOn===false?'':'<div class="lb-rows">'+slots.map(function(s){
    var fl=state.rgbOn!==false&&flashMap[s.slot]&&flashMap[s.slot].until>Date.now()?' flash-'+flashMap[s.slot].kind:'';
    if(s.empty)return '<div class="lb-row" style="opacity:.5"><span class="lb-slot">SLOT '+s.slot+'</span><span class="lb-team">Empty slot</span></div>';
    var lk=state.lastKill&&state.lastKill.slot===s.slot&&Date.now()-(state.lastKill.at||0)<3000?state.lastKill:null;
@@ -17879,13 +18005,8 @@ function renderClient(){
     +'<span class="lb-team'+(lk?' lb-killname':'')+'" style="font-size:'+fs+'">'+esc(nm)+'</span>'
     +marksHtml(s.players)
     +(s.booyah?'<span class="lb-tag booyah">🏆 BOOYAH</span>':s.elim?'<span class="lb-tag elim">ELIMINATED</span>':'')
-    +'<span class="lb-kills"><b>'+(s.kills||0)+'</b><span>KILLS</span></span></div>'}).join('')+'</div>')
-  +'<div class="lb-com" id="lbComText">'+(state.lastEvent?'🎙️ PGA: '+esc(state.lastEvent.text):'')+'</div>';
- if(box.__html!==html){box.__html=html;box.innerHTML=html;syncVideo();paintViewers();
-  var vb=$('lbVoiceBtn');if(vb)vb.onclick=function(){voiceOn=!voiceOn;
-   try{localStorage.setItem('pga_lb_voice',voiceOn?'1':'0')}catch(e){}
-   if(!voiceOn){if(window.speechSynthesis)speechSynthesis.cancel();try{if(window.PgaApp&&PgaApp.stopSpeak)PgaApp.stopSpeak()}catch(e){}}
-   box.__html='';renderClient()};}else syncVideo();
+    +'<span class="lb-kills"><b>'+(s.kills||0)+'</b><span>KILLS</span></span></div>'}).join('')+'</div>');
+ setPart('lbComSlot','<div class="lb-com" id="lbComText">'+(state.lastEvent?'🎙️ PGA: '+esc(state.lastEvent.text):'')+'</div>');
 }
 function speechText(t,voice){
  if(voice&&voice.indexOf('en-')===0)return String(t||'');
