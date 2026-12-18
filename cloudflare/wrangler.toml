@@ -12,6 +12,10 @@ directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 
+# Backup isolate garam rakhne ke liye har 2 min cron (720 request/din)
+[triggers]
+crons = ["*/2 * * * *"]
+
 # Ek hi Durable Object pura server chalata hai (SQLite-backed, free plan)
 [[durable_objects.bindings]]
 name = "PGA_SERVER"

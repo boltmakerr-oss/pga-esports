@@ -107,7 +107,7 @@ function queueJournal(sql,args,result){
    a=[Number(result.lastInsertRowid),...a];}
  if(/^INSERT INTO/i.test(s)&&!/ON CONFLICT/i.test(s))s=s.replace(/^INSERT INTO/i,'INSERT OR IGNORE INTO');
  journal.push({sql:s,args:a});
- clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),250);}
+ clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),50);}
 async function flushJournal(){
  if(flushing){for(let i=0;i<50&&flushing;i++)await new Promise(r=>setTimeout(r,100));}
  if(!journal.length)return true;flushing=true;
@@ -117,7 +117,7 @@ async function flushJournal(){
  catch(e){console.error('Turso journal retry:',e.message);journal=batch.concat(journal);
    clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),5000);}
  flushing=false;
- if(journal.length){clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),250);return false}
+ if(journal.length){clearTimeout(flushTimer);flushTimer=setTimeout(()=>flushJournal().catch(()=>{}),50);return false}
  return true}
 const rawPrepare=db.prepare.bind(db);
 const stmtCache=new Map();
@@ -1991,5 +1991,6 @@ for(const sig of['SIGTERM','SIGINT'])process.on(sig,async()=>{
  try{await flushJournal()}catch(e){}
  process.exit(0);});
 
-return { handler: __pgaHandler, auth, adminAuth, flushJournal, db, refreshFromTurso, initPromise: __pgaInitPromise };
+async function stampFromTurso(){if(!TURSO_ON||!tursoRestoreOk)return null;try{const o=await tursoExec([{sql:"SELECT v FROM settings WHERE k='data_stamp'"}]);return (o[0]&&o[0].rows&&o[0].rows[0]&&o[0].rows[0].v)||null}catch(e){return null}}
+return { handler: __pgaHandler, auth, adminAuth, flushJournal, db, refreshFromTurso, stampFromTurso, initPromise: __pgaInitPromise };
 }

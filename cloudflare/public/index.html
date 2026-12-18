@@ -15120,10 +15120,12 @@ function openMyChats(){
   '<button class="pga-btn" id="pgaMySend" type="button">➤ Send</button>';
  document.body.appendChild(d);
  document.getElementById('pgaMyChatsBack').onclick=function(){d.remove()};
+ var myLoadSeq=0;
  function load(){
   var box=document.getElementById('pgaMyThread');if(!box)return;
   if(!tok()){box.innerHTML='<div class="pga-card">Log in first, then your chat with the admin will show here. Without login, write <b>👑 Talk to Admin</b> in the AI chat and give your UID.</div>';return}
-  myTickets(function(ts){
+  var mySeq=++myLoadSeq;
+  myTickets(function(ts){if(mySeq!==myLoadSeq)return; /* purana jawab naye message ko na dabaye */
    var box2=document.getElementById('pgaMyThread');if(!box2)return;
    var __html=threadHTML(ts);
    if(box2.__sig===__html)return; /* kuch naya nahi — flicker/scroll-jump nahi */
@@ -15304,13 +15306,15 @@ window.__pgaChatScroll=function(box){
   pill.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:100010;background:linear-gradient(135deg,#ff2d55,#b3002d);color:#fff;border:2px solid #ffb300;border-radius:999px;padding:10px 18px;font-weight:900;box-shadow:0 8px 24px rgba(0,0,0,.5)';
   pill.onclick=function(){box.scrollTop=box.scrollHeight;pill.remove()};
   document.body.appendChild(pill)}};
+var __threadSeq=0;
 window.__pgaRefreshThread=function(force){
  var th=document.getElementById('pgaThread');
  var uid=window.__pgaThreadUid;
  if(!th||!uid||!atok())return;
+ var mySeq=++__threadSeq;
  fetch('/api/admin/tickets?uid='+encodeURIComponent(uid),{headers:{Authorization:'Bearer '+atok()}})
   .then(function(r){return r.json()})
-  .then(function(j){
+  .then(function(j){if(mySeq!==__threadSeq)return;
    var th2=document.getElementById('pgaThread');
    if(!th2||window.__pgaThreadUid!==uid)return;
    var ts=(j.tickets||[]).filter(function(t){return String(t.uid)===String(uid)});
@@ -17387,7 +17391,7 @@ function connect(){var tk=tokens();
  ws.onmessage=function(ev){try{var j=JSON.parse(ev.data);if(j&&j.type==='change'){refresh();if(window.__pgaSessionCheck)window.__pgaSessionCheck();}else if(j&&j.type==='lb-viewers')document.dispatchEvent(new CustomEvent('pga-lb-viewers',{detail:j.viewers}))}catch(e){}};
  ws.onclose=function(){ws=null;window.__pgaWsConnected=false;if(window.__pgaPollReschedule)window.__pgaPollReschedule();schedule()};
  ws.onerror=function(){try{ws.close()}catch(e){}}}
-function schedule(){retry=Math.min(retry+1,6);setTimeout(connect,1000*Math.pow(2,retry))}
+function schedule(){retry=Math.min(retry+1,4);setTimeout(connect,Math.min(1000*Math.pow(2,retry-1),8000))}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){connect();refresh()}});
 window.addEventListener('focus',connect);
 window.addEventListener('storage',connect);
@@ -17409,7 +17413,7 @@ function __sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
    .then(function(j){
      if(j&&typeof j.stamp==='string'){
        var changed=__stamp&&j.stamp!==__stamp;__stamp=j.stamp;
-       if(changed){refresh();if(window.__pgaSessionCheck)window.__pgaSessionCheck();}}
+       if(changed){refresh();connect();if(window.__pgaSessionCheck)window.__pgaSessionCheck();}}
      return loop();})
    .catch(function(){return __sleep(3000).then(loop)});
  }
@@ -18010,10 +18014,12 @@ document.addEventListener('visibilitychange',function(){syncViewing()});
 setInterval(function(){syncViewing();syncCountSub()},1000);
 window.addEventListener('pagehide',function(){
  if(viewingSent&&window.__pgaWsSend)window.__pgaWsSend({type:'lb-view',on:false,key:myViewerKey,t:tok(),a:atok()})});
+var loadSeq=0;
 function load(){
  var t=atok()||tok();if(!t){state=null;canWatch=false;renderClient();return}
+ var mySeq=++loadSeq;
  fetch('/api/live-broadcast',{headers:{Authorization:'Bearer '+t}})
-  .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(typeof j.viewers==='number')viewers=j.viewers;applyState(j.broadcast||null,j.canWatch)})
+  .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(mySeq!==loadSeq)return; /* purana jawab: nayi kill/border line ko mat dabao */ if(typeof j.viewers==='number')viewers=j.viewers;applyState(j.broadcast||null,j.canWatch)})
   .catch(function(){})}
 document.addEventListener('pga-push-change',function(){
  var page=$('page-live');
@@ -19124,7 +19130,7 @@ function check(){
   })})
   .catch(function(){busy=false});
 }
-window.__pgaSessionCheck=check;setInterval(check,5000); /* quota: kick stamp-push se turant, ye sirf safety */
+var lastCheck=0;function checkNow(){lastCheck=Date.now();check()}window.__pgaSessionCheck=checkNow;setInterval(function(){var gap=window.__pgaWsConnected?60000:20000;if(Date.now()-lastCheck>=gap)checkNow()},1000); /* quota: kick stamp-push/long-poll se turant, ye sirf safety */
 document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
 window.addEventListener('focus',check);
 })();

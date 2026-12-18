@@ -327,7 +327,41 @@ export class PgaServer {
     } catch (e) {}
     return 10 * 60000;
   }
+  stampNow() {
+    try {
+      if (globalThis.__pgaDataStamp) return globalThis.__pgaDataStamp;
+      const r = this.core && this.core.db.prepare("SELECT v FROM settings WHERE k='data_stamp'").get();
+      return (r && r.v) || '';
+    } catch (e) { return globalThis.__pgaDataStamp || ''; }
+  }
+  wakeWaiters() {
+    // LONG-POLL TURANT (Abdullah 2026-12-18): socket band ho to khula page
+    // /api/changes par yahin DO me ruka rehta hai; stamp badalte hi usi
+    // pal jawab — Turso stamp baar-baar padhne wala purana rasta 1-2.8s
+    // leta tha. Stamp na badla ho (presence/mic) to jagao hi mat.
+    const st = this.stampNow();
+    if (!st || st === this._lastWokenStamp) return;
+    this._lastWokenStamp = st;
+    const w = this._waiters || []; this._waiters = [];
+    for (const x of w) { clearTimeout(x.t); x.res(st); }
+  }
+  async changesWait(url) {
+    const since = url.searchParams.get('since') || '';
+    let st = this.stampNow();
+    if (since && st === since) {
+      st = await new Promise((res) => {
+        const w = { res, t: setTimeout(() => {
+          this._waiters = (this._waiters || []).filter((y) => y !== w);
+          res(this.stampNow());
+        }, 20000) };
+        (this._waiters = this._waiters || []).push(w);
+      });
+    }
+    return new Response(JSON.stringify({ stamp: st, changed: !!since && st !== since }),
+      { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-PGA-Mode': 'main' } });
+  }
   broadcastChange() {
+    this.wakeWaiters();
     // SPEED: ek request ke kai writes ek hi push me jayein (40ms coalesce) —
     // phone par push ki baadh nahi, phir bhi 1 second se bahut pehle pahunche
     if (this._bcTimer) return;
@@ -350,6 +384,9 @@ export class PgaServer {
   }
   async fetchInner(request) {
     await this.init();
+    // long-poll yahin ruke, Turso refresh ke peeche nahi
+    if (new URL(request.url).pathname === '/api/changes')
+      return this.changesWait(new URL(request.url));
     /* BACKUP->ASAL FIX: DO quota khatam hone par isolate ne Turso me jo
        likha, DO wapas aane par uski purani memory copy wo nahi dikhati
        thi (leaderboard/chat purana). Har kuch second me Turso se taaza
@@ -361,7 +398,17 @@ export class PgaServer {
       const clock = call ? '_lastRefreshCall' : '_lastRefresh';
       if (this.core.refreshFromTurso && Date.now() - (this[clock] || 0) > need) {
         this[clock] = Date.now();
-        await this.core.refreshFromTurso(call
+        // STAMP GATE: backup isolate ne kuch likha hi nahi to bhaari
+        // pura-refresh request ko 1 second se upar dhakel deta tha.
+        // Sirf ek stamp row dekho; badla ho tabhi taaza copy lao.
+        let skip = false;
+        try {
+          if (this.core.stampFromTurso) {
+            const remote = await this.core.stampFromTurso();
+            if (remote && remote === this.stampNow()) skip = true;
+          }
+        } catch (e) {}
+        if (!skip) await this.core.refreshFromTurso(call
           ? ['settings','accounts','sessions','admins','admin_sessions','call_history']
           : null).catch(() => {});
       }
@@ -693,7 +740,11 @@ async function isolateFetchInner(request, env, ctx) {
   if (!isoCore) {
     if (!isoInit) isoInit = makeIsolateCore(env).then((c) => { isoCore = c; isoAt = Date.now(); isoRefreshAt = Date.now(); isoInit = null; return c; })
       .catch((e) => { isoInit = null; throw e; });
-    await isoInit;
+    const c0 = await isoInit;
+    try {
+      const r = c0.db.prepare("SELECT v FROM settings WHERE k='data_stamp'").get();
+      if (r && r.v && !isoStampSeen) isoStampSeen = r.v;
+    } catch (e) {}
   }
   const url = new URL(request.url);
   const pth = url.pathname;
@@ -781,6 +832,32 @@ function isolateFetch(request, env, ctx) {
     isoPump();
   });
 }
+/* BACKUP TAIYAAR RAKHO (Abdullah 2026-12-18): 1 lakh request khatam ho
+   to khula page 1 second ke andar backup par jaye, error dikhe bina.
+   Backup isolate thanda ho to pehla jawab Turso restore me atak sakta
+   hai, isliye peeche-peeche garam rakho (jawab roke bina, 5 min me ek
+   baar per isolate) + har 2 min cron. Garam hote hi restored stamp
+   yaad rakho taaki purana data taaza samajh kar na dikhe. */
+let isoWarmAt = 0;
+function warmIsolate(env, ctx) {
+  if (isoCore || isoInit) return Promise.resolve();
+  if (Date.now() - isoWarmAt < 300000) return Promise.resolve();
+  isoWarmAt = Date.now();
+  const p = (async () => {
+    try {
+      isoInit = makeIsolateCore(env).then((c) => { isoCore = c; isoAt = Date.now(); isoInit = null; return c; })
+        .catch((e) => { isoInit = null; throw e; });
+      const c = await isoInit;
+      try {
+        const r = c.db.prepare("SELECT v FROM settings WHERE k='data_stamp'").get();
+        if (r && r.v) isoStampSeen = r.v;
+      } catch (e) {}
+    } catch (e) {}
+  })();
+  if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+  return p;
+}
+
 /* TEESRA RASTA — sirf padhne wala cache: asal server aur backup dono
    atkein to aakhiri sahi jawab dikhta rahe, khaali page kabhi nahi.
    Sirf bina-login wale GET (public-state/matches/app-version), koi
@@ -813,7 +890,7 @@ function pgaCacheServe(request) {
    100k/din me ~500 page-gante. Har second poll 3600/gante leta. */
 let __stampCache = { v: null, at: 0 }, __stampBusy = null;
 async function readStamp(env, url) {
-  if (Date.now() - __stampCache.at < 350 && __stampCache.v !== null) return __stampCache.v;
+  if (Date.now() - __stampCache.at < 120 && __stampCache.v !== null) return __stampCache.v;
   if (__stampBusy) return __stampBusy;
   __stampBusy = (async () => {
     let v = __stampCache.v || '';
@@ -847,13 +924,13 @@ async function changesLongPoll(request, env, url) {
   if (since && v === since) {
     const end = Date.now() + 20000;
     while (Date.now() < end) {
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 200));
       v = await readStamp(env, url);
       if (v !== since) break;
     }
   }
   return new Response(JSON.stringify({ stamp: v, changed: !!since && v !== since }),
-    { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-PGA-Mode': 'backup' } });
 }
 
 export default {
@@ -872,7 +949,17 @@ export default {
           { status: 500, headers: { 'Content-Type': 'application/json' } });
       }
     }
-    if (url.pathname === '/api/changes') return changesLongPoll(request, env, url);
+    if (url.pathname === '/api/changes') {
+      // pehle main DO wala turant long-poll; main band/quota khatam ho
+      // to bina error dikhaye Turso stamp wala backup long-poll
+      warmIsolate(env, ctx);
+      try {
+        const id = env.PGA_SERVER.idFromName('pga-esports-main-v2');
+        const r = await env.PGA_SERVER.get(id).fetch(request.clone());
+        if (r.ok) return r;
+      } catch (e) {}
+      return changesLongPoll(request, env, url);
+    }
     if (url.pathname.startsWith('/api/')) {
       const origin = request.headers.get('Origin') || '';
       const allowed = CORS_ORIGINS.has(origin);
@@ -887,13 +974,16 @@ export default {
       if (request.headers.get('Upgrade') === 'websocket' && origin && !allowed && !sameOrigin)
         return new Response('origin not allowed', { status: 403 });
       const id = env.PGA_SERVER.idFromName('pga-esports-main-v2');
+      warmIsolate(env, ctx); /* backup peeche garam, jawab nahi rukta */
       let res;
       try {
         res = await env.PGA_SERVER.get(id).fetch(request.clone());
-        if (res.status === 500 && request.headers.get('Upgrade') !== 'websocket') {
-          const t = await res.clone().text();
-          if (/Exceeded allowed|duration|rows written/i.test(t)) throw new Error('DO quota: ' + t.slice(0,200));
-        }
+        // Abdullah 2026-12-18: main raste se error/quota jawab aaye to
+        // page par error KABHI na dikhe — usi pal backup isolate par
+        // wahi kaam chalao (padhna aur admin ka likhna dono, session
+        // Turso me hai isliye login waisa ka waisa rehta hai).
+        if (res.status >= 500 && request.headers.get('Upgrade') !== 'websocket')
+          throw new Error('DO ' + res.status + ': ' + (await res.clone().text()).slice(0, 200));
       } catch (e) {
         if (request.headers.get('Upgrade') === 'websocket')
           return new Response(JSON.stringify({ error: 'Server error', detail: String((e && e.stack) || e).slice(0,600) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
@@ -912,6 +1002,11 @@ export default {
     }
     // static: Workers Static Assets (unlimited bandwidth free)
     return env.ASSETS.fetch(request);
+  },
+  // har 2 min: backup isolate garam rakho taaki quota khatam hote hi
+  // khula page bina error 1 second ke andar backup par chala jaye
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(warmIsolate(env, ctx));
   },
 };
 
