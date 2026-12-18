@@ -17916,7 +17916,10 @@ setInterval(function(){
  else if(pPlaying()&&t>maxPos)maxPos=t;
  if(!livePageOn()){
   if(pPlaying()&&!userPaused){autoPaused=true;pPause();paintCtl()}}
- else if(autoPaused&&!userPaused){autoPaused=false;pPlay();trySound();paintCtl()}
+ else if(!userPaused&&!adWasOn&&!pPlaying()
+   &&!(playerKind==='yt'&&pCall('getPlayerState')===0)
+   &&!(playerKind==='mp4'&&player.ended)){
+  autoPaused=false;pPlay();trySound();paintCtl()}
  if(soundWanted&&!userMuted&&pMuted()&&livePageOn())paintCtl();
 },400);
 function syncVideo(){
@@ -17943,6 +17946,11 @@ function syncVideo(){
  }
  adWasOn=adOn;
  if(livePageOn()&&soundWanted&&!userMuted)trySound();
+ /* Live par wapas aaye to wahi se auto start (user ne khud pause kiya
+    ho ya video khatam ho gaya ho to nahi) */
+ if(player&&livePageOn()&&!userPaused&&!adOn&&!pPlaying()
+    &&!(playerKind==='yt'&&pCall('getPlayerState')===0)
+    &&!(playerKind==='mp4'&&player.ended))pPlay();
  paintCtl()}
 function setPart(id,html){var el=$(id);if(!el)return false;
  if(el.__html!==html){el.__html=html;el.innerHTML=html;return true}return false}
