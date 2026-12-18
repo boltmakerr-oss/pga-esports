@@ -30,8 +30,14 @@ document.addEventListener('error',function(e){
 (function(){'use strict';
 window.__pgaWsConnected=false;
 var polls=[];
-function delayFor(p){if(document.hidden)return 180000;
- if(window.__pgaWsConnected)return p.slow;return p.fast}
+function delayFor(p){if(document.hidden)return 300000;
+ /* QUOTA BACHAT (Abdullah 2026-12-18): badlaav socket/long-poll se
+    turant aata hai, ye poll sirf safety hai. Socket hai to dugna
+    dheema, socket nahi to 45s (call wala 15s, ring late na ho).
+    1 lakh request 2-3 lakh jaisa chalega. */
+ if(window.__pgaWsConnected)return Math.max(p.slow*2,120000);
+ if(p.fast<=4000)return 15000;
+ return Math.max(p.fast,45000)}
 function schedule(p){clearTimeout(p.timer);
  p.timer=setTimeout(function(){if(p.stopped)return;
   try{p.fn()}catch(e){}schedule(p)},delayFor(p))}
@@ -13318,10 +13324,10 @@ window.__pgaKeepPlace=function(fn){
 window.__pgaSync=function(){
   /* SPEED: teeno request ek saath (pehle ek ke baad ek thi) — slot booked/
      cancel/squad name khule page par turant dikhe, refresh ka wait nahi */
-  try{fetch("/api/public-state").then(function(x){return x.json()}).then(function(r){
+  try{if(Date.now()-(window.__pubStateAt||0)>60000){window.__pubStateAt=Date.now();fetch("/api/public-state").then(function(x){return x.json()}).then(function(r){
     if(r&&r.winner&&r.winner.at){var cur=null;try{cur=JSON.parse(localStorage.getItem("pga_winner")||"null")}catch(_){}
       if(!cur||cur.at!==r.winner.at){save("pga_winner",r.winner);if(window.renderHomeSlides)renderHomeSlides();}}
-  }).catch(function(){})}catch(_){}
+  }).catch(function(){})}}catch(_){}
   var __meP=tok()?api("/api/me"):Promise.resolve(null);
   return api("/api/matches").then(function(r){
     try{var st=r.matches&&r.matches[0]&&r.matches[0].serverTime;
@@ -15072,9 +15078,14 @@ setInterval(function(){var el=document.getElementById('chatStatus');
 var seenAdminKey='pga_chats_seen_admin';
 function seenAdmin(){try{return JSON.parse(localStorage.getItem(seenAdminKey)||'{}')}catch(e){return{}}}
 var __lastMyTickets=null;
+var __myTicketsAt=0,__myTicketsBusy=null;
 function myTickets(cb){
  if(!tok())return cb([]);
- api('/api/support/mine').then(function(r){if(Array.isArray(r.tickets))__lastMyTickets=r.tickets;cb(__lastMyTickets||[])}).catch(function(){cb(__lastMyTickets||[])}); /* AUDIT FIX: ek fail poll par poori chat gayab nahi hogi */
+ if(__lastMyTickets&&Date.now()-__myTicketsAt<3000)return cb(__lastMyTickets);
+ if(__myTicketsBusy){__myTicketsBusy.push(cb);return}
+ __myTicketsBusy=[cb];
+ api('/api/support/mine').then(function(r){if(Array.isArray(r.tickets))__lastMyTickets=r.tickets;__myTicketsAt=Date.now()}).catch(function(){}).then(function(){
+  var cbs=__myTicketsBusy;__myTicketsBusy=null;cbs.forEach(function(c){c(__lastMyTickets||[])})});
 }
 /* bell panel ke liye admin message list + PGA Chats badge count */
 window.__pgaMineAdmin=[];
@@ -17369,7 +17380,6 @@ function refresh(){var now=Date.now();
  if(now-lastRun<120){if(!pending){pending=true;setTimeout(function(){pending=false;refresh()},130)}return}
  lastRun=now;
  try{document.dispatchEvent(new CustomEvent('pga-push-change'))}catch(e){} /* LIVE BROADCAST SABSE PEHLE: border naam/kill bhaari sync ke peeche na ruke */
- try{if(window.__pgaMePoll)window.__pgaMePoll()}catch(e){}
  try{var __am=document.getElementById('adminModal');
   if(window.__pgaAdminSync&&__am&&__am.offsetParent!==null)window.__pgaAdminSync()}catch(e){}
  try{if(window.__pgaNotifSync)window.__pgaNotifSync()}catch(e){}
@@ -19133,7 +19143,7 @@ function check(){
   })})
   .catch(function(){busy=false});
 }
-var lastCheck=0;function checkNow(){lastCheck=Date.now();check()}window.__pgaSessionCheck=checkNow;setInterval(function(){var gap=window.__pgaWsConnected?60000:20000;if(Date.now()-lastCheck>=gap)checkNow()},1000); /* quota: kick stamp-push/long-poll se turant, ye sirf safety */
+var lastCheck=0;function checkNow(){lastCheck=Date.now();check()}window.__pgaSessionCheck=checkNow;setInterval(function(){var gap=window.__pgaWsConnected?90000:45000;if(Date.now()-lastCheck>=gap)checkNow()},1000); /* quota: kick stamp-push/long-poll se turant, ye sirf safety */
 document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
 window.addEventListener('focus',check);
 })();

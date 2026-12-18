@@ -353,7 +353,7 @@ export class PgaServer {
         const w = { res, t: setTimeout(() => {
           this._waiters = (this._waiters || []).filter((y) => y !== w);
           res(this.stampNow());
-        }, 20000) };
+        }, 45000) };
         (this._waiters = this._waiters || []).push(w);
       });
     }
@@ -922,7 +922,7 @@ async function changesLongPoll(request, env, url) {
   const since = url.searchParams.get('since') || '';
   let v = await readStamp(env, url);
   if (since && v === since) {
-    const end = Date.now() + 20000;
+    const end = Date.now() + 45000;
     while (Date.now() < end) {
       await new Promise((r) => setTimeout(r, 200));
       v = await readStamp(env, url);
