@@ -17783,7 +17783,10 @@ css.textContent=
 document.head.appendChild(css);
 
 /* ---------- CLIENT: Live page par video + score board ---------- */
-function ytId(url){var m=String(url||'').match(/(?:youtube\.com\/(?:watch\?v=|live\/|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:''}
+function ytId(url){var u=String(url||'').trim();if(/^[\w-]{11}$/.test(u))return u;
+ var m=u.match(/[?&]v=([\w-]{6,})/);if(m&&/youtube/i.test(u))return m[1];
+ m=u.match(/(?:youtube(?:-nocookie)?\.com\/(?:live|shorts|embed|v)\/|youtu\.be\/)([\w-]{6,})/i);
+ return m?m[1]:''}
 function breakAdHtml(ab){
  var left=Math.max(0,Math.ceil((ab.until-Date.now())/1000));
  var inner;
@@ -17802,9 +17805,9 @@ function videoHtml(url){
  if(ab&&ab.until>Date.now())return breakAdHtml(ab);
  if(!url)return '<div class="lb-novid">📺 Live video coming soon — the score board below is live</div>';
  var id=ytId(url);
- if(id)return '<div class="lb-video"><iframe src="https://www.youtube.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="PGA ESPORTS Live"></iframe></div>';
+ if(id)return '<div class="lb-video"><iframe src="https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&rel=0" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="PGA ESPORTS Live"></iframe></div>';
  if(/\.(mp4|webm)(\?|$)/i.test(url))return '<div class="lb-video"><video src="'+esc(url)+'" controls autoplay muted playsinline></video></div>';
- return '<div class="lb-novid"><a class="btn btn-gold btn-sm" href="'+esc(url)+'" target="_blank" rel="noopener">▶️ Open Live Video</a></div>'}
+ return '<div class="lb-novid">📺 Live video will start here shortly — the score board below is live</div>'}
 function marksHtml(players){
  return '<span class="lb-marks" aria-label="players alive">'+(players||[]).map(function(p){
   return p.dead?'<span class="dead">/</span>':'<span class="alive">|</span>'}).join('')+'</span>'}
@@ -19321,6 +19324,10 @@ function paintAdmin(){
  if(st)st.textContent=mic.msg||(mic.on
   ?'🔴 MIC LIVE hai — 🎧 '+c.listening+' sun rahe hain · '+c.joined+' jude hain. Bolo, awaaz live page par jayegi.'
   :'Mic band hai. Button dabao, mic permission do, phir tumhari awaaz har live viewer ko sunegi.');
+ var net=$('pgaMicNet');
+ if(net)net.textContent=mic.on
+  ?('📶 Sending about '+(40*Math.max(1,c.listening))+' kbps to '+c.listening+' listener(s) · server reply '+(mic.lastLagMs||0)+' ms. Keep the screen on while the mic is live.')
+  :'📶 Mic is OFF — no audio is being sent right now.';
  if(pill){pill.style.display=mic.on?'flex':'none';
   var pc=$('pgaMicPillCount');
   if(pc)pc.textContent='🎧 '+c.listening+' sun rahe hain'}}
@@ -19357,11 +19364,11 @@ function adminPoll(now){
   var p=mic.peers[vid];
   if(p.offer&&!p.answerApplied){offers[vid]=p.offer;p.offerSentAt=Date.now()}
   if(p.ice.length&&!peerConnected(p))ice[vid]=p.ice});
- mic.polls++;mic.lastPollAt=Date.now();
+ mic.polls++;mic.lastPollAt=Date.now();var pollT0=Date.now();
  api('/api/live-mic/admin-poll',
    {sessionId:mic.sessionId,offers:offers,ice:ice},atok())
   .then(function(j){
-   mic.pollBusy=false;
+   mic.pollBusy=false;mic.lastLagMs=Date.now()-pollT0;
    if(!mic.on)return;
    if(!j.on){stopMicLocal('⚠️ Mic session band ho gaya — dobara ON karo');return}
    var seen={};
@@ -19393,16 +19400,20 @@ function startMic(){
   mic.msg='⚠️ Is browser me mic commentary nahi chalega — Chrome use karo';paintAdmin();return}
  mic.starting=true;mic.msg='';paintAdmin();
  fetchIce();
- navigator.mediaDevices.getUserMedia({audio:{
+ var gum=navigator.mediaDevices.getUserMedia({audio:{
    echoCancellation:{ideal:true},noiseSuppression:{ideal:true},
-   autoGainControl:{ideal:true},channelCount:{ideal:1}}})
+   autoGainControl:{ideal:true},channelCount:{ideal:1}}});
+ gum.then(function(st){if(!mic.on&&!mic.starting)st.getTracks().forEach(function(t){t.stop()})}).catch(function(){});
+ Promise.race([gum,new Promise(function(_,rej){
+   setTimeout(function(){rej(new Error('mic-timeout'))},10000)})])
   .then(function(stream){
    mic.stream=stream;
    return api('/api/live-mic/start',{},atok()).then(function(j){
     leaveViewer(false);mic.sessionId=j.sessionId;mic.on=true;mic.starting=false;
     setMicAudible(true); /* apne phone par AI chup, warna mic me ghusega */
     stream.getAudioTracks().forEach(function(t){
-     t.onended=function(){if(mic.on)stopMic('⚠️ Mic band ho gaya (phone/OS ne roka)')}});
+     t.onended=function(){if(mic.on)stopMic('⚠️ Microphone stopped — the phone or another app took it. Tap MIC to start again.')};
+     t.onmute=function(){if(mic.on){mic.msg='⚠️ Microphone is muted by the phone. Allow Microphone in Settings → Apps → PGA ESPORTS → Permissions, then tap MIC again.';paintAdmin()}}});
     try{if(navigator.wakeLock)navigator.wakeLock.request('screen')
      .then(function(w){mic.wakeLock=w}).catch(function(){})}catch(e){}
     mic.pollTimer=setInterval(function(){adminPoll()},700);
@@ -19410,9 +19421,15 @@ function startMic(){
    function(e){stream.getTracks().forEach(function(t){t.stop()});throw e})})
   .catch(function(e){
    mic.starting=false;
-   mic.msg='⚠️ Mic nahi khula: '+((e&&e.name==='NotAllowedError')
-    ?'mic permission band hai — browser/app settings me microphone Allow karo'
-    :(e&&e.message)||'dobara try karo');
+   var nm=e&&e.name;
+   mic.msg='⚠️ Microphone did not open. '+(
+    nm==='NotAllowedError'||nm==='SecurityError'
+     ?'Microphone permission is blocked. On your phone open Settings → Apps → PGA ESPORTS → Permissions → Microphone → Allow, then tap MIC again. In Chrome, tap the lock icon in the address bar and allow Microphone.'
+    :nm==='NotFoundError'||nm==='OverconstrainedError'
+     ?'No microphone was found on this device.'
+    :(e&&e.message==='mic-timeout')
+     ?'The phone did not answer the microphone request. Allow Microphone in phone Settings → Apps → PGA ESPORTS → Permissions, or open pgaesports.pages.dev in Chrome and tap MIC there.'
+     :'Please tap MIC again. If it still does not open, allow Microphone in phone Settings → Apps → PGA ESPORTS → Permissions.');
    paintAdmin()})}
 function stopMicLocal(msg){
  mic.on=false;mic.sessionId='';
@@ -19450,9 +19467,7 @@ function injectAdmin(){
   +'background:linear-gradient(180deg,#30d158,#1a9e46);color:#04150a">'
   +'🎙️ MIC COMMENTARY ON KARO</button>'
   +'<p id="pgaMicStatus" style="font-weight:900;margin:12px 0 0"></p>'
-  +'<p style="opacity:.8;font-weight:700;margin:8px 0 0">Har sunne wale tak '
-  +'alag audio jata hai (~40 kbps per banda) — bheed zyada ho to tumhara '
-  +'upload utna hi zyada lagega. Screen on rakho jab mic chale.</p>';
+  +'<p id="pgaMicNet" style="opacity:.85;font-weight:800;margin:8px 0 0"></p>';
  panel.insertBefore(d,panel.firstChild);
  $('pgaMicBtn').onclick=function(){mic.msg='';
   if(mic.on)stopMic('⏹ Mic band kar diya — commentary band hai');

@@ -650,11 +650,28 @@ function lbPublic(s){if(!s)return s;const c=JSON.parse(JSON.stringify(s));
  /* client ko player UID kabhi nahi — naam/PGAID hi dikhega */
  (c.slots||[]).forEach(sl=>{delete sl.captainUid;(sl.players||[]).forEach(p=>delete p.uid)});
  return c}
+
+/* YouTube link har format me chale (Abdullah 2026-12-18): watch (v kahin
+   bhi), Shorts, live, embed, youtu.be, nocookie, sirf video ID.
+   Jo link live box me chal hi nahi sakta (@channel/live jaisa) wo admin
+   ko saaf English me roko — client ko ganda error kabhi na dikhe. */
+function ytVideoId(url){
+ const u=String(url||'').trim();if(!u)return'';
+ if(/^[\w-]{11}$/.test(u))return u;
+ let m=u.match(/[?&]v=([\w-]{6,})/);if(m&&/youtube/i.test(u))return m[1];
+ m=u.match(/(?:youtube(?:-nocookie)?\.com\/(?:live|shorts|embed|v)\/|youtu\.be\/)([\w-]{6,})/i);
+ return m?m[1]:''}
+function lbVideoNorm(url){
+ const u=String(url||'').trim().slice(0,500);if(!u)return{url:''};
+ const id=ytVideoId(u);
+ if(id)return{url:'https://www.youtube.com/watch?v='+id};
+ if(/\.(mp4|webm)(\?|$)/i.test(u)&&/^https:\/\//i.test(u))return{url:u};
+ return{error:'This video link will not play in the live box. Paste a YouTube watch, Shorts, live or youtu.be link of the video itself (not a channel page link).'}}
 function lbStart(matchId,videoUrl){
  const m=getMatch(matchId);if(!m)return{error:'Match not found'};
  const old=lbGet();const slots=lbSlots(m,null);const tot=lbTotals(slots);
  const s={on:true,matchId:m.id,title:m.name,mode:m.mode,map:m.map||'Bermuda',
-  videoUrl:String(videoUrl||(old&&old.videoUrl)||'').slice(0,500),
+  videoUrl:(lbVideoNorm(videoUrl).url||(old&&old.videoUrl)||''),
   startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:lbVoice(old&&old.voice),borderText:String((old&&old.borderText)||'').slice(0,60),rgbOn:!old||old.rgbOn!==false,scheduled:[],slots:slots,lastEvent:null,
   perSlot:(MODES[m.mode]||MODES.squad).perSlot,...tot};
  lbEvent(s,'start','Live match shuru ho gaya hai! '+m.name+' — sab squad ko all the best, BOOYAH kiska hoga?');
@@ -663,7 +680,7 @@ function lbConnect(m,videoUrl){
  const old=lbGet();const same=old&&old.matchId===m.id;
  const slots=lbSlots(m,old);const tot=lbTotals(slots);
  const s={on:true,matchId:m.id,title:m.name,mode:m.mode,map:m.map||'Bermuda',
-  videoUrl:String(videoUrl||(old&&old.videoUrl)||'').slice(0,500),
+  videoUrl:(lbVideoNorm(videoUrl).url||(old&&old.videoUrl)||''),
   startedAt:(same&&old.startedAt)||Date.now(),endedAt:null,seq:(old&&old.seq)||0,
   voice:lbVoice(old&&old.voice),borderText:String((old&&old.borderText)||'').slice(0,60),
   rgbOn:!old||old.rgbOn!==false,scheduled:same?(old.scheduled||[]):[],slots:slots,lastEvent:null,
@@ -991,20 +1008,20 @@ const __pgaHandler=async(req,res)=>{
    return send(res,200,{broadcast:(adm||isDeadly)?(adm?lbDue(lbGet()):lbPublic(lbDue(lbGet()))):null,canWatch:!!(adm||isDeadly),viewers:(adm||isDeadly)?(globalThis.__pgaLbViewers||0):0})}
   if(p==='/api/admin/live-broadcast'&&req.method==='POST'){const adm=adminAuth(req);if(!adm)return send(res,401,{error:'Admin login required'});
    const act=String(b.action||'');
-   if(act==='start'){const r=lbStart(b.matchId,b.videoUrl);if(r.error)return send(res,404,{error:r.error});return send(res,200,{ok:true,broadcast:r.broadcast})}
+   if(act==='start'){const vc=lbVideoNorm(b.videoUrl);if(vc.error)return send(res,400,{error:vc.error});const r=lbStart(b.matchId,b.videoUrl);if(r.error)return send(res,404,{error:r.error});return send(res,200,{ok:true,broadcast:r.broadcast})}
    if(act==='connect'){const code=String(b.code||'').trim().toUpperCase().replace(/\s+/g,'');
     if(!code)return send(res,400,{error:'Please paste the match code first.'});
     const m=allMatches().find(x=>ensureConnectCode(x)===code);
     if(!m)return send(res,404,{error:'Wrong match code. Please copy the correct code from the match box in the Admin Panel and try again.'});
-    const r=lbConnect(m,b.videoUrl);
+    const vc=lbVideoNorm(b.videoUrl);if(vc.error)return send(res,400,{error:vc.error});const r=lbConnect(m,b.videoUrl);
     return send(res,200,{ok:true,broadcast:r.broadcast,connected:r.connected})}
    let s=lbGet();
    if(act==='clear'){db.prepare('DELETE FROM settings WHERE k=?').run('live_broadcast');return send(res,200,{ok:true,broadcast:null})}
    if(!s)return send(res,400,{error:'Live broadcast shuru nahi hai — pehle START dabao'});
    if(act==='end'){s.on=false;s.endedAt=Date.now();lbEvent(s,'end','Match khatam! Sab squad ne zabardast khela. Result jald aayega.');lbSave(s);return send(res,200,{ok:true,broadcast:s})}
-   if(act==='video'){const url=String(b.videoUrl||'').trim().slice(0,500);
-    if(url&&!/^https:\/\//.test(url))return send(res,400,{error:'Live video link https:// se shuru hona chahiye'});
-    s.videoUrl=url;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   if(act==='video'){const vc=lbVideoNorm(b.videoUrl);
+    if(vc.error)return send(res,400,{error:vc.error});
+    s.videoUrl=vc.url;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='breakAd'){const dur=Math.min(10,Math.max(5,parseInt(b.durationSec)||8));
     lbFireBreakAd(s,dur);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='adAuto'){const on=!!b.on;
