@@ -1058,6 +1058,8 @@ const __pgaHandler=async(req,res)=>{
    if(act==='scoreApply'){
     const rowsIn=Array.isArray(b.rows)?b.rows.slice(0,60):[];
     if(!rowsIn.length)return send(res,400,{error:'Screenshot se kuch nahi mila — preview me pehle check karo'});
+    if(!rowsIn.some(r=>{const sl=s.slots.find(x=>x.slot===parseInt(r.slot));return sl&&!sl.empty}))
+      return send(res,400,{error:'Koi slot match nahi hua — preview me slot chuno'});
     s.undo={slots:JSON.parse(JSON.stringify(s.slots)),lastKill:s.lastKill||null,at:Date.now()};
     let applied=0,flash=null;
     for(const r of rowsIn){
