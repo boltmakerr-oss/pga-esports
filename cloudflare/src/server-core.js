@@ -134,7 +134,7 @@ db.prepare=sql=>{let st=stmtCache.get(sql);if(st)return st;st=rawPrepare(sql);
      const tb=tm&&tm[1].toLowerCase();
      const key=tb==='settings'?String(args[0]||''):'';
      if(['matches','bookings','notifications','tickets','accounts','settings','match_records','records','proofs','call_history','admins','clips','reset_requests','sessions'].includes(tb)
-        &&key!=='data_stamp'&&!/^(call:|live_mic_sig$|push_match_ev$|notif_hidden_)/.test(key)){
+        &&key!=='data_stamp'&&!/^(call:|live_mic_sig$|live_mic_on$|admin_presence$|push_match_ev$|notif_hidden_)/.test(key)){
       const stamp=Date.now()+'-'+Math.random().toString(36).slice(2,8);
       const sq='INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v';
       rawPrepare(sq).run('data_stamp',stamp);queueJournal(sq,['data_stamp',stamp],null);
@@ -1256,8 +1256,9 @@ const __pgaHandler=async(req,res)=>{
    const meKey=adm?('admin:'+adm.id):('uid:'+acc.uid);
    if(p==='/api/call/presence'&&req.method==='POST'){
     if(!adm)return send(res,401,{error:'Admin login required'});
+    const oldPres=global.__pgaAdminPresence.get(presKey());
     if(b.active)global.__pgaAdminPresence.set(presKey(),{admId:adm.id,ts:nowMs});else global.__pgaAdminPresence.delete(presKey());
-    await savePresence();
+    if(!b.active||!oldPres||nowMs-oldPres.ts>20000)await savePresence();
     return send(res,200,{ok:true,adminActive:adminActiveNow()});}
    if(p==='/api/call/ice-servers'){/* v0.61 CALL CONNECT FIX: purana static openrelayproject/openrelayproject
       credential band ho chuka tha — TURN relay kabhi judta hi nahi tha, mobile CGNAT par
