@@ -646,7 +646,7 @@ function lbSlots(m,old){
 function lbTotals(slots){const booked=slots.filter(x=>!x.empty);
  return{totalSlots:slots.length,bookedSlots:booked.length,emptySlots:slots.length-booked.length,
   totalPlayers:booked.reduce((n,x)=>n+(x.players||[]).length,0)}}
-function lbPublic(s){if(!s)return s;const c=JSON.parse(JSON.stringify(s));
+function lbPublic(s){if(!s)return s;const c=JSON.parse(JSON.stringify(s));delete c.undo;
  /* client ko player UID kabhi nahi — naam/PGAID hi dikhega */
  (c.slots||[]).forEach(sl=>{delete sl.captainUid;(sl.players||[]).forEach(p=>delete p.uid)});
  return c}
@@ -672,7 +672,7 @@ function lbStart(matchId,videoUrl){
  const old=lbGet();const slots=lbSlots(m,null);const tot=lbTotals(slots);
  const s={on:true,matchId:m.id,title:m.name,mode:m.mode,map:m.map||'Bermuda',
   videoUrl:(lbVideoNorm(videoUrl).url||(old&&old.videoUrl)||''),
-  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:lbVoice(old&&old.voice),borderText:String((old&&old.borderText)||'').slice(0,60),rgbOn:!old||old.rgbOn!==false,scheduled:[],slots:slots,lastEvent:null,
+  startedAt:Date.now(),endedAt:null,seq:(old&&old.seq)||0,voice:lbVoice(old&&old.voice),borderText:String((old&&old.borderText)||'').slice(0,60),rgbOn:!old||old.rgbOn!==false,boardOn:!old||old.boardOn!==false,scheduled:[],slots:slots,lastEvent:null,
   perSlot:(MODES[m.mode]||MODES.squad).perSlot,...tot};
  lbEvent(s,'start','Live match shuru ho gaya hai! '+m.name+' — sab squad ko all the best, BOOYAH kiska hoga?');
  lbSave(s);return{broadcast:s}}
@@ -683,7 +683,7 @@ function lbConnect(m,videoUrl){
   videoUrl:(lbVideoNorm(videoUrl).url||(old&&old.videoUrl)||''),
   startedAt:(same&&old.startedAt)||Date.now(),endedAt:null,seq:(old&&old.seq)||0,
   voice:lbVoice(old&&old.voice),borderText:String((old&&old.borderText)||'').slice(0,60),
-  rgbOn:!old||old.rgbOn!==false,scheduled:same?(old.scheduled||[]):[],slots:slots,lastEvent:null,
+  rgbOn:!old||old.rgbOn!==false,boardOn:!old||old.boardOn!==false,scheduled:same?(old.scheduled||[]):[],slots:slots,lastEvent:null,
   connectedAt:Date.now(),perSlot:(MODES[m.mode]||MODES.squad).perSlot,...tot};
  lbEvent(s,'start','Live match connect ho gaya hai! '+m.name+' — '+tot.bookedSlots+' squad, '+tot.totalPlayers+' players ready hain. BOOYAH kiska hoga?');
  lbSave(s);
@@ -1047,6 +1047,53 @@ const __pgaHandler=async(req,res)=>{
     s.scheduled.sort((a,b2)=>a.at-b2.at);lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    if(act==='cancelSchedule'){s.scheduled=(s.scheduled||[]).filter(x=>x.id!==String(b.id||''));
     lbSave(s);return send(res,200,{ok:true,broadcast:s})}
+   /* SCOREBOARD SHOW/HIDE (Abdullah 2026-12-18): sirf video chalana ho to
+      neeche wala scoreboard gayab, ek tap me wapas. Default dikhta hai. */
+   if(act==='board'){s.boardOn=b.on!==false;s.seq=(s.seq||0)+1;lbSave(s);
+    return send(res,200,{ok:true,broadcast:s})}
+   /* SCREENSHOT SE AUTO SCOREBOARD (Abdullah 2026-12-18): admin screenshot
+      padh kar preview me OK kare, tab ye rows lagti hain. Lagane se pehle
+      purana scoreboard undo me rakha jata hai — galat ho to ek tap wapas.
+      Kill badhe to kill flash (lastKill) chalta hai, naam slot par dikhta hai. */
+   if(act==='scoreApply'){
+    const rowsIn=Array.isArray(b.rows)?b.rows.slice(0,60):[];
+    if(!rowsIn.length)return send(res,400,{error:'Screenshot se kuch nahi mila — preview me pehle check karo'});
+    s.undo={slots:JSON.parse(JSON.stringify(s.slots)),lastKill:s.lastKill||null,at:Date.now()};
+    let applied=0,flash=null;
+    for(const r of rowsIn){
+     const sl=s.slots.find(x=>x.slot===parseInt(r.slot));
+     if(!sl||sl.empty)continue;
+     const beforeKills=sl.kills||0;
+     if(r.team!==undefined&&String(r.team).trim())sl.team=String(r.team).trim().slice(0,60);
+     if(Array.isArray(r.playerKills))r.playerKills.forEach((pk,i)=>{
+       if(sl.players[i]&&pk!==null&&pk!==undefined&&pk!=='')
+         sl.players[i].kills=Math.max(0,Math.min(99,parseInt(pk)||0))});
+     if(r.kills!==undefined&&r.kills!==null&&r.kills!=='')
+       sl.kills=Math.max(0,Math.min(200,parseInt(r.kills)||0));
+     else if(Array.isArray(r.playerKills))
+       sl.kills=sl.players.reduce((n,x)=>n+(x.kills||0),0);
+     if(r.alive!==undefined&&r.alive!==null&&r.alive!==''){
+       const aliveN=Math.max(0,Math.min(sl.players.length,parseInt(r.alive)||0));
+       /* zinda ginti screenshot se: pehle aliveN bande zinda, baaki dead —
+          naam kaun mara ye screenshot pakka na bole to preview me admin
+          khud Slot Update se theek kar sakta hai */
+       sl.players.forEach((pl,i)=>{pl.dead=i>=aliveN});
+       sl.elim=aliveN===0&&sl.players.length>0}
+     if(r.elim!==undefined){sl.elim=!!r.elim;
+       if(sl.elim)sl.players.forEach(pl=>pl.dead=true)}
+     if(r.booyah!==undefined&&r.booyah){s.slots.forEach(x=>x.booyah=false);sl.booyah=true;sl.elim=false}
+     if(sl.kills>beforeKills&&!flash)
+       flash={slot:sl.slot,name:String(r.flashName||sl.team).slice(0,40),at:Date.now()};
+     applied++}
+    if(!applied)return send(res,400,{error:'Koi slot match nahi hua — preview me slot chuno'});
+    if(flash)s.lastKill=flash;
+    lbEvent(s,'score','Scoreboard update ho gaya hai! '+applied+' squad ke kill aur haal fresh ho gaye hain.');
+    lbSave(s);return send(res,200,{ok:true,broadcast:s,applied})}
+   if(act==='scoreUndo'){
+    if(!s.undo||!Array.isArray(s.undo.slots))
+      return send(res,400,{error:'Wapas laane ke liye purana scoreboard nahi hai'});
+    s.slots=s.undo.slots;s.lastKill=s.undo.lastKill||null;delete s.undo;
+    s.seq=(s.seq||0)+1;lbSave(s);return send(res,200,{ok:true,broadcast:s})}
    const slot=s.slots.find(x=>x.slot===parseInt(b.slot));
    if(!slot)return send(res,404,{error:'Slot not found'});
    if(slot.empty)return send(res,400,{error:'This slot is empty. No squad is booked on this slot yet.'});

@@ -17868,7 +17868,7 @@ function renderClient(){
   +'<span class="lb-viewers">👁️ <b id="lbViewerCount">0</b> watching</span>'
   +'<button type="button" class="lb-voice" id="lbVoiceBtn" aria-label="Voice on off" title="Voice on/off">'+(voiceOn?'🔊':'🔇')+'</button></div>'
   +'<div id="lbVideoSlot"></div>'
-  +'<div class="lb-rows">'+slots.map(function(s){
+  +(state.boardOn===false?'':'<div class="lb-rows">'+slots.map(function(s){
    var fl=state.rgbOn!==false&&flashMap[s.slot]&&flashMap[s.slot].until>Date.now()?' flash-'+flashMap[s.slot].kind:'';
    if(s.empty)return '<div class="lb-row" style="opacity:.5"><span class="lb-slot">SLOT '+s.slot+'</span><span class="lb-team">Empty slot</span></div>';
    var lk=state.lastKill&&state.lastKill.slot===s.slot&&Date.now()-(state.lastKill.at||0)<3000?state.lastKill:null;
@@ -17880,8 +17880,7 @@ function renderClient(){
     +'<span class="lb-team'+(lk?' lb-killname':'')+'" style="font-size:'+fs+'">'+esc(nm)+'</span>'
     +marksHtml(s.players)
     +(s.booyah?'<span class="lb-tag booyah">🏆 BOOYAH</span>':s.elim?'<span class="lb-tag elim">ELIMINATED</span>':'')
-    +'<span class="lb-kills"><b>'+(s.kills||0)+'</b><span>KILLS</span></span></div>'}).join('')
-  +'</div>'
+    +'<span class="lb-kills"><b>'+(s.kills||0)+'</b><span>KILLS</span></span></div>'}).join('')+'</div>')
   +'<div class="lb-com" id="lbComText">'+(state.lastEvent?'🎙️ PGA: '+esc(state.lastEvent.text):'')+'</div>';
  if(box.__html!==html){box.__html=html;box.innerHTML=html;syncVideo();paintViewers();
   var vb=$('lbVoiceBtn');if(vb)vb.onclick=function(){voiceOn=!voiceOn;
@@ -18111,6 +18110,13 @@ function renderAdmin(){
   +'<p id="lbAdminMsg" style="font-weight:800;margin:10px 0 0">'
   +(s?(s.on?'🔴 LIVE chal raha hai — '+esc(s.title):'⏹ Live band hai — '+esc(s.title)):'Abhi live shuru nahi hai')+'</p>';
  if(head.__html!==headHtml&&!typing){head.__html=headHtml;head.innerHTML=headHtml;bindHead()}
+ var bdSt=$('lbBoardStatus');
+ if(bdSt)bdSt.textContent=(!s||s.boardOn!==false)
+  ?'👁️ Scoreboard client ko DIKH raha hai (video ke neeche).'
+  :'🙈 Scoreboard CHHUPA hai — client ko sirf video dikh raha hai.';
+ var bon2=$('lbBoardOn'),boff2=$('lbBoardOff');
+ if(bon2)bon2.style.background=(!s||s.boardOn!==false)?'linear-gradient(180deg,#30d158,#1a9e46)':'';
+ if(boff2)boff2.style.background=(s&&s.boardOn===false)?'linear-gradient(180deg,#ff9500,#c77400)':'';
  var rgbSt=$('lbRgbStatus');
  if(rgbSt)rgbSt.textContent=(!s||s.rgbOn!==false)
   ?'🌈 RGB AUTO ON hai — kill +1 / player down / eliminated / BOOYAH hote hi border RGB tez chalega aur us team ka naam border par likha aayega.'
@@ -18172,6 +18178,203 @@ function renderAdmin(){
    +'<button type="button" class="lb-tog'+(sl.booyah?' on-booyah':'')+'" data-lb-booyah="'+sl.slot+'"'+dis+'>🏆 BOOYAH</button>'
    +'</div></div>'}).join('');
  if(rows.__html!==rowsHtml){rows.__html=rowsHtml;rows.innerHTML=rowsHtml}}
+/* ---------- SCREENSHOT SE AUTO SCOREBOARD + BOARD SHOW/HIDE
+   (Abdullah 2026-12-18) Screenshot phone ke browser me hi padhi jati hai
+   (free OCR, koi paid service nahi, photo server par jati hi nahi).
+   Naam maujooda slot/team/player se match hote hain — jo pakka match na
+   ho wo preview me alag dikhta hai, galat naam chupchaap nahi bharta.
+   Preview me OK dabane par hi client par lagta hai, undo bhi hai. ---------- */
+function shotNorm(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function shotSim(a,b){a=shotNorm(a);b=shotNorm(b);if(!a||!b)return 0;
+ if(a===b)return 1;if(a.indexOf(b)>=0||b.indexOf(a)>=0)
+  return Math.min(a.length,b.length)/Math.max(a.length,b.length)*0.92+0.08;
+ var m=a.length,n=b.length,d=[],i,j;
+ for(i=0;i<=m;i++)d[i]=[i];for(j=0;j<=n;j++)d[0][j]=j;
+ for(i=1;i<=m;i++)for(j=1;j<=n;j++)
+  d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+ return 1-d[m][n]/Math.max(m,n)}
+function shotLineNums(line){
+ var alive=null,kills=null,m;
+ m=line.match(/ALIVE\D{0,4}(\d)\s*\/\s*(\d)/i)||line.match(/\b(\d)\s*\/\s*4\b/);
+ if(m)alive=parseInt(m[1]);
+ m=line.match(/KILLS?\D{0,4}(\d{1,3})/i);
+ if(m)kills=parseInt(m[1]);
+ if(kills===null){var t=line.replace(/ALIVE\D{0,4}\d\s*\/\s*\d/i,'')
+   .match(/(\d{1,3})\s*$/);if(t)kills=parseInt(t[1])}
+ return{kills:kills,alive:alive,
+  elim:/ELIMINATED|\bELIM\b/i.test(line),
+  booyah:/WINNER|BOOYAH\s*!/i.test(line)}}
+function shotParse(text,slots){
+ var bySlot={},unmatched=[];
+ function rowFor(sl){if(!bySlot[sl.slot])bySlot[sl.slot]={slot:sl.slot,
+   team:sl.team,kills:null,alive:null,elim:null,booyah:false,
+   playerKills:[],flashName:'',conf:0};
+  return bySlot[sl.slot]}
+ String(text||'').split(/\n+/).forEach(function(raw){
+  var line=raw.replace(/[|\\=~_]+/g,' ').replace(/\s+/g,' ').trim();
+  if(line.length<3)return;
+  if(/LEADERBOARD|SCOREBOARD|MATCH RESULT|FREE FIRE|SQUAD$|ALIVE \d+$|^#?\d+$/.test(line.toUpperCase()))return;
+  var nums=shotLineNums(line);
+  var namePart=line.replace(/^#?\d{1,2}\b/,'')
+   .replace(/KILLS?\D{0,4}\d{1,3}/i,'').replace(/ALIVE\D{0,4}\d\s*\/\s*\d/i,'')
+   .replace(/\d{1,3}\s*$/,'').replace(/ELIMINATED/gi,'').trim();
+  if(shotNorm(namePart).length<3)return;
+  var best=null;
+  (slots||[]).filter(function(s){return !s.empty}).forEach(function(sl){
+   var ts=shotSim(namePart,sl.team);
+   if(!best||ts>best.score)best={score:ts,slot:sl,player:-1};
+   (sl.players||[]).forEach(function(p,i){
+    var ps=shotSim(namePart,p.name);
+    if(ps>best.score)best={score:ps,slot:sl,player:i,pname:p.name}})});
+  if(best&&best.score>=0.62){
+   var r=rowFor(best.slot);r.conf=Math.max(r.conf,best.score);
+   if(best.player>=0){
+    if(nums.kills!==null){r.playerKills[best.player]=nums.kills;
+     r.flashName=best.pname}
+   }else{
+    if(nums.kills!==null)r.kills=nums.kills;
+    if(nums.alive!==null){r.alive=nums.alive;if(nums.alive===0)r.elim=true}
+    if(nums.elim)r.elim=true;
+    if(nums.booyah)r.booyah=true}
+  }else if(nums.kills!==null&&/[A-Za-z]{3}/.test(namePart)){
+   unmatched.push({text:namePart,kills:nums.kills,alive:nums.alive,
+    elim:nums.elim,booyah:nums.booyah})}});
+ var rows=Object.keys(bySlot).map(function(k){var r=bySlot[k];
+  if(r.kills===null&&r.playerKills.length)
+   r.kills=r.playerKills.reduce(function(n,x){return n+(x||0)},0);
+  return r}).sort(function(a,b){return a.slot-b.slot});
+ /* ek hi unmatched naam dobara (do OCR pass) to ek hi rakho */
+ var seen={},un2=[];
+ unmatched.forEach(function(u){var k=shotNorm(u.text);
+  if(!seen[k]){seen[k]=1;un2.push(u)}});
+ return{rows:rows,unmatched:un2.slice(0,14)}}
+var shotPreview=null;
+function shotMsg(t){var m=$('lbShotMsg');if(m)m.textContent=t}
+function shotRenderPreview(){
+ var box=$('lbShotPreview');if(!box)return;
+ if(!shotPreview){box.innerHTML='';return}
+ var booked=(state&&state.slots||[]).filter(function(s){return !s.empty});
+ function slotOpts(sel){return '<option value="">— Chhodo —</option>'
+  +booked.map(function(s){return '<option value="'+s.slot+'"'
+   +(s.slot===sel?' selected':'')+'>SLOT '+s.slot+' · '+esc(s.team)+'</option>'}).join('')}
+ var all=shotPreview.rows.map(function(r){return{slot:r.slot,team:r.team,
+   kills:r.kills,alive:r.alive,elim:r.elim,booyah:r.booyah,
+   playerKills:r.playerKills,flashName:r.flashName,conf:r.conf}})
+  .concat(shotPreview.unmatched.map(function(u){return{slot:'',team:u.text,
+   kills:u.kills,alive:u.alive,elim:u.elim,booyah:u.booyah,
+   playerKills:[],flashName:'',conf:0}}));
+ shotPreview.all=all;
+ if(!all.length){box.innerHTML='<p style="font-weight:900;color:#ffb3c1">⚠️ Screenshot se koi naam/kill pakka nahi padha gaya. Saaf, badi screenshot do — leaderboard ya result wali. Kuch nahi bhara gaya hai.</p>';return}
+ box.innerHTML='<p style="font-weight:900;margin:10px 0">👀 Preview — jo lagega wo ye hai. Galat ho to yahin theek karo, phir OK dabao:</p>'
+  +all.map(function(r,i){
+   return '<div style="border:1.5px solid '+(r.conf>=0.85?'var(--green)':'#f59e0b')
+    +';border-radius:14px;padding:10px;margin-bottom:8px;overflow:hidden">'
+    +'<b style="overflow-wrap:anywhere">'+esc(r.team)+'</b> '
+    +(r.conf>=0.85?'<span style="color:var(--green);font-weight:900">✓ pakka match</span>'
+      :r.conf>0?'<span style="color:#f59e0b;font-weight:900">⚠️ andaza match — check karo</span>'
+      :'<span style="color:#f59e0b;font-weight:900">⚠️ slot nahi mila — khud chuno</span>')
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
+    +'<select data-shot-slot="'+i+'" style="flex:2;min-width:150px;min-height:48px;border-radius:11px;font-weight:900">'+slotOpts(r.slot)+'</select>'
+    +'<label style="font-weight:900">🎯 Kill <input data-shot-kills="'+i+'" type="number" min="0" max="200" value="'
+    +(r.kills===null?'':r.kills)+'" style="width:72px;min-height:48px;border-radius:11px;font-weight:900;text-align:center"></label>'
+    +'<label style="font-weight:900">👥 Zinda <select data-shot-alive="'+i+'" style="min-height:48px;border-radius:11px;font-weight:900">'
+    +'<option value="">—</option>'
+    +[4,3,2,1,0].map(function(n){return '<option value="'+n+'"'
+      +(r.alive===n?' selected':'')+'>'+n+'</option>'}).join('')
+    +'</select></label>'
+    +'<label style="font-weight:900;display:flex;align-items:center;gap:6px"><input data-shot-elim="'+i+'" type="checkbox"'
+    +(r.elim?' checked':'')+' style="width:26px;height:26px"> 💀 Eliminated</label>'
+    +'</div></div>'}).join('')
+  +'<button type="button" class="lb-big" id="lbShotApply" style="background:linear-gradient(180deg,#30d158,#1a9e46);color:#04150a;width:100%">✅ OK — SCOREBOARD PAR LAGAO</button>'
+  +'<p style="opacity:.85;font-weight:700;margin:8px 0 0">Lagte hi client par 1 second ke andar dikhega. Galat lag jaye to neeche wala ↩️ Purana scoreboard wapas button hai.</p>';
+ var ap=$('lbShotApply');
+ if(ap)ap.onclick=function(){
+  var rows=[];
+  shotPreview.all.forEach(function(r,i){
+   var sel=document.querySelector('[data-shot-slot="'+i+'"]');
+   if(!sel||!sel.value)return;
+   var k=document.querySelector('[data-shot-kills="'+i+'"]');
+   var a=document.querySelector('[data-shot-alive="'+i+'"]');
+   var e=document.querySelector('[data-shot-elim="'+i+'"]');
+   rows.push({slot:+sel.value,
+    kills:k&&k.value!==''?+k.value:null,
+    alive:a&&a.value!==''?+a.value:null,
+    elim:e?e.checked:undefined,booyah:!!r.booyah,
+    playerKills:r.playerKills,flashName:r.flashName})});
+  if(!rows.length){shotMsg('⚠️ Pehle kam se kam ek row ka slot chuno');return}
+  ap.disabled=true;shotMsg('⏳ Laga raha hai…');
+  post({action:'scoreApply',rows:rows}).then(function(j){
+   shotMsg('✅ Lag gaya — '+(j.applied||rows.length)+' squad update, client par dikh gaya hoga. Galat ho to ↩️ wapas dabao.');
+   shotPreview=null;shotRenderPreview()})
+  .catch(function(e){shotMsg('⚠️ '+e.message)})
+  .finally(function(){ap.disabled=false})}}
+function shotCanvas(img,invert){
+ var scale=Math.min(2.2,Math.max(1,1600/img.width));
+ var c=document.createElement('canvas');
+ c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+ var x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+ if(invert){var d=x.getImageData(0,0,c.width,c.height),p=d.data;
+  for(var i=0;i<p.length;i+=4){var g=255-(p[i]*0.3+p[i+1]*0.59+p[i+2]*0.11);
+   p[i]=p[i+1]=p[i+2]=g}
+  x.putImageData(d,0,0)}
+ return c}
+function shotLoadTesseract(){
+ if(window.Tesseract)return Promise.resolve();
+ return new Promise(function(res,rej){
+  var sc=document.createElement('script');
+  sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  sc.onload=res;sc.onerror=function(){rej(new Error('OCR load nahi hua — internet check karke dobara try karo'))};
+  document.head.appendChild(sc)})}
+function shotRead(file){
+ if(!file)return;
+ if(!state||!state.slots){shotMsg('⚠️ Pehle match connect karke LIVE START karo, phir screenshot do');return}
+ shotMsg('⏳ Screenshot padh raha hai… thoda ruko');
+ var url=URL.createObjectURL(file),img=new Image();
+ img.onload=function(){
+  function done(text){
+   URL.revokeObjectURL(url);
+   shotPreview=shotParse(text,state.slots);
+   shotRenderPreview();
+   shotMsg(shotPreview.rows.length||shotPreview.unmatched.length
+    ?'📸 Padh liya — neeche preview check karke OK dabao'
+    :'⚠️ Kuch pakka nahi padha gaya — saaf badi screenshot do')}
+  function fail(e){URL.revokeObjectURL(url);
+   shotMsg('⚠️ '+(e&&e.message||'Screenshot nahi padh paya — dobara try karo'))}
+  if(window.TextDetector){
+   try{new TextDetector().detect(img).then(function(blocks){
+     if(blocks&&blocks.length){done(blocks.map(function(b){return b.rawValue}).join('\n'));return}
+     throw 0}).catch(function(){tess()});return}catch(e){}}
+  tess();
+  function tess(){
+   shotLoadTesseract().then(function(){
+    return Tesseract.recognize(shotCanvas(img,false),'eng')
+     .then(function(r1){
+      return Tesseract.recognize(shotCanvas(img,true),'eng')
+       .then(function(r2){done(r1.data.text+'\n'+r2.data.text)})
+       .catch(function(){done(r1.data.text)})})})
+   .catch(fail)}};
+ img.onerror=function(){shotMsg('⚠️ Ye photo khul nahi rahi — dusri screenshot do')};
+ img.src=url}
+function bindShot(){
+ var inp=$('lbShotInput'),pick=$('lbShotPick'),undo=$('lbShotUndo');
+ if(pick&&inp)pick.onclick=function(){inp.click()};
+ if(inp)inp.onchange=function(){if(inp.files&&inp.files[0])shotRead(inp.files[0]);
+  inp.value=''};
+ var sec=$('lbShotSec');
+ if(sec&&!sec.__paste){sec.__paste=1;
+  sec.addEventListener('paste',function(e){
+   var items=(e.clipboardData||{}).items||[];
+   for(var i=0;i<items.length;i++)
+    if(items[i].type.indexOf('image')===0){shotRead(items[i].getAsFile());break}})}
+ if(undo)undo.onclick=function(){undo.disabled=true;
+  post({action:'scoreUndo'}).then(function(){
+   shotMsg('↩️ Purana scoreboard wapas aa gaya')})
+  .catch(function(e){shotMsg('⚠️ '+e.message)})
+  .finally(function(){undo.disabled=false})};
+ var bon=$('lbBoardOn'),boff=$('lbBoardOff');
+ if(bon)bon.onclick=function(){post({action:'board',on:true}).catch(function(){})};
+ if(boff)boff.onclick=function(){post({action:'board',on:false}).catch(function(){})}}
+
 function bindHead(){
  document.querySelectorAll('[data-lb-code-use]').forEach(function(b){b.onclick=function(){
   var ci=$('lbCodeInput');if(ci){ci.value=b.getAttribute('data-lb-code-use');
@@ -18235,6 +18438,22 @@ setInterval(function(){
   +'<span class="admin-tile-open">Open</span></button>'
   +'<section class="admin-panel" data-panel="broadcast" id="pgaLbAdminPanel" style="padding:12px 10px 4px">'
   +'<div class="lb-sec" style="margin-top:0;border-color:rgba(255,45,85,.65)"><h3>🎮 MATCH CONTROL</h3><div id="lbAdminHead"></div></div>'
+  +'<div id="lbShotSec" class="lb-sec" style="border:2px solid #30d158;background:linear-gradient(165deg,rgba(10,80,45,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(48,209,88,.3)">'
+  +'<h3>📸 SCREENSHOT SE AUTO SCOREBOARD</h3>'
+  +'<p style="opacity:.92;font-weight:700;margin:0 0 10px">Match ki <b>leaderboard / result screenshot</b> daalo — squad naam, kill, kitne zinda, eliminated khud padh kar <b>12 slot</b> me bhar dega. Pehle <b>preview</b> dikhega, OK dabane par hi client par lagega. Manual wala Slot Update neeche waisa ka waisa hai.</p>'
+  +'<input type="file" id="lbShotInput" accept="image/*" style="display:none">'
+  +'<button type="button" class="lb-big" id="lbShotPick" style="background:linear-gradient(180deg,#30d158,#1a9e46);color:#04150a;width:100%">📸 SCREENSHOT CHUNO (Gallery)</button>'
+  +'<p style="opacity:.8;font-weight:700;margin:8px 0 0">Ya screenshot copy karke is box par paste kar do. Photo phone me hi padhi jati hai, server par nahi jati.</p>'
+  +'<div id="lbShotPreview"></div>'
+  +'<p id="lbShotMsg" style="font-weight:900;margin:10px 0 0"></p>'
+  +'<button type="button" class="lb-tog" id="lbShotUndo" style="width:100%;margin-top:10px">↩️ Purana scoreboard wapas lao (galat lag gaya ho to)</button>'
+  +'<div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">'
+  +'<b style="letter-spacing:1px">📺 SCOREBOARD DIKHAO / CHHUPAO</b>'
+  +'<p style="opacity:.9;font-weight:700;margin:8px 0 10px">Sirf video chalana ho to scoreboard chhupa do — client ko sirf video dikhega, video rukega/reload nahi hoga. Ek tap me wapas.</p>'
+  +'<div style="display:flex;gap:8px">'
+  +'<button type="button" class="lb-tog" id="lbBoardOn">👁️ Scoreboard DIKHAO</button>'
+  +'<button type="button" class="lb-tog" id="lbBoardOff">🙈 Scoreboard CHHUPAO</button></div>'
+  +'<p id="lbBoardStatus" style="font-weight:900;margin:10px 0 0"></p></div></div>'
   +'<div class="lb-sec"><h3>🎯 SLOT UPDATE — Kill / Dead / Revival / Eliminated / BOOYAH</h3><div id="lbAdminRows"></div></div>'
   +'<div id="lbSayBox" class="lb-sec" style="border:2px solid #7c3aed;border-radius:18px;padding:14px;background:linear-gradient(165deg,rgba(76,29,149,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(124,58,237,.35)">'
   +'<h3 style="margin:0 0 10px;letter-spacing:1px">🎙️ TYPE COMMENTARY</h3>'
@@ -18366,6 +18585,7 @@ setInterval(function(){
   if(el){post({action:'elim',slot:+el.getAttribute('data-lb-elim')}).catch(function(){});return}
   var bo=e.target.closest('[data-lb-booyah]');
   if(bo){post({action:'booyah',slot:+bo.getAttribute('data-lb-booyah')}).catch(function(){})}});
+ bindShot();
  renderAdmin();
 },700);
 document.addEventListener('click',function(e){
