@@ -460,7 +460,7 @@ export class PgaServer {
     for (const ws of this.ctx.getWebSockets('push')) {
       if (ws === exclude) continue;
       const att = ws.deserializeAttachment() || {};
-      // count sirf admin / Deadly / dekhne wale ko — dusro ko live ka data nahi
+      // count sirf admin / login client / dekhne wale ko — login bina live ka data nahi
       if (att.admin || att.deadly || att.viewing) {
         try { ws.send(msg); } catch (e) {}
       }
@@ -476,7 +476,9 @@ export class PgaServer {
     try {
       if (j.t && !adm) {
         const acc = this.core.auth({ headers: { authorization: 'Bearer ' + j.t } });
-        deadly = !!(acc && (String(acc.uid) === '8777611118' || acc.pgaid === '#10001'));
+        // 2026-12-18: live broadcast public — har login client dekh sakta hai
+        // (attachment wala naam 'deadly' purana hai, matlab ab login client)
+        deadly = !!acc;
       }
     } catch (e) {}
     return { adm, deadly };

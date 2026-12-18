@@ -1000,12 +1000,20 @@ const __pgaHandler=async(req,res)=>{
    setSet('sponsor_image',image);setSet('sponsor_link',link);
    return send(res,200,{ok:true,sponsor:pgaSponsor()});}
   if(p==='/api/live-broadcast'&&req.method==='GET'){
-   /* Abdullah 2026-12-17: live broadcast abhi sirf Deadly account ko dikhe,
-      dusre players ko bilkul nahi. Baad me public hoga jab wo bolega.
-      Data hi nahi bhejte dusro ko — sirf UI chhupana nahi hai. */
+   /* Abdullah 2026-12-18: live broadcast ab sabke liye public — har
+      login client ko live box, video aur scoreboard dikhe, jaisa pehle
+      sirf Deadly ko dikhta tha. Client ko lbPublic wala data hi jata hai
+      (player UID nahi, Match Connect Code aur Room ID/password isme
+      hote hi nahi — wo sirf admin/booked walo ke raaste se jate hain).
+      Login bina data nahi. */
    const adm=adminAuth(req);const a=adm?null:authLite(req);
-   const isDeadly=a&&(String(a.uid)==='8777611118'||a.pgaid==='#10001');
-   return send(res,200,{broadcast:(adm||isDeadly)?(adm?lbDue(lbGet()):lbPublic(lbDue(lbGet()))):null,canWatch:!!(adm||isDeadly),viewers:(adm||isDeadly)?(globalThis.__pgaLbViewers||0):0})}
+   const canWatch=!!(adm||a);
+   let lb=canWatch?lbDue(lbGet()):null;
+   /* test/silent match ka broadcast asal players ko kabhi na dikhe —
+      sirf admin aur test account ko, baaki ko khaali live jagah */
+   if(lb&&!adm&&!isTestAcc(a)){const lm=lb.matchId?getMatch(lb.matchId):null;
+    if(lm&&isSilentMatch(lm))lb=null}
+   return send(res,200,{broadcast:lb?(adm?lb:lbPublic(lb)):null,canWatch:canWatch,viewers:canWatch?(globalThis.__pgaLbViewers||0):0})}
   if(p==='/api/admin/live-broadcast'&&req.method==='POST'){const adm=adminAuth(req);if(!adm)return send(res,401,{error:'Admin login required'});
    const act=String(b.action||'');
    if(act==='start'){const vc=lbVideoNorm(b.videoUrl);if(vc.error)return send(res,400,{error:vc.error});const r=lbStart(b.matchId,b.videoUrl);if(r.error)return send(res,404,{error:r.error});return send(res,200,{ok:true,broadcast:r.broadcast})}
@@ -1138,13 +1146,13 @@ const __pgaHandler=async(req,res)=>{
      khula page turant jaane). WebSocket par bharosa nahi — backup
      isolate mode me bhi ~700ms halka poll chalega, sirf mic chalte time.
      TURN wahi jo call ka hai: /api/call/ice-servers.
-     Sunne ka gate wahi jo Live Broadcast ka hai: admin + Deadly.
+     Sunne ka gate wahi jo Live Broadcast ka hai: admin + har login client
+     (2026-12-18 se public, pehle sirf Deadly tha).
      Mic kholna sirf admin token se, server par pakka check. ===== */
   if(p.startsWith('/api/live-mic/')){
    const micAdm=adminAuth(req);
    const micAcc=micAdm?null:authLite(req);
-   const micDeadly=!!(micAcc&&(String(micAcc.uid)==='8777611118'||micAcc.pgaid==='#10001'));
-   const canListen=!!(micAdm||micDeadly);
+   const canListen=!!(micAdm||micAcc);
    const micNow=Date.now();
    const micLoad=()=>{const s=parseJ(getSet('live_mic_sig','null'));
      return s&&typeof s==='object'&&s.viewers?s:null};
