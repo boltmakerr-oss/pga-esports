@@ -1075,6 +1075,10 @@ const __pgaHandler=async(req,res)=>{
      if(!sl||sl.empty)continue;
      const beforeKills=sl.kills||0;
      if(r.team!==undefined&&String(r.team).trim())sl.team=String(r.team).trim().slice(0,60);
+     /* preview me edit kiya banda naam hi lagega (Abdullah 2026-12-18) */
+     if(Array.isArray(r.playerNames))r.playerNames.forEach((pn,i)=>{
+       if(sl.players[i]&&String(pn||'').trim())
+         sl.players[i].name=String(pn).trim().slice(0,40)});
      if(Array.isArray(r.playerKills))r.playerKills.forEach((pk,i)=>{
        if(sl.players[i]&&pk!==null&&pk!==undefined&&pk!=='')
          sl.players[i].kills=Math.max(0,Math.min(99,parseInt(pk)||0))});

@@ -429,6 +429,10 @@ export class PgaServer {
       /* mic signaling poll (700ms) par push nahi — sirf start/stop par */
       if (!url.pathname.startsWith('/api/live-mic/') || url.pathname === '/api/live-mic/start' || url.pathname === '/api/live-mic/stop')
         this.broadcastChange();
+      if (url.pathname === '/api/admin/live-broadcast' && out.body) {
+        try { const j = JSON.parse(out.body);
+          if ('broadcast' in j) this.pushLbState(j.broadcast); } catch (e) {}
+      }
       // Turso journal pakka flush ho, DO so jaye tab bhi (waitUntil)
       this.ctx.waitUntil(this.core.flushJournal().catch(() => {}));
     }
@@ -466,10 +470,39 @@ export class PgaServer {
       }
     }
   }
+  pushLbState(broadcast) {
+    // SPEED (Abdullah 2026-12-18): admin OK dabate hi pura live state
+    // socket se client tak — client ko alag GET nahi karna padta, wahi
+    // dusri request 1 second se upar le jaati thi. Client ko public
+    // copy hi (UID/connect code/room kabhi nahi), test/silent match ka
+    // broadcast asal players ko nahi, sirf admin + test account ko.
+    let silent = false;
+    try {
+      if (broadcast && broadcast.matchId && this.core) {
+        const m = this.core.db.prepare('SELECT name,opts FROM matches WHERE id=?').get(broadcast.matchId);
+        if (m) { let o = {}; try { o = JSON.parse(m.opts || '{}'); } catch (e) {}
+          silent = !!(o.silent || o.test) || /\bTEST\b/i.test(String(m.name || '')); }
+      }
+    } catch (e) {}
+    const pub = broadcast ? JSON.parse(JSON.stringify(broadcast)) : null;
+    if (pub) { delete pub.undo;
+      (pub.slots || []).forEach((sl) => { delete sl.captainUid;
+        (sl.players || []).forEach((pl) => delete pl.uid); }); }
+    const msgAdmin = JSON.stringify({ type: 'lb-state', broadcast: broadcast || null });
+    const msgClient = JSON.stringify({ type: 'lb-state', broadcast: pub });
+    const msgNone = JSON.stringify({ type: 'lb-state', broadcast: null });
+    for (const ws of this.ctx.getWebSockets('push')) {
+      const att = ws.deserializeAttachment() || {};
+      try {
+        if (att.admin) ws.send(msgAdmin);
+        else if (att.deadly) ws.send(silent && !att.test ? msgNone : msgClient);
+      } catch (e) {}
+    }
+  }
   lbAuth(att, j) {
     // login ke baad purana socket bhi sahi pehchana jaye, isliye signal ke
     // saath aaya token yahin check hota hai (token kahin save nahi hota)
-    let adm = !!att.admin, deadly = !!att.deadly;
+    let adm = !!att.admin, deadly = !!att.deadly, test = !!att.test;
     try {
       if (j.a) adm = !!this.core.adminAuth({ headers: { authorization: 'Bearer ' + j.a } });
     } catch (e) {}
@@ -479,19 +512,20 @@ export class PgaServer {
         // 2026-12-18: live broadcast public — har login client dekh sakta hai
         // (attachment wala naam 'deadly' purana hai, matlab ab login client)
         deadly = !!acc;
+        test = !!(acc && (String(acc.uid) === '9900123456' || acc.pgaid === '#10003'));
       }
     } catch (e) {}
-    return { adm, deadly };
+    return { adm, deadly, test };
   }
   pushSocket(request, url) {
     if (request.headers.get('Upgrade') !== 'websocket')
       return new Response('websocket required', { status: 426 });
     const pair = new WebSocketPair();
-    const { adm, deadly } = this.lbAuth({}, {
+    const { adm, deadly, test } = this.lbAuth({}, {
       t: url.searchParams.get('t') || '', a: url.searchParams.get('a') || '',
     });
     this.ctx.acceptWebSocket(pair[1], ['push']);
-    pair[1].serializeAttachment({ kind: 'push', admin: adm, deadly, viewing: false, viewerKey: '' });
+    pair[1].serializeAttachment({ kind: 'push', admin: adm, deadly, test, viewing: false, viewerKey: '' });
     if (adm || deadly) {
       try { pair[1].send(JSON.stringify({ type: 'lb-viewers', viewers: this.lbViewerCount() })); } catch (e) {}
     }
@@ -536,7 +570,7 @@ export class PgaServer {
       let j = null;
       try { j = JSON.parse(message); } catch (e) {}
       if (j && (j.type === 'lb-view' || j.type === 'lb-sub')) {
-        const { adm, deadly } = this.lbAuth(att, j);
+        const { adm, deadly, test } = this.lbAuth(att, j);
         if (!adm && !deadly) {
           if (att.viewing) {
             att.viewing = false;
@@ -545,7 +579,7 @@ export class PgaServer {
           }
           return;
         }
-        att.admin = adm; att.deadly = deadly;
+        att.admin = adm; att.deadly = deadly; att.test = test;
         if (j.type === 'lb-view') {
           att.viewing = !!j.on;
           att.viewerKey = String(j.key || '').slice(0, 80) || att.viewerKey || '';

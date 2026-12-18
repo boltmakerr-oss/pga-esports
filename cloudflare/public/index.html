@@ -17398,7 +17398,7 @@ function connect(){var tk=tokens();
  var url=proto+'//'+location.host+'/api/push?t='+encodeURIComponent(tk.t)+'&a='+encodeURIComponent(tk.a);
  try{ws=new WebSocket(url)}catch(e){schedule();return}
  ws.onopen=function(){retry=0;window.__pgaWsConnected=true;if(window.__pgaPollReschedule)window.__pgaPollReschedule();refresh();try{document.dispatchEvent(new CustomEvent('pga-ws-open'))}catch(e){}};
- ws.onmessage=function(ev){try{var j=JSON.parse(ev.data);if(j&&j.type==='change'){refresh();if(window.__pgaSessionCheck)window.__pgaSessionCheck();}else if(j&&j.type==='lb-viewers')document.dispatchEvent(new CustomEvent('pga-lb-viewers',{detail:j.viewers}))}catch(e){}};
+ ws.onmessage=function(ev){try{var j=JSON.parse(ev.data);if(j&&j.type==='change'){refresh();if(window.__pgaSessionCheck)window.__pgaSessionCheck();}else if(j&&j.type==='lb-viewers')document.dispatchEvent(new CustomEvent('pga-lb-viewers',{detail:j.viewers}));else if(j&&j.type==='lb-state')document.dispatchEvent(new CustomEvent('pga-lb-state',{detail:j.broadcast}))}catch(e){}};
  ws.onclose=function(){ws=null;window.__pgaWsConnected=false;if(window.__pgaPollReschedule)window.__pgaPollReschedule();schedule()};
  ws.onerror=function(){try{ws.close()}catch(e){}}}
 function schedule(){retry=Math.min(retry+1,4);setTimeout(connect,Math.min(1000*Math.pow(2,retry-1),8000))}
@@ -17718,7 +17718,7 @@ css.textContent=
 +'.lb-tag{flex:none;font-weight:900;letter-spacing:1px;font-size:12px;border-radius:8px;padding:5px 8px}'
 +'.lb-tag.elim{background:#ff2d55;color:#fff}'
 +'.lb-tag.booyah{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1000}'
-+'.lb-com{padding:0 14px 14px;font-weight:800;color:#fde68a;min-height:20px}'
++'.lb-com{margin:10px 12px 2px;padding:10px 14px;font-weight:900;font-size:17px;line-height:1.4;text-align:center;color:#fff;background:rgba(0,0,0,.72);border:1.5px solid rgba(253,230,138,.65);border-radius:12px;overflow-wrap:anywhere;box-sizing:border-box;max-width:calc(100% - 24px)}'
 +'.lb-ad-slot{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;background:rgba(255,255,255,.04)}'
 +'.lb-ad-slot.elim{opacity:.6}'
 +'.lb-big{min-height:56px;font-size:17px;font-weight:900;border-radius:14px;cursor:pointer;border:0;padding:10px 14px}'
@@ -17967,8 +17967,8 @@ function renderClient(){
     YouTube iframe reload hokar shuru se nahi chalta. */
  if(!box.__skel){box.__skel=true;
   box.innerHTML='<div id="lbBorderSlot"></div><div id="lbHeadSlot"></div>'
-   +'<div id="lbVideoSlot"></div><div id="lbRowsSlot"></div>'
-   +'<div id="lbComSlot"></div>'}
+   +'<div id="lbVideoSlot"></div><div id="lbComSlot"></div>'
+   +'<div id="lbRowsSlot"></div>'}
  if(!state){ /* live band hai — jagah phir bhi dikhe */
   box.className='lb-wrap';
   setPart('lbBorderSlot','');
@@ -17993,13 +17993,8 @@ function renderClient(){
  var headChanged=setPart('lbHeadSlot','<div class="lb-head"><span class="lb-live">'+(state.on?'🔴 LIVE':'⏹ LIVE ENDED')+'</span>'
   +'<span class="lb-title">'+esc(state.title||'LIVE MATCH')+'</span>'
   +'<span style="font-weight:800;color:var(--muted)">'+esc(String(state.mode||'').toUpperCase())+' · '+bookedC+'/'+slots.length+' slots · '+alive+' squads alive</span>'
-  +'<span class="lb-viewers">👁️ <b id="lbViewerCount">0</b> watching</span>'
-  +'<button type="button" class="lb-voice" id="lbVoiceBtn" aria-label="Commentary voice on off" title="Commentary voice on/off">'+(voiceOn?'🔊':'🔇')+'</button></div>');
- if(headChanged){paintViewers();
-  var vb=$('lbVoiceBtn');if(vb)vb.onclick=function(){voiceOn=!voiceOn;
-   try{localStorage.setItem('pga_lb_voice',voiceOn?'1':'0')}catch(e){}
-   if(!voiceOn){if(window.speechSynthesis)speechSynthesis.cancel();try{if(window.PgaApp&&PgaApp.stopSpeak)PgaApp.stopSpeak()}catch(e){}}
-   var hs=$('lbHeadSlot');if(hs)hs.__html='';renderClient()}}
+  +'<span class="lb-viewers">👁️ <b id="lbViewerCount">0</b> watching</span></div>');
+ if(headChanged)paintViewers();
  syncVideo();
  setPart('lbRowsSlot',state.boardOn===false?'':'<div class="lb-rows">'+slots.map(function(s){
    var fl=state.rgbOn!==false&&flashMap[s.slot]&&flashMap[s.slot].until>Date.now()?' flash-'+flashMap[s.slot].kind:'';
@@ -18014,81 +18009,8 @@ function renderClient(){
     +marksHtml(s.players)
     +(s.booyah?'<span class="lb-tag booyah">🏆 BOOYAH</span>':s.elim?'<span class="lb-tag elim">ELIMINATED</span>':'')
     +'<span class="lb-kills"><b>'+(s.kills||0)+'</b><span>KILLS</span></span></div>'}).join('')+'</div>');
- setPart('lbComSlot','<div class="lb-com" id="lbComText">'+(state.lastEvent?'🎙️ PGA: '+esc(state.lastEvent.text):'')+'</div>');
+ setPart('lbComSlot',state.lastEvent?'<div class="lb-com" id="lbComText">🎙️ '+esc(state.lastEvent.text)+'</div>':'');
 }
-function speechText(t,voice){
- if(voice&&voice.indexOf('en-')===0)return String(t||'');
- /* Hindi voice: Roman Hinglish ko Devanagari me badlo, saaf natural bole.
-    Naam/unknown shabd Roman hi rahenge, Hindi voice unhe bhi padh leti hai. */
- var map={booyah:'बूयाह',eliminated:'एलिमिनेटेड',revival:'रिवाइवल',kills:'किल्स',kill:'किल',
-  squad:'स्क्वाड',shot:'शॉट',zone:'ज़ोन',headshot:'हेडशॉट',clutch:'क्लच',rush:'रश',
-  live:'लाइव',match:'मैच',team:'टीम',player:'प्लेयर',players:'प्लेयर्स',champion:'चैंपियन',
-  total:'टोटल',down:'डाउन',last:'लास्ट',video:'वीडियो',break:'ब्रेक',sponsor:'स्पॉन्सर',
-  kya:'क्या',mara:'मारा',maara:'मारा',bache:'बचे',bachey:'बचे',hain:'हैं',hai:'है',
-  gaya:'गया',gayi:'गयी',gaye:'गये',ho:'हो',raha:'रहा',rahi:'रही',rahe:'रहे',
-  sirf:'सिर्फ़',zabardast:'ज़बरदस्त',bhai:'भाई',bhaiyo:'भाइयो',dekho:'देखो',
-  aagaya:'आ गया',aagayi:'आ गयी',aa:'आ',aur:'और',ek:'एक',do:'दो',teen:'तीन',
-  chaar:'चार',paanch:'पाँच',ab:'अब',abhi:'अभी',phir:'फिर',fir:'फिर',bhi:'भी',
-  to:'तो',hi:'ही',na:'ना',nahi:'नहीं',mat:'मत',kar:'कर',karo:'करो',karna:'करना',
-  karke:'करके',kiya:'किया',diya:'दिया',liya:'लिया',hua:'हुआ',hui:'हुई',hue:'हुए',
-  wala:'वाला',wali:'वाली',wale:'वाले',ye:'ये',yeh:'ये',wo:'वो',woh:'वो',is:'इस',
-  us:'उस',me:'में',mein:'में',par:'पर',se:'से',ko:'को',ka:'का',ki:'की',ke:'के',
-  ne:'ने',sab:'सब',sabhi:'सभी',kuch:'कुछ',bahut:'बहुत',bohot:'बहुत',bada:'बड़ा',
-  chhota:'छोटा',naya:'नया',purana:'पुराना',pehle:'पहले',baad:'बाद',saath:'साथ',
-  bina:'बिना',liye:'लिए',kyunki:'क्योंकि',lekin:'लेकिन',magar:'मगर',agar:'अगर',
-  jab:'जब',tab:'तब',kab:'कब',kahan:'कहाँ',kaun:'कौन',kaise:'कैसे',kitna:'कितना',
-  kitne:'कितने',shuru:'शुरू',khatam:'ख़तम',khatm:'ख़तम',jeet:'जीत',jeeta:'जीता',
-  haar:'हार',hara:'हारा',safar:'सफ़र',yahin:'यहीं',wapas:'वापस',zinda:'ज़िंदा',
-  sambhalna:'संभालना',hoga:'होगा',hogi:'होगी',honge:'होंगे',tha:'था',thi:'थी',
-  the:'थे',mera:'मेरा',meri:'मेरी',tumhara:'तुम्हारा',aapka:'आपका',apna:'अपना',
-  khel:'खेल',khela:'खेला',khelo:'खेलो',dekh:'देख',sun:'सुन',bol:'बोल',bolo:'बोलो',
-  aao:'आओ',jao:'जाओ',ruko:'रुको',chalo:'चलो',lagao:'लगाओ',laga:'लगा',lagi:'लगी',
-  aaya:'आया',aayi:'आयी',aaye:'आये',gayaa:'गया',rahaa:'रहा',bhaai:'भाई',
-  war:'वॉर',battle:'बैटल',arena:'अरीना',free:'फ्री',fire:'फायर',game:'गेम',
-  point:'पॉइंट',points:'पॉइंट्स',rank:'रैंक',level:'लेवल',slot:'स्लॉट',
-  room:'रूम',custom:'कस्टम',tournament:'टूर्नामेंट',esports:'ईस्पोर्ट्स',
-  second:'सेकंड',minute:'मिनट',time:'टाइम',wait:'वेट',ready:'रेडी',
-  good:'गुड',luck:'लक',best:'बेस्ट',all:'ऑल',the:'द',of:'ऑफ़',and:'एंड',
-  what:'व्हाट',wow:'वाओ',amazing:'अमेज़िंग',superb:'सुपर्ब',great:'ग्रेट'};
- return String(t||'').replace(/[A-Za-z]+/g,function(w){
-  var k=w.toLowerCase();return map[k]||w})}
-function pickVoice(voice){
- var vs=speechSynthesis.getVoices()||[];
- voice=({male:'hi-male',female:'hi-female'})[voice]||voice||'hi-male';
- var female=/female|heera|kalpana|priya|veena|lekha|swara|zira|samantha|google हिन्दी|google hindi|aria|jenny/i;
- var male=/male|hemant|ravi|madhur|prabhat|david|daniel|christopher|eric/i;
- function find(re,lang){return vs.find(function(x){return lang.test(x.lang)&&re.test(x.name)})}
- if(voice==='hi-female')
-  return find(female,/^hi/i)||vs.find(function(x){return /^hi/i.test(x.lang)&&!male.test(x.name)})
-   ||find(female,/en[-_]IN/i)||vs.find(function(x){return /^hi/i.test(x.lang)})||null;
- if(voice==='hi-male')
-  return find(male,/^hi/i)||vs.find(function(x){return /^hi/i.test(x.lang)&&!female.test(x.name)})
-   ||find(male,/en[-_]IN/i)||vs.find(function(x){return /^hi/i.test(x.lang)})||null;
- if(voice==='en-female')
-  return find(female,/en[-_]IN/i)||find(female,/en[-_]US/i)
-   ||vs.find(function(x){return /^en/i.test(x.lang)&&!male.test(x.name)})||null;
- return find(male,/en[-_]IN/i)||find(male,/en[-_]US/i)
-  ||vs.find(function(x){return /^en/i.test(x.lang)&&!female.test(x.name)})||null}
-if(window.speechSynthesis){try{speechSynthesis.getVoices();
- speechSynthesis.onvoiceschanged=function(){pickVoice()}}catch(e){}}
-var localSayText='',localSayAt=0;
-function speak(text,gender,force){
- if(!voiceOn&&!force)return;
- var page=$('page-live');
- var watching=(page&&page.classList.contains('on'))||adminOpen();
- if(!watching||document.hidden)return;
- var spoken=speechText(text,gender);
- var lang=(gender&&gender.indexOf('en-')===0)?'en-IN':'hi-IN';
- var pitch=(gender&&gender.indexOf('female')>=0)?'1.05':'0.95';
- /* App ke WebView me speechSynthesis awaaz nahi deta (Abdullah
-    2026-12-17 glitch) - app ka asal phone TTS bridge pehle chalao. */
- try{if(window.PgaApp&&PgaApp.speak&&PgaApp.speak(spoken,lang,pitch))return}catch(e){}
- if(!window.speechSynthesis)return;
- try{var u=new SpeechSynthesisUtterance(spoken);
-  var v=pickVoice(gender);if(v){u.voice=v;u.lang=v.lang}else u.lang=lang;
-  u.rate=1.02;u.pitch=parseFloat(pitch);u.volume=1;
-  speechSynthesis.cancel();
-  setTimeout(function(){try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){}},80)}catch(e){}}
 var schTimer=null;
 function armScheduleTimer(s){
  clearTimeout(schTimer);
@@ -18109,6 +18031,8 @@ function armAdTimer(s){
   if(!state||!state.adBreak||state.adBreak.until<=Date.now()){clearInterval(tick);renderClient();return}
   var box=$('pgaLbBox');if(box)box.__html='';renderClient()},1000)}
 function applyState(s,cw){if(cw!==undefined)canWatch=!!cw;
+ /* purana jawab naye state ko na dabaye (socket wala pehle aa gaya ho) */
+ if(s&&state&&s.matchId===state.matchId&&(s.seq||0)<(state.seq||0))return;
  if(s&&s.slots){var nowF=Date.now(),anyFlash=false;
   s.slots.forEach(function(sl){var pv=prevSlots[sl.slot];
    if(pv){var kind='';
@@ -18125,10 +18049,9 @@ function applyState(s,cw){if(cw!==undefined)canWatch=!!cw;
  if(s&&s.lastKill&&Date.now()-(s.lastKill.at||0)<3000){clearTimeout(killNameTimer);
   killNameTimer=setTimeout(function(){var b=$('pgaLbBox');if(b)b.__html='';renderClient()},
    Math.max(150,3100-(Date.now()-(s.lastKill.at||0))))}
- if(s&&s.lastEvent&&s.lastEvent.seq>lastSeq){
-  var fresh=Date.now()-(s.lastEvent.at||0)<20000;
-  if(lastSeq>0&&fresh&&!(s.lastEvent.text===localSayText&&Date.now()-localSayAt<20000))speak(s.lastEvent.text,s.lastEvent.voice);
-  lastSeq=s.lastEvent.seq}
+ /* Type commentary sirf subtitle text hai (Abdullah 2026-12-18) —
+    AI voice dono taraf band, awaaz kabhi nahi bolegi. Mic alag hai. */
+ if(s&&s.lastEvent&&s.lastEvent.seq>lastSeq)lastSeq=s.lastEvent.seq;
  renderClient();renderAdmin();syncViewing();syncCountSub();paintViewers()}
 /* VIEWER COUNT (Abdullah 2026-12-17): live page khula + dikh raha hai to
    push socket par ek chhota signal jata hai, band/chhupte hi count ghat
@@ -18149,6 +18072,9 @@ function syncCountSub(){if(subSent||!atok())return;
  if(window.__pgaWsSend&&window.__pgaWsSend({type:'lb-sub',a:atok(),t:tok()}))subSent=true}
 document.addEventListener('pga-lb-viewers',function(e){
  var n=parseInt(e.detail);if(!isNaN(n)&&n>=0){viewers=n;paintViewers()}});
+/* SPEED: admin OK dabate hi pura state socket se — alag GET ka wait nahi */
+document.addEventListener('pga-lb-state',function(e){
+ applyState(e.detail||null,true)});
 document.addEventListener('pga-ws-open',function(){viewingSent=false;subSent=false;syncViewing(true);syncCountSub()});
 document.addEventListener('visibilitychange',function(){syncViewing()});
 setInterval(function(){syncViewing();syncCountSub()},1000);
@@ -18259,17 +18185,12 @@ function renderAdmin(){
  if(aas){var aa=s&&s.adAuto;
   aas.textContent=aa&&aa.on?('🤖 Auto ad ON — har '+Math.round(aa.intervalSec/60)+' minute me '+aa.durationSec+' sec ka ad, agla '+new Date(aa.nextAt).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}))
    :'⏹ Auto ad band hai — manual button se jab chaho chalao'}
- var curVoice=({male:'hi-male',female:'hi-female'})[(s&&s.voice)]||(s&&s.voice)||'hi-male';
- document.querySelectorAll('[data-lb-voice]').forEach(function(b){
-  var on=b.getAttribute('data-lb-voice')===curVoice;
-  b.style.background=on?'linear-gradient(180deg,#7c3aed,#5b21b6)':'';
-  b.style.borderColor=on?'#7c3aed':''});
  var sl=$('lbScheduledList');
  if(sl){var sch=(s&&s.scheduled)||[];
   var slHtml=sch.length?sch.map(function(x){
    var t=new Date(x.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit'});
    return '<div style="display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px">'
-    +'<span style="flex:1;font-weight:800">⏰ '+t+' · '+({ 'hi-male':'👨 Hinglish Male','hi-female':'👩 Hinglish Female','en-male':'👨 English Male','en-female':'👩 English Female',male:'👨 Hinglish Male',female:'👩 Hinglish Female'}[x.voice]||x.voice)+'<br>'+esc(x.text)+'</span>'
+    +'<span style="flex:1;font-weight:800">⏰ '+t+' par jayega<br>'+esc(x.text)+'</span>'
     +'<button type="button" class="lb-tog" style="flex:none" data-lb-cancel="'+esc(x.id)+'">✕</button></div>'}).join('')
    :'<p style="opacity:.75;font-weight:700;margin:0">Timer par kuch nahi laga hai.</p>';
   if(sl.__html!==slHtml){sl.__html=slHtml;sl.innerHTML=slHtml}}
@@ -18382,25 +18303,43 @@ function shotRenderPreview(){
  var box=$('lbShotPreview');if(!box)return;
  if(!shotPreview){box.innerHTML='';return}
  var booked=(state&&state.slots||[]).filter(function(s){return !s.empty});
- function slotOpts(sel){return '<option value="">— Chhodo —</option>'
+ function slotOpts(sel){return '<option value="">— Chhodo (mat lagao) —</option>'
   +booked.map(function(s){return '<option value="'+s.slot+'"'
    +(s.slot===sel?' selected':'')+'>SLOT '+s.slot+' · '+esc(s.team)+'</option>'}).join('')}
- var all=shotPreview.rows.map(function(r){return{slot:r.slot,team:r.team,
-   kills:r.kills,alive:r.alive,elim:r.elim,booyah:r.booyah,
-   playerKills:r.playerKills,flashName:r.flashName,conf:r.conf}})
-  .concat(shotPreview.unmatched.map(function(u){return{slot:'',team:u.text,
-   kills:u.kills,alive:u.alive,elim:u.elim,booyah:u.booyah,
-   playerKills:[],flashName:'',conf:0}}));
- shotPreview.all=all;
+ /* EDITABLE PREVIEW (Abdullah 2026-12-18): auto padha naam galat ho to
+    Abdullah yahin mita kar sahi likh sakta hai — squad naam, bande ka
+    naam, kill, zinda, slot, sab edit. Edit kiya hua hi client par
+    jayega. Squad lagana hi na ho to ✕ Hatao ya slot me Chhodo. */
+ if(!shotPreview.all){
+  shotPreview.all=shotPreview.rows.map(function(r){
+   var sl=booked.filter(function(x){return x.slot===r.slot})[0];
+   return{slot:r.slot,team:r.team,kills:r.kills,alive:r.alive,
+    elim:r.elim,booyah:r.booyah,playerKills:r.playerKills||[],
+    flashName:r.flashName,conf:r.conf,
+    players:sl?(sl.players||[]).map(function(p){return p.name}):[]}})
+   .concat(shotPreview.unmatched.map(function(u){return{slot:'',team:u.text,
+    kills:u.kills,alive:u.alive,elim:u.elim,booyah:u.booyah,
+    playerKills:[],flashName:'',conf:0,players:[]}}))}
+ var all=shotPreview.all;
  if(!all.length){box.innerHTML='<p style="font-weight:900;color:#ffb3c1">⚠️ Screenshot se koi naam/kill pakka nahi padha gaya. Saaf, badi screenshot do — leaderboard ya result wali. Kuch nahi bhara gaya hai.</p>';return}
- box.innerHTML='<p style="font-weight:900;margin:10px 0">👀 Preview — jo lagega wo ye hai. Galat ho to yahin theek karo, phir OK dabao:</p>'
+ var inp='min-height:48px;border-radius:11px;font-weight:900;padding:6px 10px;box-sizing:border-box;max-width:100%';
+ box.innerHTML='<p style="font-weight:900;margin:10px 0">👀 Preview — naam galat padha ho to yahin mita kar sahi likho. Slot galat ho to dusra slot chuno, lagana na ho to ✕ Hatao dabao. Phir OK:</p>'
   +all.map(function(r,i){
+   var plNames=[0,1,2,3].map(function(pi){
+    return '<div style="display:flex;gap:6px;flex:1 1 150px;min-width:0">'
+     +'<input data-shot-pname="'+i+':'+pi+'" value="'+esc(r.players[pi]||'')+'" placeholder="Banda '+(pi+1)+' naam" style="'+inp+';flex:1;min-width:0">'
+     +'<input data-shot-pkill="'+i+':'+pi+'" type="number" min="0" max="99" value="'
+     +(r.playerKills[pi]===null||r.playerKills[pi]===undefined?'':r.playerKills[pi])
+     +'" placeholder="Kill" style="'+inp+';width:70px;text-align:center"></div>'}).join('');
    return '<div style="border:1.5px solid '+(r.conf>=0.85?'var(--green)':'#f59e0b')
     +';border-radius:14px;padding:10px;margin-bottom:8px;overflow:hidden">'
-    +'<b style="overflow-wrap:anywhere">'+esc(r.team)+'</b> '
+    +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+    +'<input data-shot-team="'+i+'" value="'+esc(r.team)+'" placeholder="Squad ka naam" style="'+inp+';flex:1;min-width:140px;font-size:16px">'
     +(r.conf>=0.85?'<span style="color:var(--green);font-weight:900">✓ pakka match</span>'
       :r.conf>0?'<span style="color:#f59e0b;font-weight:900">⚠️ andaza match — check karo</span>'
       :'<span style="color:#f59e0b;font-weight:900">⚠️ slot nahi mila — khud chuno</span>')
+    +'<button type="button" data-shot-remove="'+i+'" style="min-height:48px;border-radius:11px;cursor:pointer;font-weight:900;border:1.5px solid #ff2d55;background:rgba(255,45,85,.15);color:#ffb3c1;padding:6px 14px">✕ Hatao</button>'
+    +'</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
     +'<select data-shot-slot="'+i+'" style="flex:2;min-width:150px;min-height:48px;border-radius:11px;font-weight:900">'+slotOpts(r.slot)+'</select>'
     +'<label style="font-weight:900">🎯 Kill <input data-shot-kills="'+i+'" type="number" min="0" max="200" value="'
@@ -18412,23 +18351,38 @@ function shotRenderPreview(){
     +'</select></label>'
     +'<label style="font-weight:900;display:flex;align-items:center;gap:6px"><input data-shot-elim="'+i+'" type="checkbox"'
     +(r.elim?' checked':'')+' style="width:26px;height:26px"> 💀 Eliminated</label>'
-    +'</div></div>'}).join('')
+    +'</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+plNames+'</div>'
+    +'</div>'}).join('')
   +'<button type="button" class="lb-big" id="lbShotApply" style="background:linear-gradient(180deg,#30d158,#1a9e46);color:#04150a;width:100%">✅ OK — SCOREBOARD PAR LAGAO</button>'
-  +'<p style="opacity:.85;font-weight:700;margin:8px 0 0">Lagte hi client par 1 second ke andar dikhega. Galat lag jaye to neeche wala ↩️ Purana scoreboard wapas button hai.</p>';
+  +'<p style="opacity:.85;font-weight:700;margin:8px 0 0">Edit kiya hua naam hi client par jayega. Lagte hi client par 1 second ke andar dikhega. Galat lag jaye to neeche wala ↩️ Purana scoreboard wapas button hai.</p>';
+ box.querySelectorAll('[data-shot-remove]').forEach(function(b){
+  b.onclick=function(){shotPreview.all.splice(+b.getAttribute('data-shot-remove'),1);
+   shotRenderPreview()}});
  var ap=$('lbShotApply');
  if(ap)ap.onclick=function(){
   var rows=[];
   shotPreview.all.forEach(function(r,i){
    var sel=document.querySelector('[data-shot-slot="'+i+'"]');
-   if(!sel||!sel.value)return;
+   if(!sel||!sel.value)return; /* Chhodo = ye squad mat lagao */
+   var teamEl=document.querySelector('[data-shot-team="'+i+'"]');
    var k=document.querySelector('[data-shot-kills="'+i+'"]');
    var a=document.querySelector('[data-shot-alive="'+i+'"]');
    var e=document.querySelector('[data-shot-elim="'+i+'"]');
+   var pNames=[],pKills=[];
+   [0,1,2,3].forEach(function(pi){
+    var pn=document.querySelector('[data-shot-pname="'+i+':'+pi+'"]');
+    var pk=document.querySelector('[data-shot-pkill="'+i+':'+pi+'"]');
+    pNames.push(pn?pn.value.trim():'');
+    pKills.push(pk&&pk.value!==''?+pk.value:null)});
    rows.push({slot:+sel.value,
+    team:teamEl?teamEl.value.trim():'',
+    playerNames:pNames,
     kills:k&&k.value!==''?+k.value:null,
     alive:a&&a.value!==''?+a.value:null,
     elim:e?e.checked:undefined,booyah:!!r.booyah,
-    playerKills:r.playerKills,flashName:r.flashName})});
+    playerKills:pKills,
+    flashName:pNames.filter(Boolean)[0]||r.flashName})});
   if(!rows.length){shotMsg('⚠️ Pehle kam se kam ek row ka slot chuno');return}
   ap.disabled=true;shotMsg('⏳ Laga raha hai…');
   post({action:'scoreApply',rows:rows}).then(function(j){
@@ -18585,16 +18539,11 @@ setInterval(function(){
   +'<div class="lb-sec"><h3>🎯 SLOT UPDATE — Kill / Dead / Revival / Eliminated / BOOYAH</h3><div id="lbAdminRows"></div></div>'
   +'<div id="lbSayBox" class="lb-sec" style="border:2px solid #7c3aed;border-radius:18px;padding:14px;background:linear-gradient(165deg,rgba(76,29,149,.35),rgba(9,15,34,.97));box-shadow:0 0 18px rgba(124,58,237,.35)">'
   +'<h3 style="margin:0 0 10px;letter-spacing:1px">🎙️ TYPE COMMENTARY</h3>'
-  +'<p style="opacity:.9;font-weight:700;margin:0 0 10px">Jo type karoge, AI male voice wahi bolegi — send karte hi fast bolne lagegi. Hinglish me likho, sahi padhegi.</p>'
+  +'<p style="opacity:.9;font-weight:700;margin:0 0 10px">Jo type karoge wo client par video ke neeche subtitle jaisa text dikhega — awaaz nahi bolegi. Hinglish/English/Hindi, jaise likhoge waisa dikhega.</p>'
   +'<div class="field"><textarea id="lbSayInput" rows="3" maxlength="300" placeholder="e.g. Kya shot mara hai! Last zone me sirf 2 squad bache hain!"></textarea></div>'
-  +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
-  +'<button type="button" class="lb-tog" data-lb-voice="hi-male">👨 Hinglish Male</button>'
-  +'<button type="button" class="lb-tog" data-lb-voice="hi-female">👩 Hinglish Female</button>'
-  +'<button type="button" class="lb-tog" data-lb-voice="en-male">👨 English Male</button>'
-  +'<button type="button" class="lb-tog" data-lb-voice="en-female">👩 English Female</button></div>'
-  +'<button type="button" class="lb-big" id="lbSayBtn" style="background:linear-gradient(180deg,#7c3aed,#5b21b6);color:#fff;width:100%">🎙️ AI SE BULWAO</button>'
+  +'<button type="button" class="lb-big" id="lbSayBtn" style="background:linear-gradient(180deg,#7c3aed,#5b21b6);color:#fff;width:100%">📝 COMMENTARY BHEJO</button>'
   +'<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">'
-  +'<b style="letter-spacing:1px">⏰ TIMER — likha hua time par auto bolega</b>'
+  +'<b style="letter-spacing:1px">⏰ TIMER — likha hua text time par khud client par aa jayega</b>'
   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">'
   +'<button type="button" class="lb-tog" data-lb-delay="10">10 second</button>'
   +'<button type="button" class="lb-tog" data-lb-delay="30">30 second</button>'
@@ -18655,15 +18604,6 @@ setInterval(function(){
   post({action:'adAuto',on:true,intervalSec:interval,durationSec:dur}).catch(function(){})};
  if(aaOff)aaOff.onclick=function(){
   post({action:'adAuto',on:false}).catch(function(){})};
- var selVoice='hi-male';
- function setVoiceUI(){document.querySelectorAll('[data-lb-voice]').forEach(function(b){
-  var on=b.getAttribute('data-lb-voice')===selVoice;
-  b.style.background=on?'linear-gradient(180deg,#7c3aed,#5b21b6)':'';
-  b.style.borderColor=on?'#7c3aed':''})}
- d.querySelectorAll('[data-lb-voice]').forEach(function(b){
-  b.onclick=function(){selVoice=b.getAttribute('data-lb-voice');setVoiceUI();
-   post({action:'voice',voice:selVoice}).catch(function(){})}});
- setVoiceUI();
  var selDelay=0;
  d.querySelectorAll('[data-lb-delay]').forEach(function(b){
   b.onclick=function(){selDelay=+b.getAttribute('data-lb-delay');
@@ -18677,8 +18617,8 @@ setInterval(function(){
   if(!text){if(m)m.textContent='⚠️ Pehle kuch type karo';return}
   if(!delay){if(m)m.textContent='⚠️ Timer ka time chuno ya second me dalo';return}
   tb.disabled=true;
-  post({action:'schedule',text:text,voice:selVoice,delaySec:delay})
-   .then(function(){if(m)m.textContent='⏰ Timer lag gaya — '+delay+' second baad '+selVoice+' voice bolegi';
+  post({action:'schedule',text:text,delaySec:delay})
+   .then(function(){if(m)m.textContent='⏰ Timer lag gaya — '+delay+' second baad text khud client par aa jayega';
     var i2=$('lbSayInput');if(i2)i2.value=''})
    .catch(function(e){if(m)m.textContent='⚠️ '+e.message})
    .finally(function(){tb.disabled=false})};
@@ -18690,10 +18630,8 @@ setInterval(function(){
   var m=$('lbAdminMsg');
   if(!text){if(m)m.textContent='⚠️ Pehle kuch type karo';return}
   sb.disabled=true;
-  voiceOn=true;try{localStorage.setItem('pga_lb_voice','1')}catch(e){}
-  localSayText=text;localSayAt=Date.now();speak(text,selVoice,true);
-  post({action:'say',text:text,voice:selVoice}).then(function(){
-   if(m)m.textContent='🎙️ AI bol raha hai: '+text;
+  post({action:'say',text:text}).then(function(){
+   if(m)m.textContent='📝 Commentary client par dikh raha hai: '+text;
    var i2=$('lbSayInput');if(i2)i2.value=''})
    .catch(function(e){if(m)m.textContent='⚠️ '+e.message})
    .finally(function(){sb.disabled=false})};
